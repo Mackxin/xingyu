@@ -832,7 +832,7 @@ html[data-theme="light"] .btn--primary{ color:#080a12; }
    用 grid-template-areas 命名摆位，DOM 顺序仍是 标题 → 分类栏 → 正文，
    读屏和手机端拿到的顺序不变。 */
 .nav-layout{
-  display:grid; grid-template-columns:var(--rail-w, clamp(300px,23vw,410px)) minmax(0,1fr);
+  display:grid; grid-template-columns:var(--rail-w, clamp(276px,18vw,330px)) minmax(0,1fr);
   grid-template-areas:
     "rail head"
     "rail body";

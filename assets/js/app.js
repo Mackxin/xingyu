@@ -3736,9 +3736,9 @@
     list.style.setProperty('--rail-cols', cols);
     list.style.setProperty('--rail-row', rowH + 'px');
 
-    /* 列一多，原来 300～410px 的栏宽就不够分，分类名会被省略号吃掉 → 按列数把栏放宽 */
+    /* 列一多，原来 276～330px 的栏宽就不够分，分类名会被省略号吃掉 → 按列数把栏放宽 */
     if (layout) {
-      var base = Math.max(300, Math.min(window.innerWidth * 0.23, 410));
+      var base = Math.max(276, Math.min(window.innerWidth * 0.18, 330));
       var need = cols * RAIL_COL_W + (cols - 1) * 6 + 10;
       layout.style.setProperty('--rail-w', Math.round(Math.max(base, Math.min(need, window.innerWidth * 0.4))) + 'px');
     }
