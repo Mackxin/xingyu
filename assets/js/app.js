@@ -4732,6 +4732,12 @@
     // 快捷键说明面板（页脚按钮 / 面板关闭 / 点遮罩）
     var keysBtn = $('#keysBtn');
     if (keysBtn) keysBtn.addEventListener('click', function () { openKeysHelp(); });
+    /* 页脚那行「⌘K 搜索 · ? 快捷键」以前是纯文字，看着像按钮、点了没反应。
+       现在两颗都能点：一个开搜索面板，一个开快捷键面板。 */
+    var hintSearch = $('#hintSearch');
+    if (hintSearch) hintSearch.addEventListener('click', function () { paletteOpen(); });
+    var hintKeys = $('#hintKeys');
+    if (hintKeys) hintKeys.addEventListener('click', function () { openKeysHelp(); });
     var keysX = $('#keysClose');
     if (keysX) keysX.addEventListener('click', function () { closeKeysHelp(); });
     var keysScrim = document.querySelector('[data-keys-close]');

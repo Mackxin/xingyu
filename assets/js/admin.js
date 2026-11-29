@@ -241,7 +241,9 @@
         : '这里的改动<b>实时生效</b>，但只存在这台设备的浏览器里；要让所有人看到，' +
           '同样得导出 <code>site.json</code> 再同步。';
     }
-    var bar = draft.any
+    /* 草稿过期时不在这儿再说一遍「有改动」—— 下面那条 ⚠ 已经写清楚了，
+       而且此时差异会被算成「删除」（草稿少几条），越看越糊涂。 */
+    var bar = (draft.any && !(draft.stale && draft.stale.length))
       ? '<div class="admin-head__draft"><b>草稿里还有没发布的改动：' + esc(draft.text) + '</b>' +
         '<button class="btn btn--ghost" type="button" data-export-site>⬇ 导出 site.json</button></div>'
       : '';
@@ -3860,7 +3862,7 @@
 
     var draft = Store.draftInfo();
     /* 预览域不重复：顶部那条黄条已经写了「草稿里有改动」，这里再写一遍就是啰嗦 */
-    var draftBar = (draft.any && !Store.previewOrigin())
+    var draftBar = (draft.any && !(draft.stale && draft.stale.length) && !Store.previewOrigin())
       ? '<p class="admin-tip pub-draft"><b>草稿里还有没发布的改动：' + esc(draft.text) + '</b>' +
         ' —— ' + (Store.previewOrigin()
             ? '点下面的「🚀 确认内容，直接发布到线上」，就推到全端了。'

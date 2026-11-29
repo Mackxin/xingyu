@@ -818,18 +818,98 @@
       document.dispatchEvent(new CustomEvent('xy:posts', { detail: Store.posts() }));
       document.dispatchEvent(new CustomEvent('xy:feed', { detail: Store.feed() }));
     },
-    /* 后台顶上那条提示用：草稿里改了哪几块、各多少条 */
+    /* 后台顶上那条提示用：草稿跟现在的线上数据比，到底改了什么
+       —— 新增 / 删除 / 修改各几条，不再只报「一共多少条」。
+       以前只数总数：新加一条链接，看到的是「导航 1993 条」（跟改之前一模一样），
+       看着就像提示没更新、或者改动没生效。 */
     draftInfo: function () {
       var d = Store.draft() || {};
-      var out = { nav: 0, feed: 0, posts: 0, any: false, text: '' };
-      if (Array.isArray(d.nav)) out.nav = d.nav.reduce(function (n, c) {
-        return n + ((c && c.links) ? c.links.length : 0); }, 0);
-      if (Array.isArray(d.feed)) out.feed = d.feed.length;
-      if (Array.isArray(d.posts)) out.posts = d.posts.length;
+      var out = { nav: 0, feed: 0, posts: 0, any: false, text: '',
+                  diff: { added: 0, removed: 0, changed: 0 } };
+
+      function flatNav(list) {
+        var m = {};
+        (list || []).forEach(function (c) {
+          ((c && c.links) || []).forEach(function (l) {
+            if (!l || !l.url) return;
+            m[l.url] = {
+              name: l.name || '', desc: l.desc || '', icon: l.icon || '',
+              cat: (c && (c.name || c.id)) || ''
+            };
+          });
+        });
+        return m;
+      }
+      function keyOfFeed(f) {
+        if (!f) return '';
+        if (Store.feedKey) { try { return Store.feedKey(f); } catch (e) {} }
+        return f.id || f.url || ((f.date || '') + '|' + (f.title || ''));
+      }
+      /* a = 草稿，b = 线上 */
+      function cmp(a, b, same) {
+        var r = { added: 0, removed: 0, changed: 0 };
+        Object.keys(a).forEach(function (k) {
+          if (!(k in b)) r.added++;
+          else if (same && !same(a[k], b[k])) r.changed++;
+        });
+        Object.keys(b).forEach(function (k) { if (!(k in a)) r.removed++; });
+        return r;
+      }
+      function bit(name, unit, r) {
+        var parts = [];
+        if (r.added) parts.push('新增 ' + r.added);
+        if (r.removed) parts.push('删除 ' + r.removed);
+        if (r.changed) parts.push('修改 ' + r.changed);
+        out.diff.added += r.added; out.diff.removed += r.removed; out.diff.changed += r.changed;
+        return parts.length ? name + ' ' + parts.join(' · ') + ' ' + unit : '';
+      }
+
+      var S = window.SITE_DATA || {};
       var bits = [];
-      if (d.nav) bits.push('导航 ' + out.nav + ' 条');
-      if (d.feed) bits.push('分享 ' + out.feed + ' 条');
-      if (d.posts) bits.push('文章 ' + out.posts + ' 篇');
+
+      if (Array.isArray(d.nav)) {
+        out.nav = d.nav.reduce(function (n, c) {
+          return n + ((c && c.links) ? c.links.length : 0); }, 0);
+        var dn = flatNav(d.nav), on = flatNav(S.categories);
+        var rn = cmp(dn, on, function (x, y) {
+          return x.name === y.name && x.desc === y.desc &&
+                 x.icon === y.icon && x.cat === y.cat;
+        });
+        var nb = bit('导航', '条', rn);
+        /* 只挪了位置、没增删改：也算「有未发布的改动」，否则改完顺序会提示没有改动 */
+        if (!nb) {
+          var seq = function (list) {
+            return (list || []).map(function (c) {
+              return ((c && c.links) || []).map(function (l) { return l && l.url; }).join(',');
+            }).join('|');
+          };
+          if (seq(d.nav) !== seq(S.categories)) nb = '导航 顺序有调整';
+        }
+        if (nb) bits.push(nb);
+      }
+      if (Array.isArray(d.feed)) {
+        out.feed = d.feed.length;
+        var dmf = {}, omf = {};
+        d.feed.forEach(function (f) { dmf[keyOfFeed(f)] = f; });
+        (S.feed || []).forEach(function (f) { omf[keyOfFeed(f)] = f; });
+        var rf = cmp(dmf, omf, function (x, y) {
+          return JSON.stringify(x) === JSON.stringify(y);
+        });
+        var fb = bit('分享', '条', rf);
+        if (fb) bits.push(fb);
+      }
+      if (Array.isArray(d.posts)) {
+        out.posts = d.posts.length;
+        var dmp = {}, omp = {};
+        d.posts.forEach(function (p) { dmp[p && p.id || ''] = p; });
+        (S.posts || []).forEach(function (p) { omp[p && p.id || ''] = p; });
+        var rp = cmp(dmp, omp, function (x, y) {
+          return JSON.stringify(x) === JSON.stringify(y);
+        });
+        var pb = bit('文章', '篇', rp);
+        if (pb) bits.push(pb);
+      }
+
       out.any = bits.length > 0;
       out.text = bits.join(' · ');
       /* 草稿的基数比现在的线上数据旧 = 导出会盖掉别人后来补的内容 */
