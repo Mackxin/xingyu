@@ -157,8 +157,11 @@ function buildRaw(src) {
       sponsorNote: String(home.sponsorNote || ''),
       sponsorLink: String(home.sponsorLink || ''),
       /* 收款码：后台能放好几张（支付宝 / 微信 / 云闪付），这里只带前 3 张。
-         src 一栏可能是后台上传的 data URL —— 单张超过 150KB 就跳过，
-         否则 app.json 会被两张码撑到 1MB，App 每次冷启动都要多下一会儿。 */
+         src 通常是站内相对路径（assets/support/xxx.png），也可能还是后台上传的
+         data URL —— 单张超过 150KB 就跳过，否则 app.json 会被两张码撑到 1MB，
+         App 每次冷启动都要多下一会儿。
+         ⚠️ 这里以前是静默 filter，超限的码在 App 里「消失得无声无息」（2026-11-29
+         踩过：网页端有二维码、App 端只有 ☕）。所以改成逐个判断 + 打警告。 */
       sponsorCodes: (Array.isArray(home.sponsorCodes) ? home.sponsorCodes : [])
         .filter(c => c && c.src)
         .slice(0, 3)
@@ -167,7 +170,14 @@ function buildRaw(src) {
           label: String(c.label || ''),
           link: String(c.link || '')
         }))
-        .filter(c => c.src && c.src.length <= 150000),
+        .filter(c => {
+          if (!c.src) return false;
+          if (c.src.length <= 150000) return true;
+          console.warn('  ⚠ 收款码太大已跳过（App 端会是 ☕）：' +
+            Math.round(c.src.length / 1024) + 'KB > 150KB —— ' +
+            '把它存成 assets/support/xxx.png 再引用路径就行');
+          return false;
+        }),
       /* 首页大图（后台「首页内容 → 大图」）。2.9.4 起 App 首屏也画这张。
          网页端那份可能是后台上传的 data URL；App 这边只带「够用的地址」：
          相对路径就保持相对，App 自己拼 site.url（走镜像，比 GitHub Pages 快得多）；

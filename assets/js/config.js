@@ -30,8 +30,10 @@
      v4：顶栏品牌（左上角那个「栈 壹号栈」）默认改成不显示。
      v5：又改回默认显示 —— App 端要靠它当「到底 / 回顶」的开关，藏了就点不到了。
      v6：站名默认值跟上改名（壹号栈 → 星屿），老配置里固化的旧名字丢掉。
-     v7：站名又定回「壹号栈」（v181），同样把老配置里固化的「星屿」丢掉。 */
-  var CFG_VER = 7;
+     v7：站名又定回「壹号栈」（v181），同样把老配置里固化的「星屿」丢掉。
+     v8：首页「赞助收款码」（sponsorCodes）补进老访客的本机配置 —— 它是后加的
+         字段，而 home 走整份归一化替换，旧 home 没这个键就会被默认空数组顶掉。 */
+  var CFG_VER = 8;
 
   var DEFAULTS = {
     /* v181：站名定回「壹号栈」—— v177 曾短暂改成「星屿」，现在全站统一回壹号栈。
@@ -558,6 +560,24 @@
              前提是它确实还停在改名那版，否则会把你自己写的首页文案一起清掉。 */
           if (ls.home && ls.home.titleMain === '星屿') delete ls.home;
           if (ls.about && ls.about.title === '关于星屿') delete ls.about;
+        }
+        /* v7 → v8：首页「赞助收款码」是后来才加的字段（sponsorCodes 数组）。
+           麻烦在于 home 不是逐键合并，而是整份 normHome() 替换 —— 老访客 localStorage
+           里固化的那份 home 根本没这个键，normHome 就按默认空数组补上，于是刚传上去的
+           二维码被整份盖掉：本地预览（新 origin、没存过配置）能看到，线上和 App 里
+           只剩一个 ☕ 徽章。这里只把线上那份收款码补进本机配置，你自己改过的其它
+           首页文案一个字不动；补完以后的保存会带上新 _ver，之后你在后台删掉二维码
+           不会再被塞回来。 */
+        if (!ls._ver || Number(ls._ver) < 8) {
+          var freshHome = out.home || {};
+          var freshCodes = Array.isArray(freshHome.sponsorCodes) ? freshHome.sponsorCodes : [];
+          var lsHasCodes = ls.home && Array.isArray(ls.home.sponsorCodes) && ls.home.sponsorCodes.length;
+          if (freshCodes.length && !lsHasCodes) {
+            ls.home = ls.home || {};
+            ls.home.sponsorCodes = freshCodes;
+            if (!ls.home.sponsorImage) ls.home.sponsorImage = freshHome.sponsorImage || '';
+            if (ls.home.sponsorOn === undefined) ls.home.sponsorOn = !!freshHome.sponsorOn;
+          }
         }
         out = pick(out, ls);
       }
