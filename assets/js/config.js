@@ -827,19 +827,42 @@
       var out = { nav: 0, feed: 0, posts: 0, any: false, text: '',
                   diff: { added: 0, removed: 0, changed: 0 } };
 
+      /* 站点数据里的链接是短字段（n 名字 / u 网址 / d 描述），后台编辑过的是
+         长字段（name / url / desc）。两种都得认 —— 只认一种的话两边对不上，
+         整段会当成「全新增」或者干脆落到「顺序有调整」那个兜底分支里。
+         2026-11-29 实际踩到：加一条链接，提示写成「导航 顺序有调整」。 */
       function flatNav(list) {
         var m = {};
         (list || []).forEach(function (c) {
           ((c && c.links) || []).forEach(function (l) {
-            if (!l || !l.url) return;
-            m[l.url] = {
-              name: l.name || '', desc: l.desc || '', icon: l.icon || '',
-              cat: (c && (c.name || c.id)) || ''
+            if (!l) return;
+            var u = l.u || l.url;
+            if (!u) return;
+            m[u] = {
+              name: l.n || l.name || '', desc: l.d || l.desc || '',
+              icon: l.i || l.icon || '', cat: (c && (c.name || c.id)) || ''
             };
           });
         });
         return m;
       }
+      /* 只比这几个字段：草稿里的对象是 normFeed / normPost 规整出来的，
+         会多带 draft:false 之类的键，键序也不一定一样 —— 直接 JSON.stringify
+         比会把没改过的条目全算成「修改」。 */
+      function canon(o, keys) {
+        o = o || {};
+        var r = {};
+        keys.forEach(function (k) {
+          var v = o[k];
+          if (k === 'pin' || k === 'draft') v = !!v;        /* 缺这个键 = false */
+          else if (Array.isArray(v)) v = v.slice();
+          else if (v === undefined || v === null) v = '';
+          r[k] = v;
+        });
+        return JSON.stringify(r);
+      }
+      var FEED_KEYS = ['date', 'title', 'url', 'desc', 'tags'];
+      var POST_KEYS = ['id', 'title', 'date', 'tags', 'excerpt', 'body', 'pin', 'draft'];
       function keyOfFeed(f) {
         if (!f) return '';
         if (Store.feedKey) { try { return Store.feedKey(f); } catch (e) {} }
@@ -880,7 +903,9 @@
         if (!nb) {
           var seq = function (list) {
             return (list || []).map(function (c) {
-              return ((c && c.links) || []).map(function (l) { return l && l.url; }).join(',');
+              return ((c && c.links) || []).map(function (l) {
+                return l && (l.u || l.url);
+              }).join(',');
             }).join('|');
           };
           if (seq(d.nav) !== seq(S.categories)) nb = '导航 顺序有调整';
@@ -893,7 +918,7 @@
         d.feed.forEach(function (f) { dmf[keyOfFeed(f)] = f; });
         (S.feed || []).forEach(function (f) { omf[keyOfFeed(f)] = f; });
         var rf = cmp(dmf, omf, function (x, y) {
-          return JSON.stringify(x) === JSON.stringify(y);
+          return canon(x, FEED_KEYS) === canon(y, FEED_KEYS);
         });
         var fb = bit('分享', '条', rf);
         if (fb) bits.push(fb);
@@ -904,7 +929,7 @@
         d.posts.forEach(function (p) { dmp[p && p.id || ''] = p; });
         (S.posts || []).forEach(function (p) { omp[p && p.id || ''] = p; });
         var rp = cmp(dmp, omp, function (x, y) {
-          return JSON.stringify(x) === JSON.stringify(y);
+          return canon(x, POST_KEYS) === canon(y, POST_KEYS);
         });
         var pb = bit('文章', '篇', rp);
         if (pb) bits.push(pb);
