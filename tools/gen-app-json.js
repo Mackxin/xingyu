@@ -37,6 +37,9 @@ const OUT = path.join(ROOT, 'api', 'app.json');
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const BASE = process.env.XY_BASE || 'http://127.0.0.1:8321/index.html';
 const SITE_URL = 'https://mackxin.github.io/xingyu/';
+/* 纯静态图（收款码这类）单独走主域：主域有 CDN，比 GitHub Pages 在国内容易打开得多。
+   其它字段仍用 SITE_URL，别整体替换 —— 换掉会把站内链接、订阅源全指到主域。 */
+const ASSET_BASE = 'http://yihaozhan.xyz/';
 const checkOnly = process.argv.indexOf('--check') > -1;
 const force = process.argv.indexOf('--force') > -1;
 const forcePlain = process.argv.indexOf('--plain') > -1 || process.argv.indexOf('--no-browser') > -1;
@@ -166,7 +169,13 @@ function buildRaw(src) {
         .filter(c => c && c.src)
         .slice(0, 3)
         .map(c => ({
-          src: absAsset(c.src),
+          /* 图走主域 CDN：data URL 原样，外链原样，站内相对路径拼 ASSET_BASE */
+          src: (function (u) {
+            const s = String(u || '').trim();
+            if (!s) return '';
+            if (/^data:/i.test(s) || /^https?:/i.test(s)) return s;
+            return ASSET_BASE + s.replace(/^\.?\//, '');
+          })(c.src),
           label: String(c.label || ''),
           link: String(c.link || '')
         }))
