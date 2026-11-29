@@ -1,8 +1,8 @@
 {
-  "versionCode": 51,
-  "versionName": "2.9.10",
+  "versionCode": 52,
+  "versionName": "2.9.11",
   "size": 3056057,
-  "sha256": "a5f225bc5e8dedbfb588389e3a01fefd35e6c115e3e1d2e67acdf7b28c2f5f94",
-  "notes": "阅闻那 4 个页签（首页 / 闻件 / 阅源 / 设置）从屏幕底部搬到顶部，底部位置还给 App 自己的底栏。",
+  "sha256": "4c7d50b4ac69b690f9f9d9f6c0d54e4b74c709dc1be37b2ed036d0efcd3d4666",
+  "notes": "阅闻页顶部那块多余空白去掉了：状态栏那一段此前被让了两次，胶囊被顶低。现在胶囊紧贴状态栏下沿。",
   "updated": "2026-11-29"
 }
