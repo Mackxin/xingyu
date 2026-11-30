@@ -331,19 +331,15 @@ html[data-theme="light"] .hdr-hits{ box-shadow:none; }
 /* 搜索框 + 「分类」按钮同一行的容器；宽屏时 display:contents，两者仍是顶栏的直接子项 */
 .header__row{ display:contents; }
 
-/* 刷新键（v182）：搜索框右侧那颗圆角方键，点一下重新拉内容。
-   跟搜索框同高 40px；刷新时图标自己转圈。手机上原来没有页面内的刷新入口，
-   只能靠浏览器自带的下拉——那个在很多安卓机里会被系统手势抢走。 */
+/* 刷新键（v182 出生，v187 搬家）。
+   v182：长在搜索框右边，40px 见方 —— 那会儿它旁边是 40px 的搜索条，得跟着同高。
+   v187：搬进 `.header__actions`，紧挨「稍后读」左边（与 App 端顶栏同一个位置：
+   站名之后依次是 刷新 / 稍后读 / 主题）。既然邻居换成了 38px 的 `.icon-btn`，
+   尺寸与视觉也统一交给 `.icon-btn` 那套 —— 这里只补自己需要的：正方形、无内边距。
+   ⚠️ 别再写 width/height/圆角/底色，那些一律由 `.icon-btn` 决定，写重了就又跟旁边两颗不齐。 */
 .hrefresh{
-  display:inline-flex; align-items:center; justify-content:center;
-  width:40px; height:40px; flex-shrink:0;
-  border-radius:13px; border:1px solid transparent;
-  background:var(--glass); color:var(--text-dim);
-  cursor:pointer;
-  transition:background .28s var(--ease), color .28s var(--ease), transform .3s var(--ease);
+  width:38px; padding:0; justify-content:center; flex-shrink:0;
 }
-.hrefresh:hover{ background:var(--glass-2); color:var(--text); }
-.hrefresh:active{ transform:scale(.94); }
 .hrefresh svg{
   fill:none; stroke:currentColor; stroke-width:1.9;
   stroke-linecap:round; stroke-linejoin:round;
@@ -3635,11 +3631,36 @@ a.sponsor__code:hover .sponsor__code-label{ color:var(--text); }
 @media (max-width:640px){
   .sponsor{ gap:18px; }
   .sponsor__media{ width:100%; max-width:170px; height:auto; aspect-ratio:1; }
-  /* 手机上收款码靠左排、缩到 112px，两张并排正好放下 */
-  .sponsor__codes{ flex:1 1 100%; justify-content:flex-start; margin-left:0; gap:10px; }
+  /* 手机上收款码独占一行、缩到 112px，两张并排正好放下。
+     v187：从「靠左」改成**居中** —— 靠左时右边空一大块，看着像漏排了。 */
+  .sponsor__codes{ flex:1 1 100%; justify-content:center; margin-left:0; gap:10px; }
   .sponsor__code img{ width:112px; height:112px; border-radius:14px; }
   .about-actions .btn{ height:42px; font-size:13px; padding:0 18px; }
 }
+
+/* 收款码点开看大图（v187）。
+   码小的时候手机扫不出来，点一下铺满屏；点任意处 / 按 ESC 关掉。
+   颜色是固定的深色遮罩，不跟主题走：放大图片时要的是「只剩下这张图」，
+   浅色主题下再铺一层浅灰反而看不清边界。 */
+.xy-zoom{
+  position:fixed; inset:0; z-index:210;
+  display:grid; place-items:center; padding:24px;
+  background:rgba(8,10,16,.78);
+  -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px);
+  cursor:zoom-out; animation:xyZoomIn .16s var(--ease);
+}
+.xy-zoom img{
+  max-width:min(92vw,520px); max-height:82vh; width:auto; height:auto;
+  border-radius:18px; background:#fff;
+  box-shadow:0 30px 80px rgba(0,0,0,.45);
+  animation:xyZoomPop .2s var(--ease);
+}
+.xy-zoom__hint{
+  position:absolute; left:0; right:0; bottom:calc(20px + env(safe-area-inset-bottom,0px));
+  text-align:center; font-size:12px; letter-spacing:.06em; color:rgba(255,255,255,.72);
+}
+@keyframes xyZoomIn{ from{ opacity:0; } to{ opacity:1; } }
+@keyframes xyZoomPop{ from{ opacity:0; transform:scale(.94); } to{ opacity:1; transform:none; } }
 
 /* =========================================================
    v127

@@ -4438,6 +4438,29 @@
     toastTimer = setTimeout(function () { el.classList.remove('is-on'); }, 1900);
   }
 
+  /* ---------- 图片放大（v187：首页收款码） ---------- */
+  /* 单例：整页只有一个放大层，连点两张不会叠出两层。
+     关掉时把 body 的滚动锁一起解开 —— 忘了解会出现「关掉了但还是滚不动」。 */
+  var zoomEl = null;
+  function openZoom(src, alt) {
+    if (!src || zoomEl) return;
+    zoomEl = document.createElement('div');
+    zoomEl.className = 'xy-zoom';
+    zoomEl.setAttribute('role', 'dialog');
+    zoomEl.setAttribute('aria-label', '收款码大图');
+    zoomEl.innerHTML = '<img src="' + esc(src) + '" alt="' + esc(alt || '收款码') + '" />' +
+      '<span class="xy-zoom__hint">点任意处或按 ESC 关闭</span>';
+    zoomEl.addEventListener('click', closeZoom);
+    document.body.appendChild(zoomEl);
+    document.body.style.overflow = 'hidden';
+  }
+  function closeZoom() {
+    if (!zoomEl) return;
+    zoomEl.remove();
+    zoomEl = null;
+    document.body.style.overflow = '';
+  }
+
   /* ---------- 复制 / 随机 ---------- */
   function copyUrl(url) {
     var done = function () { toast('链接已复制 ✓'); };
@@ -4721,6 +4744,22 @@
         setTimeout(function () { location.reload(); }, 150);
       });
     }
+    /* 收款码点击放大（v187）。
+       为什么用**事件委派**而不是给每张图单独挂：赞助块是每次渲染首页时重新拼出来的字符串，
+       直接绑 listener 在路由切换后就绑不上了。挂在 document 上、按选择器认领最省事。
+       用捕获阶段（第三个参数 true）：码外面可能包着 <a>（后台可给每张码配跳转），
+       捕获阶段先拿到事件才能 preventDefault，否则点一下直接跳走了。 */
+    document.addEventListener('click', function (e) {
+      var img = e.target && e.target.closest && e.target.closest('.sponsor__code img');
+      if (!img) return;
+      e.preventDefault();
+      e.stopPropagation();
+      openZoom(img.getAttribute('src'), img.getAttribute('alt'));
+    }, true);
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') closeZoom();
+    });
+
     var randomBtn = $('#randomBtn');
     if (randomBtn) randomBtn.addEventListener('click', randomLink);
     /* v139：页脚的「足迹」入口 */
