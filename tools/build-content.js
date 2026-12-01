@@ -79,6 +79,60 @@ function checkDate(where, d) {
   return true;
 }
 
+/* ------------------------------------------------------- 首页收款码自动外置
+   为什么要有这一步：
+   后台「首页内容 → 收款码」上传的图是 data URL（整张图 base64 塞在 json 里）。
+   一张码 base64 后 170~210KB，两张近 400KB ——
+   · site-data.js 被撑大，首屏白多下四百来 KB；
+   · gen-app-json 有 150KB 上限（app.json 不能被两张码顶到 1MB），
+     超限的码会被跳过 → **App 首页只剩一个 ☕ 空壳，没有二维码**。
+   2026-11-29 手工把 src 改成 assets/support/alipay.jpg 修过一次，
+   12-01 小宝在后台发了一次内容，整份 home 又被草稿里的 data URL 盖回来 —— 同一个病复发。
+   所以不能只改一次数据：**烘焙时自动把大图落盘成文件、引用换成相对路径**。
+   后台爱怎么存怎么存，产物永远是外置的。
+   ⚠️ 只处理超过 20KB 的 data URL，小的（图标之类）留着内联，省一次请求。
+   ⚠️ 文件名按序号稳定（sponsor-1/2/…），同一张图重复烘只会覆盖同名文件，
+      不会每烘一次就多出一堆新文件。 */
+const CODE_DIR = path.join(REPO, 'assets/support');
+const CODE_INLINE_MAX = 20000;
+const EXT_BY_MIME = { jpeg: 'jpg', jpg: 'jpg', png: 'png', webp: 'webp', gif: 'gif' };
+const codeExternalized = [];
+
+/* data URL 头里的 mime 不一定可信：后台把 PNG 存成 image/jpeg 是常事。
+   按文件头（magic bytes）认真实格式，扩展名跟内容一致 ——
+   否则 CDN 会按 .jpg 回 Content-Type: image/jpeg，里头却是 PNG 字节。 */
+function sniffExt(buf) {
+  if (buf.length > 8 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) return 'png';
+  if (buf.length > 3 && buf[0] === 0xff && buf[1] === 0xd8) return 'jpg';
+  if (buf.length > 12 && buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP') return 'webp';
+  if (buf.length > 4 && buf.toString('ascii', 0, 4) === 'GIF8') return 'gif';
+  return '';
+}
+
+function externalizeCodes(site) {
+  const home = site && site.home;
+  if (!home || !Array.isArray(home.sponsorCodes)) return;
+  home.sponsorCodes.forEach(function (c, i) {
+    if (!c || typeof c.src !== 'string') return;
+    const s = c.src.trim();
+    if (!/^data:image\//i.test(s) || s.length <= CODE_INLINE_MAX) return;
+    const m = /^data:image\/([a-z0-9.+-]+);base64,(.*)$/i.exec(s);
+    if (!m) return;
+    const buf = Buffer.from(m[2], 'base64');
+    const ext = sniffExt(buf) || EXT_BY_MIME[m[1].toLowerCase()] || 'png';
+    const name = 'sponsor-' + (i + 1) + '.' + ext;
+    try {
+      fs.mkdirSync(CODE_DIR, { recursive: true });
+      fs.writeFileSync(path.join(CODE_DIR, name), buf);
+    } catch (e) {
+      warn('首页收款码', '第 ' + (i + 1) + ' 张落盘失败（' + e.message + '），这张在 App 里会看不到');
+      return;
+    }
+    c.src = 'assets/support/' + name;
+    codeExternalized.push(name + '（原 ' + Math.round(s.length / 1024) + ' KB 内联）');
+  });
+}
+
 function main() {
   const root = readSource();
   if (!root) { report(); return; }
@@ -86,6 +140,9 @@ function main() {
   /* ---------- 外观 / 站点信息 ---------- */
   const site = (root.site && typeof root.site === 'object') ? root.site : {};
   if (!root.site) fail('content/site.json', '缺少 site 这一段（站名、主题、首页文案都在里面）');
+
+  /* 收款码先外置，再往下走 —— gen-app-json 直接吃 site-data.js，顺序别反 */
+  if (!checkOnly) externalizeCodes(site);
 
   /* ---------- 导航 ---------- */
   const nav = Array.isArray(root.nav) ? root.nav : [];
@@ -221,6 +278,9 @@ function main() {
     console.log('✓ site-data.js 已重写（' + (js.length / 1024).toFixed(0) + ' KB）');
     console.log('    ' + nav.length + ' 分类 / ' + linkCount + ' 条链接 / ' +
       feed.length + ' 条分享 / ' + posts.length + ' 篇文章 / ' + entries.length + ' 张首页卡片');
+    if (codeExternalized.length) {
+      console.log('    收款码已外置：' + codeExternalized.join('、'));
+    }
   }
 }
 
