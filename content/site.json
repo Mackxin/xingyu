@@ -28,8 +28,18 @@
       },
       {
         "icon": "🧭",
-        "name": "mackxin",
-        "url": "http://yihaozhan.xyz/"
+        "name": "本地音乐",
+        "url": "#/music"
+      },
+      {
+        "icon": "📝",
+        "name": "随手记",
+        "url": "#/note"
+      },
+      {
+        "icon": "📖",
+        "name": "待办清单",
+        "url": "#/todo"
       }
     ],
     "theme": {
@@ -8527,27 +8537,6 @@
     }
   ],
   "feed": [
-    {
-      "date": "2026-12-01",
-      "title": "Mirra",
-      "url": "https://mirra.qust.me/",
-      "desc": "你的 Mac，就在 Android 上\nMac 端零安装，开启自带共享即连\n随屏生成专属桌面，无黑边，最高 60 帧",
-      "tags": [
-        "mac",
-        "安卓",
-        "软件"
-      ]
-    },
-    {
-      "date": "2026-12-01",
-      "title": "TelemetryCleaner",
-      "url": "https://d.appinn.com/telemetrycleaner/",
-      "desc": "一款专门用来检测、卸载这些预装应用的免费开源工具，无需 Root，支持多个主流国产手机品牌，卸载后还可以恢复\n可以检测国行 Android 固件预置的运营商组件，查看各空间的安装状态和权限，并管理卸载与恢复",
-      "tags": [
-        "github",
-        "安卓"
-      ]
-    },
     {
       "date": "2026-11-28",
       "title": "CoCo Music",
