@@ -5,9 +5,31 @@
     <link>https://mackxin.github.io/xingyu/</link>
     <description>壹号为栈，随处可归 —— 每天一小条，记录遇见的工具、灵感与小发现，也写点长一点的文章。</description>
     <language>zh-cn</language>
-    <lastBuildDate>Sat, 28 Nov 2026 09:00:00 GMT</lastBuildDate>
+    <lastBuildDate>Tue, 01 Dec 2026 09:00:00 GMT</lastBuildDate>
     <generator>YIHAOZHAN gen-feed</generator>
     <atom:link href="https://mackxin.github.io/xingyu/feed.xml" rel="self" type="application/rss+xml" />
+  <item>
+    <title>Mirra</title>
+    <link>https://mirra.qust.me/</link>
+    <guid isPermaLink="true">https://mirra.qust.me/</guid>
+    <pubDate>Tue, 01 Dec 2026 09:00:00 GMT</pubDate>
+    <description>你的 Mac，就在 Android 上
+Mac 端零安装，开启自带共享即连
+随屏生成专属桌面，无黑边，最高 60 帧</description>
+    <category>mac</category>
+    <category>安卓</category>
+    <category>软件</category>
+  </item>
+  <item>
+    <title>TelemetryCleaner</title>
+    <link>https://d.appinn.com/telemetrycleaner/</link>
+    <guid isPermaLink="true">https://d.appinn.com/telemetrycleaner/</guid>
+    <pubDate>Tue, 01 Dec 2026 09:00:00 GMT</pubDate>
+    <description>一款专门用来检测、卸载这些预装应用的免费开源工具，无需 Root，支持多个主流国产手机品牌，卸载后还可以恢复
+可以检测国行 Android 固件预置的运营商组件，查看各空间的安装状态和权限，并管理卸载与恢复</description>
+    <category>github</category>
+    <category>安卓</category>
+  </item>
   <item>
     <title>CoCo Music</title>
     <link>https://cocomusic.cn/</link>
@@ -165,22 +187,6 @@ Video DownloadHelper 和 4K Video Downloader 的开源替代品
     <description>本地笔记应用，支持标题、列表、待办、代码高亮、LaTeX公式、合并单元格表格、分栏、图片及附件，兼容飞书DocxXML格式，支持导入Markdown和飞书文档 · 内置Craft、飞书、Notion、Obsidian四套主题，笔记以XML文件保存在本地，无需账号和云服务，免费开源，支持Windows及Apple芯片Mac</description>
     <category>开发</category>
     <category>写作</category>
-  </item>
-  <item>
-    <title>CleanYourTV</title>
-    <link>https://cleanyour.tv/</link>
-    <guid isPermaLink="true">https://cleanyour.tv/</guid>
-    <pubDate>Sun, 15 Nov 2026 09:00:00 GMT</pubDate>
-    <description>电视TV系统清理工具，通过Wi-Fi使用ADB连接电视，无需Root、无需连接数据线，即可禁用厂商预装广告、遥测服务、内容推荐及不需要的系统应用 · 并替换为Apple TV风格的简洁桌面，新桌面支持应用Dock栏、应用网格、主题切换、壁纸轮播、时钟屏保及HDMI输入管理 · 免费开源，支持Android TV和Google TV，Fire TV仅支持部分精简功能 · 需要电脑配合ADB操作，部分电视型号存在兼容性限制，操作前自动备份应用列表和系统设置，被禁用的应用不会被卸载，可通过恢复脚本还原</description>
-    <category>开发</category>
-  </item>
-  <item>
-    <title>求原图</title>
-    <link>https://ynvan.com/</link>
-    <guid isPermaLink="true">https://ynvan.com/</guid>
-    <pubDate>Sat, 14 Nov 2026 09:00:00 GMT</pubDate>
-    <description>把视频定格成 GIF、实况与原图 · 抖音、小红书、快手、YouTube、X里复制的整段分享文字直接贴进来就行 · 视频没有水印，图片是原图</description>
-    <category>视频</category>
   </item>
   </channel>
 </rss>
