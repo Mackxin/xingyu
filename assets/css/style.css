@@ -1654,6 +1654,10 @@ html[data-theme="light"] .tl-date{ box-shadow:none; }
   .dock .nav__item{ padding:8px 18px; font-size:14.5px; }
   body.no-scroll .dock{ opacity:0; visibility:hidden; }   /* 搜索 / 快捷键面板打开时让位 */
   .footer__inner{ padding-bottom:calc(74px + env(safe-area-inset-bottom, 0px)); }  /* 别被底部 tab 栏压住 */
+  /* v188b：首页末尾那 90px 是给列表页留的滚动余量；手机上底部 tab 栏是 fixed 的、
+     不占流，页脚自己也留了 74px 让位，首页再垫 90px 就纯是空白（赞助卡到页脚 116px）。
+     只收首页，别的页不动。 */
+  html[data-route="home"] .app{ padding-bottom:24px; }
   /* 链接卡片：手机端不再固定几列，改成「宽度跟着文字长度走」。
      以前是 3～4 列网格，列一窄，长名字（"TG公众索引系统"、"SooP专利搜索"）就得折两行；
      现在每张卡的宽度 = 名字本身宽度 + 内距，一行排不下就整张换到下一行 ——
