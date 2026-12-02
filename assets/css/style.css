@@ -495,6 +495,14 @@ body.is-page-move .header.is-stuck .header__inner{
 .eyebrow::before{
   content:""; width:22px; height:1px; background:var(--grad); border-radius:2px;
 }
+/* v188：首页标题上方那一排 —— 左边小标签，右边「最后更新 · 2026-12-02」。
+   日期以前只有 App 首页有（读 app.json 的 since），网页端一直缺，手机上更看不出来
+   这站还在不在更新；现在两边同一个口径。 */
+.hero__meta{ display:flex; align-items:center; gap:6px 14px; flex-wrap:wrap; }
+.hero__stamp{
+  font-size:11.5px; letter-spacing:.1em; color:var(--text-mute);
+  font-variant-numeric:tabular-nums;
+}
 .section-head{
   display:flex; align-items:flex-end; justify-content:space-between; flex-wrap:wrap;
   gap:16px; margin:0 0 20px;
@@ -1574,11 +1582,26 @@ html[data-theme="light"] .tl-date{ box-shadow:none; }
   /* v182：自定义链接独占一行、均分宽度（一行最多 5 个），不再靠横滑才看得全。
      max-width 是给「只配了一两条」的情况兜底 —— 否则一条会被 flex 拉成整行那么长。
      名字在手机上也显示（≤1500px 本来是隐藏的），不然一排图标认不出哪个是哪个。 */
-  .header__links{ flex:1 1 100%; justify-content:flex-start; gap:6px; margin-top:8px; order:10; }
-  .header__links .hlink{ flex:1 1 0; min-width:0; max-width:96px; justify-content:center; padding:0 6px; }
-  .header__links .hlink__name{ display:inline; font-size:11.5px; max-width:52px; }
+  .header__links{ flex:1 1 100%; min-width:0; justify-content:flex-start; gap:6px; margin-top:8px; order:10; }
+  /* v188：5 条时曾经把整页撑宽（每颗 79px、min-content 422px > 屏宽），
+     浏览器于是把布局宽度顶到 451 再缩一档字号，右边那颗直接被切掉。
+     行和每颗都补 min-width:0，名字靠 ellipsis 收，一屏 5 条永远排得下。 */
+  .header__links .hlink{ flex:1 1 0; min-width:0; max-width:96px; justify-content:center; padding:0 6px; overflow:hidden; }
+  .header__links .hlink__name{ display:inline; font-size:11.5px; max-width:52px; min-width:0; }
+  /* 排满 4~5 条时，手机上每颗只剩 62~76px，图标（15）+ 间距（6）+ 四个汉字（46）塞不进去，
+     名字会被削成「灵…」。名字比图标有用，这一行干脆只留文字。 */
+  .header__links:has(.hlink:nth-child(4)) .hlink{ padding:0 3px; }
+  .header__links:has(.hlink:nth-child(4)) .hlink__icon{ display:none; }
+  .header__links:has(.hlink:nth-child(4)) .hlink__name{ max-width:100%; }
   /* 手机端：主题（白天 / 暗黑）按钮靠到第一行最右边，别紧贴 logo */
   .header__actions{ margin-left:auto; }
+  /* v188：手机上首页的上下留白收一收。顶栏换行后本身 180px 高，
+     再叠 .app 的 20px + .hero 的 28px，一进页面先空掉一大块；
+     末尾那 24+24 也一样，按钮下面糊着一片底色才有「页面到底了」的错觉。
+     只收首页 —— 导航 / 分享页的标题区节奏别跟着动。 */
+  html[data-route="home"] .app{ padding-top:10px; }
+  html[data-route="home"] .hero{ padding-top:4px; padding-bottom:10px; gap:18px; }
+  html[data-route="home"] .stats{ margin-top:16px; }
 }
 @media (max-width:640px){
   body{ font-size:14.5px; }
@@ -1586,6 +1609,7 @@ html[data-theme="light"] .tl-date{ box-shadow:none; }
      手机一屏窄，左对齐的长标题会显得偏；居中之后 eyebrow、大标题、说明、
      下面那排统计 / 按钮都对齐到同一条中轴线上。 */
   .hero{ text-align:center; }
+  .hero__meta{ justify-content:center; }
   .hero__desc{ margin-left:auto; margin-right:auto; }
   .hero__cta{ justify-content:center; }
   .page-head{ text-align:center; }

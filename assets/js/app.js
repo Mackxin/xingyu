@@ -743,8 +743,27 @@
     return Math.max(1, Math.floor((b - a) / 86400000) + 1);
   }
 
+  /* 首页那行「最后更新」的日期。三个来源，优先级从高到低：
+     ① 后台「站点信息 → 首页日期」手填的文案（原样显示，也可写成「自 2024 年起」）；
+     ② 这次烘焙的时间戳（site-data.js 的 builtAt，每次发布都会变）；
+     ③ 兜底：分享里最新那条的日期（本地预览还没重烘时用得上）。
+     App 首页读的是 app.json 的 since，口径一样，两边日期不会打架。 */
+  function siteStamp() {
+    try {
+      var custom = String((window.XYStore && window.XYStore.get().topDate) || '').trim();
+      if (custom) return custom;
+    } catch (e) {}
+    var d = String((window.SITE_DATA && window.SITE_DATA.builtAt) || '');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) {
+      d = '';
+      FEED.forEach(function (f) { if (f.date && f.date > d) d = f.date; });
+    }
+    return d ? '最后更新 · ' + d : '';
+  }
+
   function renderHome() {
     var h = homeCfg();
+    var stamp = siteStamp();
     if (h.rotator && h.rotator.length) ROTATOR_WORDS = h.rotator.slice(0, 6);
     var days = daysSinceStart();
     var autoMap = { cats: CATS.length, links: totalLinks, feed: FEED.length, days: days, posts: postList().length };
@@ -864,7 +883,10 @@
     return '<section class="page">' +
       '<div class="hero">' +
         '<div class="hero__copy">' +
-          '<span class="eyebrow">' + esc(h.eyebrow) + '</span>' +
+          '<div class="hero__meta">' +
+            '<span class="eyebrow">' + esc(h.eyebrow) + '</span>' +
+            (stamp ? '<span class="hero__stamp">' + esc(stamp) + '</span>' : '') +
+          '</div>' +
           '<h1 class="hero__title">' +
             '<span class="line">' + esc(h.titleTop) + '</span>' +
             '<span class="line grad-text">' + esc(h.titleMain) + '</span>' +

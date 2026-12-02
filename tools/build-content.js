@@ -251,7 +251,13 @@ function main() {
     if (warns.length > 8) console.log('    · …还有 ' + (warns.length - 8) + ' 条');
   }
 
-  const payload = { categories: nav, feed: feed, entries: entries, posts: posts };
+  /* 首页标题上方那行「最后更新 · 2026-12-02」缺省取哪天：烘焙这一刻就是这次发布，
+     所以把当天写进产物（后台手填了 site.topDate 就用他填的，前台优先读那个）。 */
+  const now = new Date();
+  const builtAt = now.getFullYear() + '-' +
+    String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+
+  const payload = { builtAt: builtAt, categories: nav, feed: feed, entries: entries, posts: posts };
   const js =
     '/* 壹号栈 · 站点数据（自动生成，别手改）\n' +
     '   来源：content/site.json —— 那是全站内容的唯一源文件。\n' +
