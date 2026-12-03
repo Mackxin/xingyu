@@ -5,9 +5,18 @@
     <link>https://mackxin.github.io/xingyu/</link>
     <description>壹号为栈，随处可归 —— 每天一小条，记录遇见的工具、灵感与小发现，也写点长一点的文章。</description>
     <language>zh-cn</language>
-    <lastBuildDate>Sat, 28 Nov 2026 09:00:00 GMT</lastBuildDate>
+    <lastBuildDate>Thu, 03 Dec 2026 09:00:00 GMT</lastBuildDate>
     <generator>YIHAOZHAN gen-feed</generator>
     <atom:link href="https://mackxin.github.io/xingyu/feed.xml" rel="self" type="application/rss+xml" />
+  <item>
+    <title>好片严选</title>
+    <link>https://haopianwang.com/</link>
+    <guid isPermaLink="true">https://haopianwang.com/</guid>
+    <pubDate>Thu, 03 Dec 2026 09:00:00 GMT</pubDate>
+    <description>在线影视聚合站，主打 1080P 高清播放，涵盖电影、电视剧、动漫、综艺和短剧等内容，支持按地区、类型、年份及题材筛选
+也可根据豆瓣、IMDb 评分寻找高分作品，内置多条播放线路，如遇卡顿问题可尝试切换，整体表现中规中矩，建议收藏备用，完全免费，无需注册</description>
+    <category>影视</category>
+  </item>
   <item>
     <title>CoCo Music</title>
     <link>https://cocomusic.cn/</link>
@@ -173,14 +182,6 @@ Video DownloadHelper 和 4K Video Downloader 的开源替代品
     <pubDate>Sun, 15 Nov 2026 09:00:00 GMT</pubDate>
     <description>电视TV系统清理工具，通过Wi-Fi使用ADB连接电视，无需Root、无需连接数据线，即可禁用厂商预装广告、遥测服务、内容推荐及不需要的系统应用 · 并替换为Apple TV风格的简洁桌面，新桌面支持应用Dock栏、应用网格、主题切换、壁纸轮播、时钟屏保及HDMI输入管理 · 免费开源，支持Android TV和Google TV，Fire TV仅支持部分精简功能 · 需要电脑配合ADB操作，部分电视型号存在兼容性限制，操作前自动备份应用列表和系统设置，被禁用的应用不会被卸载，可通过恢复脚本还原</description>
     <category>开发</category>
-  </item>
-  <item>
-    <title>求原图</title>
-    <link>https://ynvan.com/</link>
-    <guid isPermaLink="true">https://ynvan.com/</guid>
-    <pubDate>Sat, 14 Nov 2026 09:00:00 GMT</pubDate>
-    <description>把视频定格成 GIF、实况与原图 · 抖音、小红书、快手、YouTube、X里复制的整段分享文字直接贴进来就行 · 视频没有水印，图片是原图</description>
-    <category>视频</category>
   </item>
   </channel>
 </rss>
