@@ -3188,7 +3188,7 @@
     var rows = [];
     var push = function (label, x, y) {
       if (rows.length >= 4) return;
-      rows.push({ label: label, mine: siteBrief(x), live: siteBrief(y) });
+      rows.push({ label: label, mine: x, live: y });   /* 存原值，渲染时才能出预览图 */
     };
     if (Array.isArray(a) && Array.isArray(b)) {
       var n = Math.max(a.length, b.length);
@@ -3252,6 +3252,25 @@
     return s.length > 34 ? s.slice(0, 34) + '…' : s;
   }
 
+  /* 值 +（能认出来就带上）一张小预览图。
+     收款码这种「图换了」的差异，看文件名根本判断不了该留哪张 —— 直接给图看。 */
+  function siteValHtml(v) {
+    var txt = '<code>' + esc(siteBrief(v)) + '</code>';
+    if (typeof v !== 'string') return '<span class="admin-drift__v">' + txt + '</span>';
+    var src = '';
+    if (/^data:image\//i.test(v)) src = v;
+    else if (/\.(jpe?g|png|webp|gif|bmp|svg)$/i.test(v.trim())) {
+      /* 相对路径按站点根解析；线上 / 预览都吃得下 */
+      src = v.trim();
+    }
+    if (!src) return '<span class="admin-drift__v">' + txt + '</span>';
+    return '<span class="admin-drift__v">' +
+        '<img class="admin-drift__thumb" alt="" loading="lazy" src="' + esc(src) + '"' +
+          ' onerror="this.classList.add(\'is-dead\')">' +
+        txt +
+      '</span>';
+  }
+
   function driftHtml(rows) {
     var groups = [], seen = {};
     rows.forEach(function (r) {
@@ -3270,8 +3289,8 @@
           r.rows.map(function (d) {
             return '<span class="admin-drift__one">' +
               (d.label ? '<b>' + esc(d.label) + '</b>' : '') +
-              '<em>本机</em><code>' + esc(d.mine) + '</code>' +
-              '<u>→</u><em>线上</em><code>' + esc(d.live) + '</code>' +
+              '<span class="admin-drift__pair"><em>本机</em>' + siteValHtml(d.mine) + '</span>' +
+              '<span class="admin-drift__pair"><em>线上</em>' + siteValHtml(d.live) + '</span>' +
             '</span>';
           }).join('') + '</td></tr>';
       }
@@ -3860,6 +3879,13 @@
       if (p) {
         e.preventDefault();
         publishNow(p.getAttribute('data-publish') === 'dry');
+        return;
+      }
+      /* 差异明细里的小预览图：点一下放大到 150px，二维码才扫得出来 / 看得清 */
+      var th = e.target.closest('.admin-drift__thumb');
+      if (th) {
+        e.preventDefault();
+        th.classList.toggle('is-big');
         return;
       }
       var s = e.target.closest('[data-sync-cfg]');

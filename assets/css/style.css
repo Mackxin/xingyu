@@ -4381,16 +4381,31 @@ html[data-theme="light"] .card-menu__i.is-later{ color:var(--ink-a1); }
 /* 逐项对比那一行：字段名 + 本机值 → 线上值，一行一个，长值自动换行 */
 .admin-drift__sub td{ padding:0 7px 7px !important; border-top:0 !important; }
 .admin-drift__one{
-  display:flex; flex-wrap:wrap; align-items:baseline; gap:0 6px;
-  padding:3px 0; font-size:11.4px; line-height:1.7;
+  display:grid; gap:5px 16px; padding:6px 0; font-size:11.4px; line-height:1.6;
+  border-top:1px dashed color-mix(in srgb, #ff5c73 22%, transparent);
 }
-.admin-drift__one b{ flex:none; font-weight:600; color:color-mix(in srgb, #ff5c73 55%, var(--text)); }
+.admin-drift__one:first-child{ border-top:0; padding-top:2px; }
+.admin-drift__one b{ grid-column:1 / -1; font-weight:600; color:color-mix(in srgb, #ff5c73 55%, var(--text)); }
 .admin-drift__one em{ flex:none; font-style:normal; font-size:10.5px; color:var(--text-mute); }
 .admin-drift__one code{
   font-size:11px; padding:0 5px; border-radius:5px; overflow-wrap:anywhere;
   background:var(--glass-hi); color:var(--text-dim);
 }
-.admin-drift__one u{ flex:none; text-decoration:none; color:var(--text-mute); font-size:11px; }
+/* 本机 / 线上 各一块，窄屏上下排、宽屏左右并排，两张图才能直接对着看 */
+.admin-drift__pair{ display:flex; align-items:center; gap:7px; min-width:0; }
+.admin-drift__pair>em{ width:30px; }
+@media (min-width:760px){
+  .admin-drift__one{ grid-template-columns:1fr 1fr; }
+}
+/* 一个「值」= 小预览图 + 文字。二维码要白底、按 contain 缩，别裁掉静区 */
+.admin-drift__v{ display:inline-flex; align-items:center; gap:6px; min-width:0; }
+.admin-drift__thumb{
+  flex:none; width:44px; height:44px; border-radius:7px; object-fit:contain;
+  background:#fff; border:1px solid var(--border); padding:2px;
+}
+.admin-drift__thumb{ cursor:zoom-in; transition:width .2s var(--ease), height .2s var(--ease); }
+.admin-drift__thumb.is-big{ width:150px; height:150px; cursor:zoom-out; }
+.admin-drift__thumb.is-dead{ opacity:.28; cursor:default; }
 
 /* 手机上红条是竖排：标题占一行、按钮靠左跟文字对齐，别飘到中间 */
 @media (max-width:640px){
