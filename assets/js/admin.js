@@ -259,15 +259,9 @@
         '</div>'
       : '';
     /* 本机设置和线上不一样：站名 / 关于页 / 首页大图这些整份存在本机，
-       线上改过之后不会自动同步，下次发布会拿旧的盖回去。 */
-    var drift = siteDrift()
-      ? '<div class="admin-head__stale admin-head__drift">' +
-          '<b>⚠ 本机的站点设置跟线上不一样</b>' +
-          '<span>站名、关于页、首页大图与卡片，这台浏览器存着自己的一份；' +
-            '发布会用<b>本机这份覆盖线上</b>。想以线上为准就点右边那颗。</span>' +
-          '<button class="btn btn--ghost" type="button" data-sync-cfg>⟲ 用线上设置覆盖本机</button>' +
-        '</div>'
-      : '';
+       线上改过之后不会自动同步，下次发布会拿旧的盖回去。现在会列出具体字段。 */
+    var driftRows = siteDriftList();
+    var drift = driftRows.length ? driftHtml(driftRows) : '';
     return '<span class="eyebrow">Admin · 后台</span>' +
       '<h1>' + esc(meta.icon) + ' ' + esc(meta.label) + '</h1>' +
       '<p>' + esc(meta.hint || '') + '</p>' +
@@ -3144,19 +3138,97 @@
      content/site.json 再发），这台浏览器不会自动重新载入 —— 下次点发布，
      就用手上这份旧的把线上的新改动盖回去。
      2026-11-28 一晚上就这样丢了两次「关于页」（退回「关于壹号栈」）。
-     这里只做两件事：顶部黄条提醒 + 一颗「⟲ 用线上设置覆盖本机」。 */
+     这里做两件事：顶部黄条提醒 + 一颗「⟲ 用线上设置覆盖本机」。
+     提醒要说出**具体哪个字段**：只说「不一样」等于没说 —— 看见了也不知道
+     该不该点那颗按钮（2026-12-03 小宝问「到底哪里不一样」）。 */
+  var SITE_EXTRA_PATHS = ['home.entries', 'home.featuredPicks', 'home.featuredCount'];
+
   function siteAllPaths() {
     var out = [];
     PUB_SITE_GROUPS.forEach(function (g) { out = out.concat(g[1]); });
-    return out.concat(['home.entries', 'home.featuredPicks', 'home.featuredCount']);
+    return out.concat(SITE_EXTRA_PATHS);
   }
 
-  function siteDrift() {
-    var live = window.XY_CONFIG;
-    if (!live) return false;
-    try {
-      return digSig(Store.get(), siteAllPaths()) !== digSig(live, siteAllPaths());
-    } catch (e) { return false; }
+  /* 按 a.b.c 取一个值 */
+  function siteField(o, p) {
+    var v = o, seg = p.split('.'), i;
+    for (i = 0; i < seg.length && v != null; i++) v = v[seg[i]];
+    return v;
+  }
+
+  /* 未设的字段（undefined）和 null 当同一件事，省得每个没填的字段都报一遍 */
+  function siteSame(a, b) {
+    return JSON.stringify(a === undefined ? null : a) ===
+           JSON.stringify(b === undefined ? null : b);
+  }
+
+  /* 比出来的是「哪一块、哪个字段」，不是一句笼统的「不一样」 */
+  function siteDriftList() {
+    var live = window.XY_CONFIG, mine;
+    if (!live) return [];
+    try { mine = Store.get(); } catch (e) { return []; }
+    if (!mine) return [];
+    var groups = PUB_SITE_GROUPS.concat([['首页卡片', SITE_EXTRA_PATHS]]);
+    var out = [];
+    groups.forEach(function (g) {
+      (g[1] || []).forEach(function (p) {
+        var a = siteField(mine, p), b = siteField(live, p);
+        if (siteSame(a, b)) return;
+        out.push({ group: g[0], path: p, mine: a, live: b, sub: siteSubDiff(a, b) });
+      });
+    });
+    return out;
+  }
+
+  /* 对象型字段（关于页 / 首页卡片）再往里看一层，指出改的是哪几个子键 */
+  function siteSubDiff(a, b) {
+    if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return '';
+    if (Array.isArray(a) || Array.isArray(b)) return '';
+    var keys = {};
+    [a, b].forEach(function (o) {
+      Object.keys(o).forEach(function (k) { keys[k] = 1; });
+    });
+    var hit = Object.keys(keys).filter(function (k) { return !siteSame(a[k], b[k]); });
+    if (!hit.length) return '';
+    return hit.slice(0, 5).join('、') + (hit.length > 5 ? ' 等 ' + hit.length + ' 项' : '');
+  }
+
+  /* 给人看的取值：长文本截断、数组/对象只说规模 —— 红条里塞不下全文 */
+  function siteValText(v) {
+    if (v === undefined || v === null || v === '') return '（空）';
+    if (typeof v === 'boolean') return v ? '开' : '关';
+    if (typeof v === 'number') return String(v);
+    if (Array.isArray(v)) return '共 ' + v.length + ' 条';
+    if (typeof v === 'object') return '共 ' + Object.keys(v).length + ' 项';
+    var s = String(v);
+    return s.length > 34 ? s.slice(0, 34) + '…' : s;
+  }
+
+  function driftHtml(rows) {
+    var groups = [], seen = {};
+    rows.forEach(function (r) {
+      if (seen[r.group]) return;
+      seen[r.group] = 1; groups.push(r.group);
+    });
+    var list = rows.map(function (r) {
+      var mineTxt = siteValText(r.mine) + (r.sub ? '，差在 ' + r.sub : '');
+      return '<tr><td>' + esc(r.group) + '</td>' +
+        '<td><code>' + esc(r.path) + '</code></td>' +
+        '<td>' + esc(mineTxt) + '</td>' +
+        '<td>' + esc(siteValText(r.live)) + '</td></tr>';
+    }).join('');
+    return '<div class="admin-head__stale admin-head__drift">' +
+        '<b>⚠ 本机的站点设置跟线上不一样：' + rows.length + ' 项</b>' +
+        '<span>差在 <b>' + esc(groups.slice(0, 4).join('、')) +
+          (groups.length > 4 ? ' 等 ' + groups.length + ' 块' : '') + '</b>。' +
+          '这些整份存在这台浏览器里，发布会用<b>本机这份覆盖线上</b>；' +
+          '想以线上为准就点右边那颗。</span>' +
+        '<button class="btn btn--ghost" type="button" data-sync-cfg>⟲ 用线上设置覆盖本机</button>' +
+        '<details class="admin-drift__more"><summary>看具体是哪个字段</summary>' +
+          '<table class="admin-drift__t"><thead><tr>' +
+            '<th>区块</th><th>字段</th><th>本机</th><th>线上</th>' +
+          '</tr></thead><tbody>' + list + '</tbody></table></details>' +
+      '</div>';
   }
 
   /* 名字列表：前 3 个 + 「等 N 个」，全空的给个兜底，免得出现空括号 */  function nameList(names, cap) {

@@ -4339,7 +4339,7 @@ html[data-theme="light"] .card-menu__i.is-later{ color:var(--ink-a1); }
   font-size:12.4px; line-height:1.6;
 }
 .admin-head__draft b{ font-weight:600; }
-.admin-head__draft .btn{ margin-left:auto; flex:none; font-size:12px; padding:5px 11px; }
+.admin-head__draft .btn{ margin-left:auto; flex:none; height:30px; font-size:12px; padding:0 11px; }
 
 /* 草稿比线上旧：比上面那条更重的警示（红一点），因为导出会真的盖掉内容 */
 .admin-head__stale{
@@ -4348,10 +4348,48 @@ html[data-theme="light"] .card-menu__i.is-later{ color:var(--ink-a1); }
   background:color-mix(in srgb, #ff5c73 13%, transparent);
   border:1px solid color-mix(in srgb, #ff5c73 36%, transparent);
   font-size:12.4px; line-height:1.6;
+  text-align:left;   /* 手机上 .page-head 是居中的，这一条得自己站直 */
 }
 .admin-head__stale b{ flex:none; font-weight:600; color:color-mix(in srgb, #ff5c73 72%, var(--text)); }
 .admin-head__stale span{ flex:1 1 220px; min-width:0; color:var(--text-dim); }
-.admin-head__stale .btn{ margin-left:auto; flex:none; font-size:12px; padding:5px 11px; }
+.admin-head__stale .btn{ margin-left:auto; flex:none; height:30px; font-size:12px; padding:0 11px; }
+
+/* 「本机设置和线上不一样」下面那张明细表 —— 默认收起，只报块名与项数，
+   展开才是逐字段的「本机 vs 线上」。整行独占，免得把红条挤成一条细线。 */
+.admin-drift__more{ flex:1 1 100%; min-width:0; margin-top:2px; }
+.admin-drift__more>summary{
+  cursor:pointer; font-size:12px; color:color-mix(in srgb, #ff5c73 70%, var(--text));
+  list-style:none; display:inline-flex; align-items:center; gap:5px;
+}
+.admin-drift__more>summary::-webkit-details-marker{ display:none; }
+.admin-drift__more>summary::before{ content:"▸"; font-size:10px; transition:transform .18s; }
+.admin-drift__more[open]>summary::before{ transform:rotate(90deg); }
+.admin-drift__t{
+  width:100%; margin-top:8px; border-collapse:collapse; table-layout:fixed;
+  font-size:11.8px; line-height:1.5;
+}
+.admin-drift__t th,.admin-drift__t td{
+  padding:5px 7px; text-align:left; vertical-align:top;
+  border-top:1px solid color-mix(in srgb, #ff5c73 20%, transparent);
+  overflow-wrap:anywhere;
+}
+.admin-drift__t th{ font-weight:600; color:var(--text-dim); border-top:0; padding-top:0; }
+.admin-drift__t th:nth-child(1),.admin-drift__t td:nth-child(1){ width:22%; }
+.admin-drift__t th:nth-child(2),.admin-drift__t td:nth-child(2){ width:26%; }
+.admin-drift__t code{ font-size:11px; color:color-mix(in srgb, #ff5c73 62%, var(--text)); }
+.admin-drift__t td i{ display:none; }
+
+/* 手机上红条是竖排：标题占一行、按钮靠左跟文字对齐，别飘到中间 */
+@media (max-width:640px){
+  .admin-head__stale{ align-items:flex-start; }
+  .admin-head__stale b{ flex:1 1 100%; }
+  .admin-head__stale .btn{ margin-left:0; }
+  .admin-head__stale .admin-drift__more>summary{ text-align:left; }
+  .admin-drift__t{ font-size:11.2px; }
+  .admin-drift__t th:nth-child(1),.admin-drift__t td:nth-child(1){ width:20%; }
+  .admin-drift__t th:nth-child(2),.admin-drift__t td:nth-child(2){ width:24%; }
+  .admin-drift__t th,.admin-drift__t td{ padding:5px 5px; }
+}
 
 /* 手机上十颗面板按钮是一条横向滚动的胶囊条，最右边那颗会被切掉 ——
    用一层渐隐告诉人「还能往右滑」。（只在真的放不下时才需要，所以放媒体查询里） */
