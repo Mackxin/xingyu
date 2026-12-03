@@ -4378,6 +4378,19 @@ html[data-theme="light"] .card-menu__i.is-later{ color:var(--ink-a1); }
 .admin-drift__t th:nth-child(2),.admin-drift__t td:nth-child(2){ width:26%; }
 .admin-drift__t code{ font-size:11px; color:color-mix(in srgb, #ff5c73 62%, var(--text)); }
 .admin-drift__t td i{ display:none; }
+/* 逐项对比那一行：字段名 + 本机值 → 线上值，一行一个，长值自动换行 */
+.admin-drift__sub td{ padding:0 7px 7px !important; border-top:0 !important; }
+.admin-drift__one{
+  display:flex; flex-wrap:wrap; align-items:baseline; gap:0 6px;
+  padding:3px 0; font-size:11.4px; line-height:1.7;
+}
+.admin-drift__one b{ flex:none; font-weight:600; color:color-mix(in srgb, #ff5c73 55%, var(--text)); }
+.admin-drift__one em{ flex:none; font-style:normal; font-size:10.5px; color:var(--text-mute); }
+.admin-drift__one code{
+  font-size:11px; padding:0 5px; border-radius:5px; overflow-wrap:anywhere;
+  background:var(--glass-hi); color:var(--text-dim);
+}
+.admin-drift__one u{ flex:none; text-decoration:none; color:var(--text-mute); font-size:11px; }
 
 /* 手机上红条是竖排：标题占一行、按钮靠左跟文字对齐，别飘到中间 */
 @media (max-width:640px){

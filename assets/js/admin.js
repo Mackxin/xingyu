@@ -3174,23 +3174,71 @@
       (g[1] || []).forEach(function (p) {
         var a = siteField(mine, p), b = siteField(live, p);
         if (siteSame(a, b)) return;
-        out.push({ group: g[0], path: p, mine: a, live: b, sub: siteSubDiff(a, b) });
+        var deep = siteDeepDiff(a, b);
+        out.push({ group: g[0], path: p, mine: a, live: b, sub: deep.sub, rows: deep.rows });
       });
     });
     return out;
   }
 
-  /* 对象型字段（关于页 / 首页卡片）再往里看一层，指出改的是哪几个子键 */
-  function siteSubDiff(a, b) {
-    if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return '';
-    if (Array.isArray(a) || Array.isArray(b)) return '';
-    var keys = {};
-    [a, b].forEach(function (o) {
-      Object.keys(o).forEach(function (k) { keys[k] = 1; });
-    });
-    var hit = Object.keys(keys).filter(function (k) { return !siteSame(a[k], b[k]); });
-    if (!hit.length) return '';
-    return hit.slice(0, 5).join('、') + (hit.length > 5 ? ' 等 ' + hit.length + ' 项' : '');
+  /* 对象 / 数组再往里看一层：给出「差在哪几个子键」+ 逐项的本机值与线上值。
+     只给「共 2 条 vs 共 2 条」等于没说 —— 收款码就是这种：条数一样，图换了
+     （2026-12-03 小宝看到的就是这一行，还是不知道该选哪边）。 */
+  function siteDeepDiff(a, b) {
+    var rows = [];
+    var push = function (label, x, y) {
+      if (rows.length >= 4) return;
+      rows.push({ label: label, mine: siteBrief(x), live: siteBrief(y) });
+    };
+    if (Array.isArray(a) && Array.isArray(b)) {
+      var n = Math.max(a.length, b.length);
+      for (var i = 0; i < n && rows.length < 4; i++) {
+        var x = a[i], y = b[i];
+        if (siteSame(x, y)) continue;
+        var tag = '第 ' + (i + 1) + ' 条';
+        var isObj = x && y && typeof x === 'object' && typeof y === 'object' &&
+                    !Array.isArray(x) && !Array.isArray(y);
+        if (isObj) {
+          Object.keys(Object.assign({}, x, y)).forEach(function (k) {
+            if (siteSame(x[k], y[k])) return;
+            push(tag + ' · ' + k, x[k], y[k]);
+          });
+        } else {
+          push(tag, x, y);
+        }
+      }
+    } else if (a && b && typeof a === 'object' && typeof b === 'object' &&
+               !Array.isArray(a) && !Array.isArray(b)) {
+      Object.keys(Object.assign({}, a, b)).forEach(function (k) {
+        if (siteSame(a[k], b[k])) return;
+        push(k, a[k], b[k]);
+      });
+    } else {
+      push('', a, b);
+    }
+    return {
+      sub: rows.map(function (r) { return r.label; }).filter(Boolean).join('、'),
+      rows: rows
+    };
+  }
+
+  /* 一句话说清一个值：内嵌 base64 图只说类型和体积，否则截断 */
+  function siteBrief(v) {
+    if (v === undefined || v === null) return '（空）';
+    if (typeof v === 'string') {
+      if (/^data:/i.test(v)) {
+        var mime = (v.match(/^data:([^;,]+)/) || [])[1] || 'data';
+        return '内嵌图（' + mime.replace('image/', '') + '，约 ' +
+               Math.max(1, Math.round(v.length / 1024)) + ' KB）';
+      }
+      return v.length > 64 ? v.slice(0, 64) + '…' : v;
+    }
+    if (typeof v === 'boolean') return v ? '开' : '关';
+    if (typeof v === 'object') {
+      var s = JSON.stringify(v);
+      return s.length > 64 ? s.slice(0, 64) + '…' : s;
+    }
+    return String(v);
   }
 
   /* 给人看的取值：长文本截断、数组/对象只说规模 —— 红条里塞不下全文 */
@@ -3212,10 +3260,22 @@
     });
     var list = rows.map(function (r) {
       var mineTxt = siteValText(r.mine) + (r.sub ? '，差在 ' + r.sub : '');
-      return '<tr><td>' + esc(r.group) + '</td>' +
+      var tr = '<tr><td>' + esc(r.group) + '</td>' +
         '<td><code>' + esc(r.path) + '</code></td>' +
         '<td>' + esc(mineTxt) + '</td>' +
         '<td>' + esc(siteValText(r.live)) + '</td></tr>';
+      /* 再跟一行逐项对比：这才是「到底哪不一样」的答案 */
+      if (r.rows && r.rows.length) {
+        tr += '<tr class="admin-drift__sub"><td colspan="4">' +
+          r.rows.map(function (d) {
+            return '<span class="admin-drift__one">' +
+              (d.label ? '<b>' + esc(d.label) + '</b>' : '') +
+              '<em>本机</em><code>' + esc(d.mine) + '</code>' +
+              '<u>→</u><em>线上</em><code>' + esc(d.live) + '</code>' +
+            '</span>';
+          }).join('') + '</td></tr>';
+      }
+      return tr;
     }).join('');
     return '<div class="admin-head__stale admin-head__drift">' +
         '<b>⚠ 本机的站点设置跟线上不一样：' + rows.length + ' 项</b>' +
