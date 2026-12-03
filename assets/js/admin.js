@@ -76,6 +76,8 @@
   }
   function app() { return window.XY_APP || {}; }
   function toast(m) { if (app().toast) app().toast(m); }
+  /* 现在是「本地预览」吗（有本机发布通道）—— 提示文案要分两种说法 */
+  function inPreviewOnce() { return !!(Store.previewOrigin && Store.previewOrigin()); }
   function applyChrome() { if (app().applyChrome) app().applyChrome(); }
 
   function armKey(kind, ci, li) { return kind + ':' + ci + ':' + li; }
@@ -243,10 +245,19 @@
     }
     /* 草稿过期时不在这儿再说一遍「有改动」—— 下面那条 ⚠ 已经写清楚了，
        而且此时差异会被算成「删除」（草稿少几条），越看越糊涂。 */
+    /* 本机预览里有发布通道（🚀 一键发布），就别每次都塞「导出 site.json」——
+       那条是给「不在那台电脑上」的情况留的。2026-12-03 小宝：每次都要我导出，太绕。 */
     var bar = (draft.any && !(draft.stale && draft.stale.length))
-      ? '<div class="admin-head__draft"><b>草稿里还有没发布的改动：' + esc(draft.text) + '</b>' +
-        '<button class="btn btn--ghost" type="button" data-export-site>⬇ 导出 site.json</button>' +
-        '<button class="btn btn--ghost" type="button" data-drop-draft>🗑 丢弃草稿</button></div>'
+      ? (inPreview
+          ? '<div class="admin-head__draft admin-head__draft--quiet">' +
+              '<b>草稿里还有没发布的改动：' + esc(draft.text) + '</b>' +
+              '<span class="admin-head__draft__hint">点「🚀 去发布」就一起上线，不用导出文件。</span>' +
+              '<button class="btn btn--primary" type="button" data-goto-pub>🚀 去发布</button>' +
+              '<button class="btn btn--ghost" type="button" data-drop-draft>🗑 丢弃草稿</button>' +
+            '</div>'
+          : '<div class="admin-head__draft"><b>草稿里还有没发布的改动：' + esc(draft.text) + '</b>' +
+            '<button class="btn btn--ghost" type="button" data-export-site>⬇ 导出 site.json</button>' +
+            '<button class="btn btn--ghost" type="button" data-drop-draft>🗑 丢弃草稿</button></div>')
       : '';
     /* 草稿是基于旧内容做的：导出会把后来补进去的那批整段覆盖掉。
        这不是假想的风险 —— 2026-11-27 就这样丢了 50 条导入的分享。 */
@@ -263,9 +274,15 @@
        线上改过之后不会自动同步，下次发布会拿旧的盖回去。现在会列出具体字段。 */
     var driftRows = siteDriftList();
     var drift = driftRows.length ? driftHtml(driftRows) : '';
+    /* 内容类面板那句「导出 site.json 再同步」在本地预览里是错的 ——
+       这里能一键发布，改成对应的说法。 */
+    var hint = meta.hint || '';
+    if (inPreview && isContent) {
+      hint = '改完存成草稿：预览里立刻能看见；满意了到「发布上线」点 🚀 一次推全端。';
+    }
     return '<span class="eyebrow">Admin · 后台</span>' +
       '<h1>' + esc(meta.icon) + ' ' + esc(meta.label) + '</h1>' +
-      '<p>' + esc(meta.hint || '') + '</p>' +
+      '<p>' + esc(hint) + '</p>' +
       '<p class="admin-head__note">' + note + '</p>' + stale + drift + bar;
   }
 
@@ -1190,7 +1207,9 @@
     /* 存完就退出编辑器，回到列表（不然会以为没保存上） */
     editing = null;
     savedId = key;
-    toast(data.draft ? '已存草稿 ✦ 前台暂时看不到' : '已存进草稿 ✦ 导出 site.json 并同步后才上前台');
+    toast(data.draft ? '已存草稿 ✦ 前台暂时看不到' : inPreviewOnce()
+      ? '已存进草稿 ✦ 预览里立刻能看见；到「发布上线」点 🚀 才推上线'
+      : '已存进草稿 ✦ 导出 site.json 并同步后才上前台');
     refreshBody(root);
     var row = root.querySelector('.post-admin-row.is-saved');
     if (row) {
@@ -1592,7 +1611,9 @@
       return;
     }
     feedEditing = null;
-    toast('已存进草稿 ✦ 导出 site.json 并同步后，前台「分享」页才会变');
+    toast(inPreviewOnce()
+      ? '已存进草稿 ✦ 预览里立刻能看见；到「发布上线」点 🚀 才推上线'
+      : '已存进草稿 ✦ 导出 site.json 并同步后，前台「分享」页才会变');
     refreshBody(root);
   }
 
@@ -3275,6 +3296,114 @@
       '</span>';
   }
 
+  /* ============ 图一样就别报差异 ============
+     本机存的是上传时的 base64，线上是烘焙出来的 assets/support/sponsor-N.jpg ——
+     字面值不同，图却是同一张。JSON 比字符串当然判「不一样」，可人看到的是一模一样的二维码，
+     于是这条红条永远消不掉（2026-12-03 小宝：「这个图片不是一样的么」）。
+     所以渲染完再跑一遍：把两边的图解码、缩到同一尺寸比像素，一样就把这条差异撤掉。 */
+  var IMG_GRID = 96;          /* 比像素用的方图边长（两种比例都压成方图，才能直接减） */
+  var imgPixCache = {};
+  function imgPixels(src) {
+    if (imgPixCache[src]) return imgPixCache[src];
+    imgPixCache[src] = new Promise(function (res) {
+      var img = new Image();
+      img.onload = function () {
+        var W = img.naturalWidth || 0, H = img.naturalHeight || 0;
+        if (!W || !H) return res(null);
+        try {
+          var c = document.createElement('canvas');
+          c.width = IMG_GRID; c.height = IMG_GRID;
+          var ctx = c.getContext('2d');
+          ctx.imageSmoothingEnabled = true;
+          if ('imageSmoothingQuality' in ctx) ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(img, 0, 0, IMG_GRID, IMG_GRID);
+          res({ W: W, H: H, d: ctx.getImageData(0, 0, IMG_GRID, IMG_GRID).data });
+        } catch (e) { res(null); }   /* 画布被污染 / 浏览器不支持 → 当作认不出 */
+      };
+      img.onerror = function () { res(null); };
+      img.src = src;
+    });
+    return imgPixCache[src];
+  }
+
+  /* 同一张图的判据：长宽比接近 + 逐像素平均差够小 + 大差异像素极少。
+     两个不同的二维码在这些条件下差得很明显（模块位置全变），不会误判成同一张。 */
+  function imgSame(x, y) {
+    if (!x || !y) return Promise.resolve(false);
+    if (x === y) return Promise.resolve(true);
+    return Promise.all([imgPixels(x), imgPixels(y)]).then(function (r) {
+      var a = r[0], b = r[1];
+      if (!a || !b) return false;
+      var ra = a.W / a.H, rb = b.W / b.H;
+      if (Math.abs(ra - rb) / Math.max(ra, rb) > 0.03) return false;
+      var n = a.d.length, sum = 0, big = 0, i, m, v;
+      for (i = 0; i < n; i += 4) {
+        m = Math.abs(a.d[i] - b.d[i]);
+        v = Math.abs(a.d[i + 1] - b.d[i + 1]); if (v > m) m = v;
+        v = Math.abs(a.d[i + 2] - b.d[i + 2]); if (v > m) m = v;
+        sum += m;
+        if (m > 40) big++;
+      }
+      var px = n / 4;
+      return (sum / px) <= 6 && (big / px) <= 0.02;
+    });
+  }
+
+  /* 把「其实是同一张图」的差异从表里撤掉；撤空了就把整条红条也收掉 */
+  function pruneDriftImages(root) {
+    var bar = root.querySelector('.admin-head__drift');
+    if (!bar) return;
+    var ones = [].slice.call(bar.querySelectorAll('.admin-drift__one'));
+    if (!ones.length) return;
+    Promise.all(ones.map(function (one) {
+      var imgs = one.querySelectorAll('img.admin-drift__thumb');
+      if (imgs.length < 2) return false;
+      var a = imgs[0], b = imgs[1];
+      if (a.classList.contains('is-dead') || b.classList.contains('is-dead')) return false;
+      return imgSame(a.getAttribute('src'), b.getAttribute('src')).then(function (same) {
+        if (same) one.setAttribute('data-same-img', '1');
+        return same;
+      });
+    })).then(function () {
+      var same = bar.querySelectorAll('.admin-drift__one[data-same-img]');
+      if (!same.length) return;
+      Array.prototype.forEach.call(same, function (one) {
+        var subTr = one.closest('tr');
+        if (!subTr) return;
+        if (subTr.querySelectorAll('.admin-drift__one:not([data-same-img])').length) {
+          if (one.parentNode) one.parentNode.removeChild(one);
+          return;
+        }
+        /* 这一行差异全是「同一张图的两种写法」→ 连字段行一起撤掉 */
+        var rowTr = subTr.previousElementSibling;
+        if (rowTr && rowTr.parentNode) rowTr.parentNode.removeChild(rowTr);
+        if (subTr.parentNode) subTr.parentNode.removeChild(subTr);
+      });
+      retitleDrift(bar);
+    });
+  }
+
+  /* 撤掉几行之后，标题里的「N 项」和「差在…」得跟着改，否则数字对不上 */
+  function retitleDrift(bar) {
+    var rows = [].slice.call(
+      bar.querySelectorAll('.admin-drift__t tbody > tr:not(.admin-drift__sub)'));
+    if (!rows.length) { if (bar.parentNode) bar.parentNode.removeChild(bar); return; }
+    var b = bar.querySelector(':scope > b');
+    if (b) b.textContent = '⚠ 本机的站点设置跟线上不一样：' + rows.length + ' 项';
+    var groups = [], seen = {};
+    rows.forEach(function (tr) {
+      var name = (tr.cells && tr.cells[0] ? tr.cells[0].textContent : '').trim();
+      if (name && !seen[name]) { seen[name] = 1; groups.push(name); }
+    });
+    var sum = bar.querySelector('.admin-drift__sum');
+    if (sum) {
+      sum.innerHTML = '差在 <b>' + esc(groups.slice(0, 4).join('、')) +
+        (groups.length > 4 ? ' 等 ' + groups.length + ' 块' : '') + '</b>。' +
+        '这些整份存在这台浏览器里，发布会用<b>本机这份覆盖线上</b>；' +
+        '想以线上为准就点右边那颗。';
+    }
+  }
+
   function driftHtml(rows) {
     var groups = [], seen = {};
     rows.forEach(function (r) {
@@ -3302,7 +3431,7 @@
     }).join('');
     return '<div class="admin-head__stale admin-head__drift">' +
         '<b>⚠ 本机的站点设置跟线上不一样：' + rows.length + ' 项</b>' +
-        '<span>差在 <b>' + esc(groups.slice(0, 4).join('、')) +
+        '<span class="admin-drift__sum">差在 <b>' + esc(groups.slice(0, 4).join('、')) +
           (groups.length > 4 ? ' 等 ' + groups.length + ' 块' : '') + '</b>。' +
           '这些整份存在这台浏览器里，发布会用<b>本机这份覆盖线上</b>；' +
           '想以线上为准就点右边那颗。</span>' +
@@ -3857,6 +3986,14 @@
       if (t) {
         e.preventDefault();
         exportSiteFile();
+        return;
+      }
+      /* 草稿条上的「🚀 去发布」：直接跳到「发布上线」面板，省得自己找 */
+      var gp = e.target.closest('[data-goto-pub]');
+      if (gp) {
+        e.preventDefault();
+        var pubTab = document.querySelector('.admin-tab[data-tab="backup"]');
+        if (pubTab) pubTab.click();
         return;
       }
       var d = e.target.closest('[data-drop-draft]');
@@ -5052,6 +5189,7 @@
       });
     });
     bindBody(root);
+    pruneDriftImages(root);
     bindShellKeys();
     /* 裸 #/admin 进历史的话，后退键会先落在一个「没面板」的空格上 ——
        这里把它就地替换成当前面板的地址（replace 不进历史），
@@ -5092,7 +5230,11 @@
     body.innerHTML = panelHtml();
     /* 标题区跟着当前面板走（切面板时只换这一块，不整页重绘） */
     var head = root.querySelector('#adminHead');
-    if (head) head.innerHTML = headHtml();
+    if (head) {
+      head.innerHTML = headHtml();
+      /* 图一样的差异不算差异，渲染完再跑一遍像素比对 */
+      pruneDriftImages(head);
+    }
     bindBody(root);
     syncSide(root);
     /* 新渲染出来的编辑器拍一张「干净快照」，之后靠它判断有没有改动 */

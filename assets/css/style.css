@@ -4340,6 +4340,14 @@ html[data-theme="light"] .card-menu__i.is-later{ color:var(--ink-a1); }
 }
 .admin-head__draft b{ font-weight:600; }
 .admin-head__draft .btn{ margin-left:auto; flex:none; height:30px; font-size:12px; padding:0 11px; }
+/* 本地预览版：不劝你导出，只给「去发布」—— 两颗按钮别一颗一auto 地散开 */
+.admin-head__draft--quiet .admin-head__draft__hint{ color:var(--text-mute); }
+.admin-head__draft--quiet .btn{ margin-left:0; }
+.admin-head__draft--quiet .btn--primary{ margin-left:auto; }
+@media (max-width:640px){
+  .admin-head__draft--quiet .admin-head__draft__hint{ flex:1 1 100%; }
+  .admin-head__draft--quiet .btn--primary{ margin-left:0; }
+}
 
 /* 草稿比线上旧：比上面那条更重的警示（红一点），因为导出会真的盖掉内容 */
 .admin-head__stale{
