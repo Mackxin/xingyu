@@ -9,6 +9,26 @@
     <generator>YIHAOZHAN gen-feed</generator>
     <atom:link href="https://mackxin.github.io/xingyu/feed.xml" rel="self" type="application/rss+xml" />
   <item>
+    <title>Mirra</title>
+    <link>https://mirra.qust.me/</link>
+    <guid isPermaLink="true">https://mirra.qust.me/</guid>
+    <pubDate>Thu, 03 Dec 2026 09:00:00 GMT</pubDate>
+    <description>你的 Mac，就在 Android 上
+Mac 端零安装，开启自带共享即连
+随屏生成专属桌面，无黑边，最高 60 帧</description>
+    <category>mac</category>
+    <category>软件</category>
+  </item>
+  <item>
+    <title>TelemetryCleaner</title>
+    <link>https://github.com/Eynnzerr/TelemetryCleaner</link>
+    <guid isPermaLink="true">https://github.com/Eynnzerr/TelemetryCleaner</guid>
+    <pubDate>Thu, 03 Dec 2026 09:00:00 GMT</pubDate>
+    <description>一款专门用来检测、卸载这些预装应用的免费开源工具，无需 Root
+支持多个主流国产手机品牌，卸载后还可以恢复</description>
+    <category>安卓</category>
+  </item>
+  <item>
     <title>好片严选</title>
     <link>https://haopianwang.com/</link>
     <guid isPermaLink="true">https://haopianwang.com/</guid>
@@ -165,23 +185,6 @@ Video DownloadHelper 和 4K Video Downloader 的开源替代品
     <description>覆盖深圳、广州、香港、东莞地区的沙龙、论坛、展会、黑客松、大赛等，现已收录96场活动和79项赛事，每天08:00核对更新 · 含主办方、时间、地点与官方报名入口，可一键订阅到日历，关注这方面的朋友可以看一下，免费使用，无需注册</description>
     <category>AI</category>
     <category>阅读</category>
-  </item>
-  <item>
-    <title>QuietMd</title>
-    <link>https://quiet.md/</link>
-    <guid isPermaLink="true">https://quiet.md/</guid>
-    <pubDate>Sun, 15 Nov 2026 09:00:00 GMT</pubDate>
-    <description>本地笔记应用，支持标题、列表、待办、代码高亮、LaTeX公式、合并单元格表格、分栏、图片及附件，兼容飞书DocxXML格式，支持导入Markdown和飞书文档 · 内置Craft、飞书、Notion、Obsidian四套主题，笔记以XML文件保存在本地，无需账号和云服务，免费开源，支持Windows及Apple芯片Mac</description>
-    <category>开发</category>
-    <category>写作</category>
-  </item>
-  <item>
-    <title>CleanYourTV</title>
-    <link>https://cleanyour.tv/</link>
-    <guid isPermaLink="true">https://cleanyour.tv/</guid>
-    <pubDate>Sun, 15 Nov 2026 09:00:00 GMT</pubDate>
-    <description>电视TV系统清理工具，通过Wi-Fi使用ADB连接电视，无需Root、无需连接数据线，即可禁用厂商预装广告、遥测服务、内容推荐及不需要的系统应用 · 并替换为Apple TV风格的简洁桌面，新桌面支持应用Dock栏、应用网格、主题切换、壁纸轮播、时钟屏保及HDMI输入管理 · 免费开源，支持Android TV和Google TV，Fire TV仅支持部分精简功能 · 需要电脑配合ADB操作，部分电视型号存在兼容性限制，操作前自动备份应用列表和系统设置，被禁用的应用不会被卸载，可通过恢复脚本还原</description>
-    <category>开发</category>
   </item>
   </channel>
 </rss>

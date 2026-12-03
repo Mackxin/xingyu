@@ -8539,6 +8539,25 @@
   "feed": [
     {
       "date": "2026-12-03",
+      "title": "Mirra",
+      "url": "https://mirra.qust.me/",
+      "desc": "你的 Mac，就在 Android 上\nMac 端零安装，开启自带共享即连\n随屏生成专属桌面，无黑边，最高 60 帧",
+      "tags": [
+        "mac",
+        "软件"
+      ]
+    },
+    {
+      "date": "2026-12-03",
+      "title": "TelemetryCleaner",
+      "url": "https://github.com/Eynnzerr/TelemetryCleaner",
+      "desc": "一款专门用来检测、卸载这些预装应用的免费开源工具，无需 Root\n支持多个主流国产手机品牌，卸载后还可以恢复",
+      "tags": [
+        "安卓"
+      ]
+    },
+    {
+      "date": "2026-12-03",
       "title": "好片严选",
       "url": "https://haopianwang.com/",
       "desc": "在线影视聚合站，主打 1080P 高清播放，涵盖电影、电视剧、动漫、综艺和短剧等内容，支持按地区、类型、年份及题材筛选\n也可根据豆瓣、IMDb 评分寻找高分作品，内置多条播放线路，如遇卡顿问题可尝试切换，整体表现中规中矩，建议收藏备用，完全免费，无需注册",
