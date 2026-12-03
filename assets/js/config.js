@@ -1100,7 +1100,8 @@
 
     /* ---------- 导出：整站内容就这一个文件 ----------
        content/site.json 的结构：site（外观+站点信息）/ nav / feed / entries / posts。
-       后台「发布上线 → ⬇ 导出 site.json」调它；导出成功后草稿自动清掉。 */
+       后台「发布上线 → ⬇ 导出 site.json」调它；导出**不清草稿**（v193），
+       免得「导出了备份、一刷新改动没了」。 */
     exportSite: function () {
       var cfg = clone(Store.get());
       delete cfg._ver;               /* 版本戳是本机的，不属于站点配置 */

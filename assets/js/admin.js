@@ -245,7 +245,8 @@
        而且此时差异会被算成「删除」（草稿少几条），越看越糊涂。 */
     var bar = (draft.any && !(draft.stale && draft.stale.length))
       ? '<div class="admin-head__draft"><b>草稿里还有没发布的改动：' + esc(draft.text) + '</b>' +
-        '<button class="btn btn--ghost" type="button" data-export-site>⬇ 导出 site.json</button></div>'
+        '<button class="btn btn--ghost" type="button" data-export-site>⬇ 导出 site.json</button>' +
+        '<button class="btn btn--ghost" type="button" data-drop-draft>🗑 丢弃草稿</button></div>'
       : '';
     /* 草稿是基于旧内容做的：导出会把后来补进去的那批整段覆盖掉。
        这不是假想的风险 —— 2026-11-27 就这样丢了 50 条导入的分享。 */
@@ -3036,7 +3037,8 @@
 
   /* ============ 导出整站内容（后台所有「导出 site.json」都走这里） ============
      一个文件装全部内容：{ _note, site, nav, feed, entries, posts }。
-     导出即交棒：草稿当场清掉，免得下次改动跟这一份混在一起分不清。 */
+     **导出不碰草稿**（v193 起）：导出只是把文件给你，浏览器里那份改动还在，
+     刷新、关页面都不会丢；想扔掉草稿得自己点「🗑 丢弃草稿」。 */
   async function exportSiteFile() {
     /* 草稿基于旧内容时先拦一下：草稿存的是整份数组，导出会把线上后来补的那批盖掉 */
     var info = Store.draftInfo();
@@ -3058,9 +3060,11 @@
     var links = (data.nav || []).reduce(function (n, c) {
       return n + ((c && c.links) ? c.links.length : 0); }, 0);
     download('site.json', JSON.stringify(data, null, 2) + '\n', 'application/json');
-    Store.draftClear();
+    /* v193：导出**不清草稿**。清了就会出这种事：用户把文件当备份存着、没立刻覆盖
+       content/site.json，一刷新后台照烘焙产物重画，新加的那条「不见了」——
+       2026-12-03 就这么丢过一次（「好片严选」）。要清草稿有单独的按钮。 */
     toast('已导出：' + links + ' 条链接 · ' + (data.feed || []).length + ' 条分享 · ' +
-      (data.posts || []).length + ' 篇。下一步：拖到桌面「壹号栈 · 拖文件上传」');
+      (data.posts || []).length + ' 篇。草稿还留在浏览器里，没丢');
     if (app().rerender) app().rerender();
   }
   /* ============ 一键发布（v174）：后台点一下，本机服务替你把全端推完 ============
@@ -4932,7 +4936,7 @@
 
     var storeGrid = [
       kv('<code>xingyu.config.v1</code>', '整站设置：站名、首页文案、主题配色、阅读排版、显示项、口令'),
-      kv('<code>xingyu.draft.v1</code>', '后台改内容的<b>草稿</b>（导航 / 分享 / 文章）。只有后台读它，前台永远读站点文件；导出 site.json 时自动清空'),
+      kv('<code>xingyu.draft.v1</code>', '后台改内容的<b>草稿</b>（导航 / 分享 / 文章）。只有后台读它，前台永远读站点文件；导出<b>不会</b>清空它，要清得点「🗑 丢弃草稿」或发布成功后自动清'),
       kv('<code>xingyu.data.v1</code> / <code>.feed.v1</code> / <code>.posts.v1</code>', '更早版本存的内容副本，<b>已不再读取</b>；清掉只回收空间'),
       kv('<code>xingyu.fav.v1</code>', '收藏夹（星标过的站点网址）；和最近访问一起会进「云备份」'),
       kv('<code>xingyu.idea.v1</code>', '灵感随记的条目（正文 / 标签 / 时间）；会跟着「下载备份」和「云备份」一起走'),
