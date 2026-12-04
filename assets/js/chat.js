@@ -1,0 +1,714 @@
+/* 壹号栈 · 聊天室（#/chat）
+   ============================================================================
+   一个没有后端的聊天室。消息不走服务器存储，只经公共 MQTT broker 转发：
+
+       你 ──wss──▶ 公共 broker ──wss──▶ 别人
+                    （只转发，不留存）
+
+   所以「刷新就消失」不是靠代码去删，是它本来就没存 —— 浏览器内存里的数组
+   是唯一的副本，页面一重载，数组没了，聊天记录就没了。
+
+   为什么不用 WebRTC 纯 P2P（那样消息连 broker 都看不到）：
+   手机运营商普遍上 CGNAT，打洞成功率很低，而免费的公共 TURN 中继已经
+   基本不可用了。访客九成是手机，纯 P2P 对他们等于连不上。
+   走 broker 至少「一定连得上」，代价是 broker 能看到明文 —— 所以别在这儿
+   说真名、电话、密码。
+
+   MQTT 客户端是手写的（约 200 行），只做这个场景要用的几帧：
+   CONNECT / CONNACK / SUBSCRIBE / SUBACK / PUBLISH(QoS 0) / PINGREQ / PINGRESP。
+   不上 mqtt.js 是因为那份压缩后一百多 KB，为了一页聊天不值得。
+   ========================================================================= */
+(function () {
+  'use strict';
+
+  /* ---------------- 常量 ---------------- */
+  var BROKERS = [
+    { url: 'wss://broker-cn.emqx.io:8084/mqtt', name: 'EMQX 国内' },
+    { url: 'wss://broker.emqx.io:8084/mqtt',    name: 'EMQX 国际' },
+    { url: 'wss://test.mosquitto.org:8081/mqtt', name: 'Mosquitto 测试' }
+  ];
+  var TOPIC_HEAD = 'yihaozhan/chat/v1/';
+  var KEEPALIVE = 60;          // 秒，MQTT 保活（宁可长一点，见下面的可见性说明）
+  var PING_EVERY = 20000;      // 毫秒，比保活短一点，别让 broker 先超时
+  var HI_EVERY = 8000;         // 毫秒，在线心跳
+  var PEER_TTL = 24000;        // 毫秒，多久没动静算离线
+  var RECONNECT_MAX = 15000;   // 毫秒，重连间隔上限（指数退避）
+  var CONNECT_TIMEOUT = 7000;  // 毫秒，一个 broker 连不上就换下一个
+  var MAX_MSG = 800;           // 单条消息最多几个字
+  var KEEP_MSGS = 300;         // 内存里最多留几条（超出从头丢）
+
+  /* ---------------- 内存状态 ----------------
+     msg 是唯一的副本，页面重载即空 —— 这就是「刷新就消失」。 */
+  var S = {
+    room: '',
+    name: '',
+    myId: '',
+    msgs: [],
+    peers: {},        // id -> { name, last }
+    sent: {},         // 自己发过的消息 id，用来忽略 broker 回显
+    ws: null,
+    state: 'idle',    // idle | connecting | open | closed
+    brokerName: '',
+    brokerIdx: -1,
+    retry: 0,
+    timers: {},
+    bound: false,     // 事件只绑一次
+    lastRoom: ''      // 上一次渲染时的房间，用来判断要不要重建
+  };
+
+  function $(s, r) { return (r || document).querySelector(s); }
+  function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
+
+  /* 站点的 esc 在 app.js 内部，拿不到，自己留一份 —— 聊天内容全是别人输进来的，
+     任何一个字符都可能带标签，必须转义。 */
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+  function hhmm(ts) {
+    var d = new Date(ts || Date.now());
+    return pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  }
+  function rid(n) {
+    var s = '', A = 'abcdefghijklmnopqrstuvwxyz0123456789';
+    for (var i = 0; i < n; i++) s += A[Math.floor(Math.random() * A.length)];
+    return s;
+  }
+  /* 房间码：去掉 0/o/1/i/l 这类念出来会搞混的字符 */
+  function newRoom() {
+    var A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', s = '';
+    for (var i = 0; i < 8; i++) s += A[Math.floor(Math.random() * A.length)];
+    return s;
+  }
+  /* 房间码统一转大写：有人手输小写、有人从链接拿到大写，如果不归一，
+     就是两个不同的 topic，两边都以为自己在房间里、可谁都收不到谁。 */
+  function normRoom(r) { return String(r || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 24); }
+  function hue(name) {
+    var h = 0;
+    for (var i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) % 360;
+    return h;
+  }
+
+  /* ---------------- MQTT 3.1.1 over WebSocket ----------------
+     浏览器里只有 WebSocket，MQTT 得自己按字节拼。下面几帧就够了。 */
+  var TD = window.TextDecoder ? new TextDecoder('utf-8') : null;
+  var TE = window.TextEncoder ? new TextEncoder('utf-8') : null;
+
+  function utf8(s) {
+    if (TE) return TE.encode(s);
+    var out = [];
+    for (var i = 0; i < s.length; i++) {
+      var c = s.charCodeAt(i);
+      if (c < 0x80) out.push(c);
+      else if (c < 0x800) out.push(0xc0 | (c >> 6), 0x80 | (c & 63));
+      else out.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
+    }
+    return new Uint8Array(out);
+  }
+  function unutf8(u8) {
+    if (TD) return TD.decode(u8);
+    var s = '';
+    for (var i = 0; i < u8.length; i++) {
+      var c = u8[i];
+      if (c < 0x80) s += String.fromCharCode(c);
+      else if (c < 0xe0) { s += String.fromCharCode(((c & 31) << 6) | (u8[++i] & 63)); }
+      else { s += String.fromCharCode(((c & 15) << 12) | ((u8[++i] & 63) << 6) | (u8[++i] & 63)); }
+    }
+    return s;
+  }
+  /* 剩余长度：每字节 7 位，最高位当「还有下一字节」 */
+  function vbi(n) {
+    var out = [];
+    do {
+      var d = n % 128; n = Math.floor(n / 128);
+      if (n > 0) d |= 0x80;
+      out.push(d);
+    } while (n > 0);
+    return out;
+  }
+  function u16(n) { return [(n >> 8) & 0xff, n & 0xff]; }
+  function cat() {
+    var arrs = [], len = 0, i;
+    for (i = 0; i < arguments.length; i++) { arrs.push(arguments[i]); len += arguments[i].length; }
+    var out = new Uint8Array(len), off = 0;
+    for (i = 0; i < arrs.length; i++) { out.set(arrs[i], off); off += arrs[i].length; }
+    return out;
+  }
+  function str16(s) { var b = utf8(s); return cat(new Uint8Array(u16(b.length)), b); }
+
+  function frameConnect(clientId) {
+    var body = cat(
+      str16('MQTT'),                 // 协议名
+      new Uint8Array([4]),           // 协议级别 3.1.1
+      new Uint8Array([0x02]),        // 连接标志：clean session（每次都是新会话）
+      new Uint8Array(u16(KEEPALIVE)),
+      str16(clientId)
+    );
+    return cat(new Uint8Array([0x10]), new Uint8Array(vbi(body.length)), body);
+  }
+  function frameSubscribe(topic, pid) {
+    var body = cat(new Uint8Array(u16(pid)), str16(topic), new Uint8Array([0]));
+    return cat(new Uint8Array([0x82]), new Uint8Array(vbi(body.length)), body);
+  }
+  function framePublish(topic, payload) {
+    var body = cat(str16(topic), payload);
+    /* 0x30：type 3 (PUBLISH) + flags 0，也就是 QoS 0、不 retain。
+       不 retain 是关键：retain 会让 broker 把最后一条永久存着，
+       新进来的人立刻看到「历史」，就跟「刷新就没」这件事打架了。 */
+    return cat(new Uint8Array([0x30]), new Uint8Array(vbi(body.length)), body);
+  }
+
+  /* ---------------- 连接 ---------------- */
+  function closeSocket() {
+    var t = S.timers;
+    if (t.ping) { clearInterval(t.ping); t.ping = 0; }
+    if (t.hi) { clearInterval(t.hi); t.hi = 0; }
+    if (t.retry) { clearTimeout(t.retry); t.retry = 0; }
+    if (t.timeout) { clearTimeout(t.timeout); t.timeout = 0; }
+    if (t.peer) { clearInterval(t.peer); t.peer = 0; }
+    if (S.ws) {
+      S.ws.onopen = S.ws.onmessage = S.ws.onclose = S.ws.onerror = null;
+      try { S.ws.close(); } catch (e) {}
+      S.ws = null;
+    }
+  }
+
+  function setState(st, note) {
+    S.state = st;
+    paintStatus(note);
+  }
+
+  function connect() {
+    if (!S.room) return;
+    closeSocket();
+    var idx = (S.brokerIdx + 1) % BROKERS.length;
+    /* 第一次从「国内」开始；之后轮着试，一圈都不行就等一会儿再来 */
+    if (S.retry > 0 && idx === 0 && S.brokerIdx === BROKERS.length - 1) {
+      S.brokerIdx = -1;
+      idx = 0;
+    }
+    S.brokerIdx = idx;
+    var b = BROKERS[idx];
+    S.brokerName = b.name;
+    setState('connecting', b.name);
+
+    var ws;
+    try {
+      /* 第二个参数是子协议，EMQX / Mosquitto 的 WS 入口都要这个「mqtt」 */
+      ws = new WebSocket(b.url, 'mqtt');
+    } catch (e) {
+      failAndRetry();
+      return;
+    }
+    ws.binaryType = 'arraybuffer';
+    S.ws = ws;
+
+    var buf = new Uint8Array(0);
+    var opened = false;
+
+    S.timers.timeout = setTimeout(function () {
+      if (!opened) { try { ws.close(); } catch (e) {} }
+    }, CONNECT_TIMEOUT);
+
+    ws.onopen = function () {
+      opened = true;
+      if (S.timers.timeout) { clearTimeout(S.timers.timeout); S.timers.timeout = 0; }
+      try { ws.send(frameConnect('xy' + rid(10))); } catch (e) {}
+    };
+
+    ws.onmessage = function (ev) {
+      var chunk;
+      if (ev.data instanceof ArrayBuffer) chunk = new Uint8Array(ev.data);
+      else if (typeof ev.data === 'string') chunk = utf8(ev.data);
+      else return;
+      buf = cat(buf, chunk);
+
+      /* WebSocket 的消息边界不等于 MQTT 的包边界，得自己按「固定头 + 剩余长度」切 */
+      while (true) {
+        if (buf.length < 2) return;
+        var type = buf[0] >> 4;
+        var rl = 0, mul = 1, i = 1, complete = false;
+        while (i < buf.length && i <= 4) {
+          var byte = buf[i++];
+          rl += (byte & 0x7f) * mul;
+          mul *= 128;
+          if (!(byte & 0x80)) { complete = true; break; }
+        }
+        if (!complete) return;
+        var total = i + rl;
+        if (buf.length < total) return;
+        var pkt = buf.subarray(0, total);
+        var body = buf.subarray(i, total);
+        buf = buf.subarray(total);
+
+        if (type === 2) {                     // CONNACK
+          var rc = body.length > 1 ? body[1] : 1;
+          if (rc === 0) {
+            S.retry = 0;
+            setState('open', b.name);
+            try { ws.send(frameSubscribe(TOPIC_HEAD + S.room, 1)); } catch (e) {}
+            /* 心跳：PINGREQ 让 broker 知道我还活着；HI 让房间里的人知道我在 */
+            S.timers.ping = setInterval(function () {
+              try { ws.send(new Uint8Array([0xc0, 0x00])); } catch (e) {}
+            }, PING_EVERY);
+            S.timers.hi = setInterval(sayHi, HI_EVERY);
+            S.timers.peer = setInterval(function () { prunePeers(); paintPeople(); }, 4000);
+            setTimeout(sayHi, 120);
+          } else {
+            failAndRetry();               // 拒绝连接（鉴权/配额），换一台
+          }
+        } else if (type === 3) {              // PUBLISH
+          var flags = pkt[0] & 0x0f;
+          var qos = (flags >> 1) & 3;
+          var tl = (body[0] << 8) | body[1];
+          var topic = unutf8(body.subarray(2, 2 + tl));
+          var off = 2 + tl + (qos > 0 ? 2 : 0);
+          if (topic === TOPIC_HEAD + S.room) onPayload(unutf8(body.subarray(off)));
+        } else if (type === 13) {             // PINGRESP，活着就行
+          /* noop */
+        }
+      }
+    };
+
+    ws.onclose = function () {
+      if (S.ws !== ws) return;            // 已经被换掉了，别重复处理
+      S.ws = null;
+      if (S.timers.ping) { clearInterval(S.timers.ping); S.timers.ping = 0; }
+      if (S.timers.hi) { clearInterval(S.timers.hi); S.timers.hi = 0; }
+      setState('closed');
+      failAndRetry();
+    };
+    ws.onerror = function () { /* onclose 会紧跟着来，统一在那儿处理 */ };
+  }
+
+  function failAndRetry() {
+    if (!S.room || S.state === 'idle') return;
+    S.retry++;
+    var wait = Math.min(1200 * Math.pow(1.6, Math.min(S.retry, 6)), RECONNECT_MAX);
+    if (S.timers.retry) clearTimeout(S.timers.retry);
+    S.timers.retry = setTimeout(function () {
+      S.timers.retry = 0;
+      if (S.room) connect();
+    }, wait);
+  }
+
+  function disconnect() {
+    /* 走之前喊一声。不发的话，别人那边要等 24 秒心跳超时才知道我走了 ——
+       列表上挂着个已经关掉的页面，比直接消失更让人困惑。
+       ws.close() 之前发出去的数据会先排队发完，所以这里不用等。 */
+    if (S.ws && S.state === 'open' && S.room) {
+      try {
+        S.ws.send(framePublish(TOPIC_HEAD + S.room,
+          utf8(JSON.stringify({ t: 'bye', i: S.myId }))));
+      } catch (e) {}
+    }
+    S.room = '';
+    closeSocket();
+    setState('idle');
+    S.peers = {};
+  }
+
+  /* ---------------- 收发 ---------------- */
+  function publish(obj) {
+    if (!S.ws || S.state !== 'open') return false;
+    try {
+      S.ws.send(framePublish(TOPIC_HEAD + S.room, utf8(JSON.stringify(obj))));
+      return true;
+    } catch (e) { return false; }
+  }
+  function sayHi() {
+    publish({ t: 'hi', i: S.myId, n: S.name, at: Date.now() });
+  }
+  function prunePeers() {
+    var now = Date.now(), dirty = false;
+    for (var k in S.peers) {
+      if (now - S.peers[k].last > PEER_TTL) { delete S.peers[k]; dirty = true; }
+    }
+    return dirty;
+  }
+  function onPayload(txt) {
+    var d;
+    try { d = JSON.parse(txt); } catch (e) { return; }
+    if (!d || typeof d !== 'object') return;
+
+    if (d.t === 'hi') {
+      /* 心跳。对方现在还可能在等我先报一次，所以我一收到陌生人就先回敬一次 —— 
+         两边都这么干，最多互发两轮就停（各自 8 秒一次）。 */
+      if (d.i && d.i !== S.myId) {
+        var known = S.peers[d.i];
+        S.peers[d.i] = { name: String(d.n || '匿名').slice(0, 16) || '匿名', last: Date.now() };
+        if (!known) sayHi();
+        paintPeople();
+      }
+      return;
+    }
+    if (d.t === 'bye') {
+      if (d.i && S.peers[d.i]) { delete S.peers[d.i]; paintPeople(); }
+      return;
+    }
+    if (d.t === 'msg') {
+      if (!d.i || S.sent[d.i]) return;         // 自己发的，broker 会原样送回来，忽略
+      var body = String(d.m || '').slice(0, MAX_MSG);
+      if (!body) return;
+      /* 顺手把他当作在线：能不靠心跳就推断出来，列表更及时 */
+      if (d.u && d.u !== S.myId) {
+        S.peers[d.u] = { name: String(d.n || '匿名').slice(0, 16), last: Date.now() };
+        paintPeople();
+      }
+      pushMsg({
+        id: d.i,
+        name: String(d.n || '匿名').slice(0, 16) || '匿名',
+        text: body,
+        at: Number(d.at) || Date.now(),
+        mine: false
+      });
+    }
+  }
+
+  function pushMsg(m) {
+    S.msgs.push(m);
+    if (S.msgs.length > KEEP_MSGS) S.msgs.splice(0, S.msgs.length - KEEP_MSGS);
+    var list = $('#chatList');
+    if (!list) return;
+    /* 第一条消息进来时先把「还没人说话」的占位撤掉 */
+    var empty = list.querySelector('.chat-empty');
+    if (empty) empty.remove();
+    var nearBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 80;
+    list.insertAdjacentHTML('beforeend', msgHtml(m, S.msgs[S.msgs.length - 2]));
+    if (nearBottom || m.mine) list.scrollTop = list.scrollHeight;
+  }
+  function system(text) {
+    var list = $('#chatList');
+    if (!list) return;
+    list.insertAdjacentHTML('beforeend',
+      '<div class="chat-sys"><span>' + esc(text) + '</span></div>');
+    list.scrollTop = list.scrollHeight;
+  }
+
+  function send(text) {
+    text = String(text || '').replace(/\s+$/, '');
+    if (!text) return;
+    text = text.slice(0, MAX_MSG);
+    if (S.state !== 'open') {
+      system('还没连上，这条没发出去');
+      return;
+    }
+    var id = rid(12);
+    var obj = { t: 'msg', i: id, u: S.myId, n: S.name, m: text, at: Date.now() };
+    if (!publish(obj)) { system('发送失败，等连上再试'); return; }
+    S.sent[id] = 1;
+    pushMsg({ id: id, name: S.name, text: text, at: obj.at, mine: true });
+  }
+
+  /* ---------------- 渲染 ---------------- */
+  function msgHtml(m, prev) {
+    /* 自己的消息不印名字 —— 「我」是谁不需要每行都说一遍，只留时间。
+       别人的：同一个人连着说几句时，只在第一句上印名字和时间，
+       后面几句光是气泡（跟聊天软件一样）。不然十行里十次「小林 00:09」，
+       看着像表格不像对话。 */
+    var same = !!(prev && !prev.mine && !m.mine &&
+      prev.name === m.name && (m.at - prev.at) < 300000);
+    var meta = '';
+    if (!m.mine) {
+      meta = '<div class="chat-msg__meta">' + (same ? '' :
+        '<span class="chat-msg__who" style="--h:' + hue(m.name) + '">' + esc(m.name) + '</span>') +
+        '<time>' + hhmm(m.at) + '</time>' +
+      '</div>';
+    } else {
+      meta = '<div class="chat-msg__meta"><time>' + hhmm(m.at) + '</time></div>';
+    }
+    return '<div class="chat-msg' + (m.mine ? ' is-mine' : '') + (same ? ' is-chain' : '') + '">' +
+      meta +
+      '<div class="chat-msg__bubble">' + esc(m.text).replace(/\n/g, '<br>') + '</div>' +
+    '</div>';
+  }
+
+  function lobbyHtml() {
+    var last = '';
+    try { last = localStorage.getItem('xingyu.chat.name') || ''; } catch (e) {}
+    return '<section class="page page--chat">' +
+      '<div class="page-head page-head--chat">' +
+        '<h1>聊天室</h1>' +
+        '<p>不用登录，不存记录。关掉页面，说过的话就没了。</p>' +
+      '</div>' +
+      '<div class="chat-lobby">' +
+        '<label class="chat-field">' +
+          '<span>你的昵称</span>' +
+          '<input id="chatName" type="text" maxlength="16" placeholder="随便取一个" value="' + esc(last) + '" ' +
+            'autocomplete="off" spellcheck="false" />' +
+        '</label>' +
+        '<div class="chat-lobby__acts">' +
+          '<button class="btn btn--primary" type="button" id="chatNew">开一个新房间</button>' +
+        '</div>' +
+        '<div class="chat-lobby__or"><span>或者进已有的</span></div>' +
+        '<div class="chat-join">' +
+          '<input id="chatCode" type="text" maxlength="24" placeholder="房间码，比如 K7M2QX9P" ' +
+            'autocomplete="off" spellcheck="false" autocapitalize="characters" />' +
+          '<button class="btn btn--ghost" type="button" id="chatGo">进入</button>' +
+        '</div>' +
+        '<p class="chat-note">消息经公共 MQTT 服务器转发，不留存；服务器那端理论上能看到内容。' +
+          '别在这里发真名、电话、密码这类东西。</p>' +
+      '</div>' +
+    '</section>';
+  }
+
+  function roomHtml() {
+    /* 房间码从地址里取，不读 S.room ——
+       渲染发生在 bind 之前，那时 S.room 还是空的，直接读会印出一个空胶囊。 */
+    var code = S.room || normRoom((window.__xyChatRoom && window.__xyChatRoom()) || '');
+    return '<section class="page page--chat">' +
+      '<div class="page-head page-head--chat">' +
+        '<h1>聊天室 <span class="chat-code" id="chatCodeShow">' + esc(code) + '</span></h1>' +
+        '<p class="chat-sub">' +
+          '<span class="chat-dot" id="chatDot"></span>' +
+          '<span id="chatStatus">正在连接…</span>' +
+          '<span class="chat-sub__sep">·</span>' +
+          '<span id="chatPeople">1 人</span>' +
+        '</p>' +
+      '</div>' +
+      '<div class="chat-wrap" id="chatWrap">' +
+        '<div class="chat-hint">消息不保存 · 刷新即清空</div>' +
+        '<div class="chat-list" id="chatList"></div>' +
+        '<form class="chat-input" id="chatForm" autocomplete="off">' +
+          '<input id="chatText" type="text" maxlength="800" placeholder="说点什么…" ' +
+            'autocomplete="off" spellcheck="false" enterkeyhint="send" />' +
+          '<button class="chat-send" type="submit" aria-label="发送">' +
+            '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l16-8-6 8 6 8z"/></svg>' +
+          '</button>' +
+        '</form>' +
+      '</div>' +
+      '<div class="chat-foot">' +
+        '<button class="link-btn" type="button" id="chatCopy">复制邀请链接</button>' +
+        '<span class="sep">·</span>' +
+        '<button class="link-btn" type="button" id="chatClear">清屏</button>' +
+        '<span class="sep">·</span>' +
+        '<a class="link-btn" href="#/chat">换个房间</a>' +
+      '</div>' +
+    '</section>';
+  }
+
+  function paintStatus(note) {
+    var dot = $('#chatDot'), txt = $('#chatStatus');
+    if (!dot || !txt) return;
+    var map = {
+      open: ['is-ok', '已连接 · ' + S.brokerName],
+      connecting: ['is-wait', '正在连接 ' + (note || S.brokerName)],
+      closed: ['is-bad', '断开了，正在重连'],
+      idle: ['is-bad', '未连接']
+    };
+    var m = map[S.state] || map.idle;
+    dot.className = 'chat-dot ' + m[0];
+    txt.textContent = m[1];
+    /* 还没连上就别说「几人在线」—— 那个数字是空的，说了反而像在骗人。
+       连上之前把「· N 人在线」整段藏起来。 */
+    var on = S.state === 'open';
+    var pep = $('#chatPeople'), sep = $('.chat-sub__sep');
+    if (pep) pep.style.display = on ? '' : 'none';
+    if (sep) sep.style.display = on ? '' : 'none';
+  }
+  function paintPeople() {
+    var el = $('#chatPeople');
+    if (!el) return;
+    var n = 1;
+    for (var k in S.peers) n++;
+    el.textContent = n + ' 人在线';
+  }
+  function repaint() {
+    var list = $('#chatList');
+    if (!list) return;
+    /* 头一个 pad 是弹簧：消息少的时候把内容顶到底部（像聊天软件的"从下往上堆"），
+       消息多的时候它自己缩到 0。比 justify-content:flex-end 稳 ——
+       那个在内容超出容器时会连顶部一起裁掉，滚不上去。 */
+    var body = S.msgs.length ? S.msgs.map(function (m, i) { return msgHtml(m, S.msgs[i - 1]); }).join('') :
+      /* 空房间不能说「空着」就完事 —— 从链接直接进来的人会以为没连上 */
+      '<div class="chat-empty"><b>这里还没有人说话</b>' +
+      '<span>打个招呼吧。消息只在你和房间里的人之间转，服务器不留底。</span></div>';
+    list.innerHTML = '<div class="chat-pad"></div>' + body;
+    list.scrollTop = list.scrollHeight;
+    paintStatus();
+    paintPeople();
+  }
+
+  /* 高度：聊天要「一屏装完、只有消息区滚动」，不能整页跟着长。
+     页头高度随顶栏变化（手机上顶栏三行），所以量一次真实位置再算。 */
+  function fitHeight() {
+    var wrap = $('#chatWrap');
+    if (!wrap) return;
+    /* 用 offsetTop 一层层往上加，不用 getBoundingClientRect ——
+       页面入场动画期间整块带 transform，getBoundingClientRect 会偏，
+       算出来的高度就短一截，第一眼看过去底部像被切掉。offsetTop 不受 transform 影响。 */
+    var top = 0, n = wrap;
+    while (n) { top += n.offsetTop || 0; n = n.offsetParent; }
+    top -= (window.pageYOffset || 0);
+    var foot = $('.chat-foot');
+    var footH = 28;
+    if (foot) {
+      var fs = getComputedStyle(foot);
+      footH = foot.offsetHeight + (parseFloat(fs.marginTop) || 0) + (parseFloat(fs.marginBottom) || 0);
+    }
+    /* 手机端底部那条主导航是 fixed 的，不占文档流 —— 不把它算进来的话，
+       输入框会被它压在底下（截图里「复制邀请链接」只露了一半）。 */
+    var dockH = 0;
+    var dock = $('#dockNav');
+    if (dock && getComputedStyle(dock).display !== 'none') {
+      dockH = (dock.offsetHeight || 0) + (parseFloat(getComputedStyle(dock).bottom) || 0) + 10;
+    }
+    /* 末尾减的 26 = .app 的 padding-bottom(16) + 一点舍入余量。
+       聊天页的页脚已经藏了（见 style.css），所以不用再为它留位置。 */
+    var h = Math.max(260, Math.min(window.innerHeight - top - footH - dockH - 26, 760));
+    wrap.style.height = h + 'px';
+    wrap.style.minHeight = '0';
+    /* 上面那几个减数是估的，真实页面总还会多出十几像素 —— 结果就是「一屏装完」
+       的聊天页还能往下拖一点，拖出来是一片空白，看着像没加载完。
+       所以把真实溢出量出来，多出多少扣多少，跑两轮足够收敛。 */
+    for (var k = 0; k < 2; k++) {
+      var over = document.documentElement.scrollHeight - window.innerHeight;
+      if (over <= 0) break;
+      h = Math.max(240, h - over);
+      wrap.style.height = h + 'px';
+    }
+  }
+
+  /* ---------------- 交互 ---------------- */
+  function go(room) {
+    room = normRoom(room);
+    if (room.length < 4) { alert('房间码至少 4 位'); return; }
+    try { history.pushState(null, '', '#/chat/' + room); } catch (e) { location.hash = '#/chat/' + room; }
+    if (window.__xySyncHash) window.__xySyncHash();
+    else location.reload();
+  }
+
+  function bind(app) {
+    if (!S.bound) {
+      S.bound = true;
+      window.addEventListener('resize', fitHeight);
+      window.addEventListener('beforeunload', function () { disconnect(); });
+      /* 手机切到别的 App、或者浏览器标签进后台，系统会把 WebSocket 掐掉；
+         回来的时候没人通知我们，页面看着还「已连接」，其实一句话都发不出去。
+         这里盯着可见性：一回到前台，还没连上就立刻补一次。 */
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible' && S.room && S.state !== 'open' && !S.timers.retry) connect();
+      });
+    }
+    /* 房间变了就把上一次的东西全部作废：换房间、从大厅进来、切走以后再回来，
+       都走这一条。不这么做会出现「进了新房间，还在收老房间的消息」。 */
+    var want = normRoom((window.__xyChatRoom && window.__xyChatRoom()) || '');
+    if (want !== S.room) {
+      /* 先走 disconnect（它会喊一声 bye），再换房间号 ——
+         直接 closeSocket 的话别人那边不知道我走了，要干等 24 秒心跳超时。 */
+      disconnect();
+      S.room = want;
+      S.msgs = [];
+      S.sent = {};
+      S.retry = 0;
+      S.brokerIdx = -1;
+      S.brokerName = '';
+    }
+
+    if (!S.room) {
+      paintPeople();
+      bindLobby(app);
+      return;
+    }
+
+    if (!S.myId) S.myId = rid(8);
+    if (!S.name) {
+      try { S.name = (localStorage.getItem('xingyu.chat.name') || '').trim(); } catch (e) {}
+      if (!S.name) S.name = '访客' + Math.floor(Math.random() * 900 + 100);
+    }
+
+    bindRoom(app);
+    repaint();
+    fitHeight();
+    if (S.state !== 'open' && S.state !== 'connecting' && !S.timers.retry) connect();
+  }
+
+  function bindLobby(app) {
+    var nameEl = $('#chatName', app);
+    var codeEl = $('#chatCode', app);
+    function keepName() {
+      var v = (nameEl.value || '').trim().slice(0, 16);
+      try { localStorage.setItem('xingyu.chat.name', v); } catch (e) {}
+      return v;
+    }
+    var newBtn = $('#chatNew', app);
+    if (newBtn) newBtn.addEventListener('click', function () {
+      var nm = keepName();
+      if (!nm) { nameEl.focus(); return; }
+      go(newRoom());
+    });
+    function joinByCode() {
+      var nm = keepName();
+      if (!nm) { nameEl.focus(); return; }
+      var c = normRoom(codeEl.value);
+      if (c.length < 4) { codeEl.focus(); return; }
+      go(c);
+    }
+    var goBtn = $('#chatGo', app);
+    if (goBtn) goBtn.addEventListener('click', joinByCode);
+    if (codeEl) codeEl.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); joinByCode(); }
+    });
+  }
+
+  function bindRoom(app) {
+    var form = $('#chatForm', app);
+    var input = $('#chatText', app);
+    if (form && input) {
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        send(input.value);
+        input.value = '';
+        input.focus();
+      });
+      /* 桌面上回车就发（表单默认行为已经处理），手机上也是。
+         输入法组字中的回车不能当发送 —— 中文选字时会误触。 */
+      input.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && e.isComposing) e.preventDefault();
+      });
+    }
+    var copyBtn = $('#chatCopy', app);
+    if (copyBtn) copyBtn.addEventListener('click', function () {
+      var url = location.origin + location.pathname + '#/chat/' + S.room;
+      var done = function () {
+        copyBtn.textContent = '已复制';
+        setTimeout(function () { copyBtn.textContent = '复制邀请链接'; }, 1600);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(done, function () { fallback(url, done); });
+      } else fallback(url, done);
+    });
+    var clearBtn = $('#chatClear', app);
+    if (clearBtn) clearBtn.addEventListener('click', function () {
+      S.msgs = [];
+      var list = $('#chatList');
+      if (list) list.innerHTML = '';
+      system('屏幕已清空（别人那边还在）');
+    });
+  }
+
+  function fallback(url, done) {
+    var ta = document.createElement('textarea');
+    ta.value = url; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); done(); } catch (e) {}
+    ta.remove();
+  }
+
+  /* ---------------- 对外 ---------------- */
+  window.XYChat = {
+    /* 首次进入返回骨架；注意骨架里不带消息 —— 消息由 bind 之后 repaint 灌，
+       因为 softRender 会把 #app 整个重画，DOM 会没，内存里的 msgs 不能没。 */
+    render: function () {
+      return normRoom(window.__xyChatRoom && window.__xyChatRoom()) ? roomHtml() : lobbyHtml();
+    },
+    bind: bind,
+    leave: function () {
+      /* 切到别的页面：断开，别让它在后台挂着白耗电 */
+      disconnect();
+      S.lastRoom = '';
+    }
+  };
+})();

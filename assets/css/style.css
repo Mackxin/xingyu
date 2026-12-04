@@ -5183,3 +5183,186 @@ html[data-theme="light"] .td-items::before{
 #lookSheet .rsheet__foot{ justify-content:flex-end; }
 #lookSheet .rsheet__foot .btn{ flex:0 0 auto; padding:0 20px; }
 #lookSheet .rsheet__x{ margin-left:auto; }
+
+/* =========================================================
+   v196 · 聊天室（#/chat）
+   一屏装完：外面不滚，只有中间那块消息区滚。
+   高度由 chat.js 的 fitHeight() 量出来写成行内 style，
+   因为顶栏是 1~3 行不等，任何写死的 calc 都会在某个尺寸上错位。
+   ========================================================= */
+.page--chat{ display:flex; flex-direction:column; }
+.page-head--chat{ margin-bottom:14px; }
+.page-head--chat h1{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+
+.chat-code{
+  font:600 .62em/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing:.12em; padding:6px 10px; border-radius:8px;
+  background:var(--glass-2); color:var(--ink-a1);
+  -webkit-user-select:all; user-select:all;
+}
+.chat-sub{
+  display:flex; align-items:center; gap:7px;
+  font-size:13px; color:var(--text-mute); margin-top:6px;
+}
+.chat-sub__sep{ opacity:.5; }
+.chat-dot{
+  width:7px; height:7px; border-radius:50%; flex:0 0 auto;
+  background:var(--text-mute); transition:background .2s var(--ease);
+}
+.chat-dot.is-ok{ background:#3ddc8f; box-shadow:0 0 0 3px rgba(61,220,143,.16); }
+.chat-dot.is-wait{ background:#ffc857; animation:chatPulse 1.2s ease-in-out infinite; }
+.chat-dot.is-bad{ background:#ff7a7a; }
+@keyframes chatPulse{ 0%,100%{opacity:1} 50%{opacity:.28} }
+@media (prefers-reduced-motion: reduce){ .chat-dot.is-wait{ animation:none } }
+
+/* ---------- 大厅 ---------- */
+.chat-lobby{ max-width:460px; display:flex; flex-direction:column; gap:14px; }
+.chat-field{ display:flex; flex-direction:column; gap:6px; }
+.chat-field > span{ font-size:13px; color:var(--text-dim); }
+.chat-field input, .chat-join input{
+  height:44px; padding:0 13px; border-radius:var(--r-sm);
+  background:var(--glass-2); color:var(--text);
+  border:1px solid transparent; outline:none;
+  font-size:16px;              /* 低于 16px 时 iOS 一聚焦就把页面放大 */
+  transition:background .18s var(--ease), box-shadow .18s var(--ease);
+}
+.chat-field input:focus, .chat-join input:focus, .chat-input input:focus{
+  background:var(--glass-hi); box-shadow:inset 0 0 0 1px var(--a1);
+}
+.chat-lobby__acts{ display:flex; gap:10px; }
+.chat-lobby__acts .btn{ flex:1 1 auto; }
+.chat-lobby__or{
+  display:flex; align-items:center; gap:12px;
+  font-size:12px; color:var(--text-mute);
+}
+.chat-lobby__or::before, .chat-lobby__or::after{
+  content:""; flex:1 1 auto; height:1px; background:var(--glass-hi);
+}
+.chat-join{ display:flex; gap:8px; }
+.chat-join input{ flex:1 1 auto; min-width:0; letter-spacing:.06em; text-transform:uppercase; }
+.chat-join .btn{ flex:0 0 auto; padding:0 18px; }
+.chat-note{ font-size:12px; line-height:1.7; color:var(--text-mute); }
+
+/* ---------- 房间 ---------- */
+.chat-wrap{
+  display:flex; flex-direction:column; min-height:0;
+  background:var(--glass); border-radius:var(--r);
+  overflow:hidden;
+}
+.chat-list{
+  flex:1 1 auto; min-height:0; overflow-y:auto;
+  overscroll-behavior:contain;          /* 滚到底不把整页带着滚 */
+  padding:16px 14px 8px;
+  display:flex; flex-direction:column; gap:12px;
+  scrollbar-width:thin;
+}
+.chat-list::-webkit-scrollbar{ width:6px; }
+.chat-list::-webkit-scrollbar-thumb{ background:var(--glass-hi); border-radius:3px; }
+
+.chat-msg{ display:flex; flex-direction:column; gap:4px; max-width:82%; }
+.chat-msg.is-mine{ align-self:flex-end; align-items:flex-end; }
+.chat-msg__meta{ display:flex; align-items:baseline; gap:8px; padding:0 2px; }
+.chat-msg.is-mine .chat-msg__meta{ flex-direction:row-reverse; }
+.chat-msg__who{
+  font-size:12px; font-weight:600;
+  color:hsl(var(--h, 220) 68% 68%);
+}
+.chat-msg__meta time{ font-size:11px; color:var(--text-mute); opacity:.85; }
+.chat-msg__bubble{
+  padding:9px 13px; border-radius:4px 16px 16px 16px;
+  background:var(--glass-2); color:var(--text);
+  font-size:15px; line-height:1.6;
+  word-break:break-word; overflow-wrap:anywhere;
+  white-space:pre-wrap;                 /* 换行保留，但内容是转义过的 */
+}
+.chat-msg.is-mine .chat-msg__bubble{
+  border-radius:16px 4px 16px 16px;
+  background:var(--grad); color:#0a1020; font-weight:500;
+}
+.chat-sys{ align-self:center; text-align:center; }
+.chat-sys span{
+  font-size:12px; color:var(--text-mute);
+  background:var(--glass); padding:4px 10px; border-radius:99px;
+}
+
+.chat-input{
+  display:flex; gap:8px; align-items:center;
+  padding:10px; border-top:1px solid var(--glass-hi);
+  background:var(--glass);
+}
+.chat-input input{
+  flex:1 1 auto; min-width:0; height:40px; padding:0 13px;
+  border-radius:99px; border:1px solid transparent; outline:none;
+  background:var(--glass-2); color:var(--text); font-size:16px;
+  transition:background .18s var(--ease), box-shadow .18s var(--ease);
+}
+.chat-send{
+  flex:0 0 auto; width:40px; height:40px; border-radius:50%;
+  border:0; cursor:pointer; display:grid; place-items:center;
+  background:var(--grad); color:#0a1020;
+  transition:transform .16s var(--ease), filter .16s var(--ease);
+}
+.chat-send svg{ width:18px; height:18px; fill:currentColor; }
+.chat-send:active{ transform:scale(.92); }
+.chat-send:hover{ filter:brightness(1.06); }
+
+.chat-foot{
+  display:flex; align-items:center; gap:8px; flex-wrap:wrap;
+  margin-top:10px; font-size:12px; color:var(--text-mute);
+}
+.chat-foot .link-btn{ font-size:12px; }
+
+/* 浅色主题：昵称的亮色在淡蓝底上会发白，压深一档 */
+html[data-theme="light"] .chat-msg__who{ color:hsl(var(--h, 220) 62% 42%); }
+html[data-theme="light"] .chat-msg.is-mine .chat-msg__bubble{ color:#0b1220; }
+/* 聊天页自己算好了高度，不需要 .app 底部那 90px 的滚动余量 ——
+   留着的话页面会多出一截能滚的空白，看着像内容没加载完。 */
+html[data-route="chat"] .app{ padding-bottom:16px; }
+
+/* 桌面端：聊天区铺满 1440 会把每条短消息拉成一整行，看着像公告不像对话。
+   收窄到 900，气泡再单独封 520 上限 —— 人在宽屏上读一段文字，
+   一行超过 40 来个字就开始丢行了。 */
+.page--chat{ max-width:900px; }
+.chat-msg{ max-width:min(78%, 520px); }
+.chat-join .btn{ height:44px; }
+.chat-lobby__acts .btn{ height:48px; }
+.chat-list{ padding-bottom:20px; }
+/* 聊天页是「应用页」：一屏装完，滚动只发生在消息区里。
+   留着页脚的话它被推到屏幕外，页面还能往下拖出十几像素的空白 ——
+   看着像内容没加载完。页脚那几项（安卓 App / 快捷键 / 后台）在聊天时也用不上，
+   顶栏和底部导航都还在，入口没丢。 */
+html[data-route="chat"] .footer{ display:none; }
+
+/* 聊天页在手机上把顶栏收成一行：品牌 + 三个图标。
+   搜索行和自定义链接行在这个页面用不上（聊天时不会去搜站内链接），
+   而它们占掉一百多像素 —— 收掉以后消息区从「三条就满」变成能装七八条。
+   桌面端不动：一屏本来就够高，顶栏留着更方便随时跳走。 */
+@media (max-width:960px){
+  html[data-route="chat"] .header__row,
+  html[data-route="chat"] .header__links{ display:none; }
+}
+.chat-hint{
+  flex:0 0 auto; text-align:center;
+  font-size:11px; letter-spacing:.02em; color:var(--text-mute);
+  padding:8px 10px 2px; opacity:.9;
+}
+.chat-pad{ flex:1 1 auto; min-height:0; }
+/* 原来试过给消息区顶部加渐隐，想让滚动切边柔一点 —— 结果反而更糊：
+   半透明的第一条和上面的提示行粘成一片，看着像渲染错误。
+   改成在提示行下面压一条极淡的分隔线，把「说明」和「消息」分开，
+   滚动时第一行被线挡住，也就看不出被切了。 */
+.chat-hint{
+  border-bottom:1px solid var(--glass-hi);
+  margin-bottom:2px;
+}
+.chat-empty{
+  margin:auto; text-align:center; padding:20px 16px;
+  display:flex; flex-direction:column; gap:6px;
+}
+.chat-empty b{ font-size:15px; font-weight:600; color:var(--text-dim); }
+.chat-empty span{ font-size:12.5px; line-height:1.7; color:var(--text-mute); }
+.chat-hint{ font-size:12px; opacity:1; }
+/* 连着说的几句：名字只在第一句，后面收紧一点间距，读起来是一段话 */
+.chat-msg.is-chain{ margin-top:-6px; }
+.chat-msg.is-chain .chat-msg__meta{ opacity:0; height:0; overflow:hidden; margin:0; }
+.chat-hint{ padding-bottom:10px; }

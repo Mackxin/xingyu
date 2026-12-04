@@ -372,7 +372,7 @@
   /* notfound（v195）：地址写错时不再静默把他送回首页 ——
      以前 #/dashboard 这种打错的地址会安安静静显示首页，人以为「这网站就长这样」。
      现在落到一个说清楚的页：这个地址没有内容，给他几个真正存在的入口。 */
-  var ALL_ROUTES = ['home', 'nav', 'share', 'post', 'idea', 'about', 'later', 'insight', 'tag', 'music', 'note', 'todo', 'admin', 'notfound'];
+  var ALL_ROUTES = ['home', 'nav', 'share', 'post', 'idea', 'about', 'later', 'insight', 'tag', 'music', 'note', 'todo', 'chat', 'admin', 'notfound'];
 
   /* 这两个 key 必须在 state 之前赋值：state 的初始化里会调用 loadFav()，
      var 只提升声明不提升值 —— 放在下面的话那一刻 FAV_KEY 还是 undefined，
@@ -394,6 +394,7 @@
     postTag: 'all',     // 文章列表的标签筛选
     tagName: '',        // #/tag/<tag> 落在这个标签上（route==='tag' 时有效）
     adminTab: '',       // #/admin/<tab> 后台当前面板（空 = 用后台自己的默认值）
+    chatRoom: '',       // #/chat/<房间码> 聊天室房间（空 = 还没进房间）
     ideaTag: 'all',     // 灵感随记的标签筛选
     ideaQ: '',          // 灵感随记的搜索词（paint() 会带上它）
     laterView: 'all',   // 稍后读的分组：all | unread | read
@@ -3158,6 +3159,13 @@
       try { tn = decodeURIComponent(tn); } catch (e2) {}
       return { route: 'tag', postId: '', tagName: tn, adminTab: '' };
     }
+    /* #/chat/ABCD2345 —— 聊天室的房间码写在地址里，复制链接就能把人拉进来。
+       地址里带着码，刷新也不会掉出去；码本身不做校验（谁都能拿同一个码进来），
+       它只当 topic 用。 */
+    var cm = /^chat(?:\/([A-Za-z0-9]{1,24}))?$/.exec(h);
+    if (cm) {
+      return { route: 'chat', postId: '', tagName: '', adminTab: '', chatRoom: cm[1] || '' };
+    }
     /* #/admin/feed —— 后台每个面板都有自己的地址。
        这样刷新不会跳回第一个面板，前进/后退能当面板历史用，
        也能把「后台 · 分享」这一页直接发给别人。（v142） */
@@ -3171,6 +3179,11 @@
       postId: '', tagName: '', adminTab: ''
     };
   }
+  /* chat.js 要用两个东西：① 现在地址里的房间码（它自己解析不了 state）
+     ② 地址变了以后重画一次。做成全局出口，别让两个文件互相扒内部函数。 */
+  window.__xyChatRoom = function () { return state.chatRoom || ''; };
+  window.__xySyncHash = function () { syncFromHash(); };
+
   function scrollTop(smooth) {
     /* 注意：html 上有 scroll-behavior:smooth，behavior:'auto' 会跟着 CSS 走变成动画滚动，
        切页时就会和入场动画一起动、看着抖。这里明确用 'instant' 才是真·瞬间归位。 */
@@ -3182,11 +3195,16 @@
      否则每次点击都淡入+上移一下，看着就是"闪"） */
   function navigate(route, dir) {
     if (ALL_ROUTES.indexOf(route) < 0) route = 'home';
-    if (state.route === route && !state.postId) { scrollTop(true); return; }
+    /* 早退的条件里必须带上 chatRoom：在聊天室里点「换个房间」时 route 还是 chat，
+       没有这一项就直接 scrollTop 返回了，房间码清不掉，看着像点了没反应。 */
+    if (state.route === route && !state.postId && !state.chatRoom) { scrollTop(true); return; }
     state.route = route;
     state.postId = '';          // 回到列表页要清掉正在读的那篇
     state.tagName = '';         // 标签页的标签也一起清掉
     state.adminTab = '';        // 后台面板也一样（#/admin 不带面板名）
+    /* 房间码也得清：点「换个房间」是 #/chat（不带码），
+       不清的话 URL 变了、页面还赖在原来那个房间里，看着像点了没反应。 */
+    state.chatRoom = '';
     try { history.pushState(null, '', '#/' + route); }
     catch (e) { try { location.hash = '#/' + route; } catch (e2) {} }
     render(dir ? { dir: dir } : { animate: false });
@@ -3194,6 +3212,7 @@
   /* 打开一篇文章。dir 有值 = 从左右滑过来（播方向动画），没值 = 直接打开 */
   function openPost(id, dir) {
     var p = findPost(id);
+    state.chatRoom = '';
     state.route = 'post';
     state.postId = (p && p.id) || id;
     try { history.pushState(null, '', '#/post/' + encodeURIComponent(state.postId)); }
@@ -3204,6 +3223,7 @@
      和 postId 一个套路 —— 指到哪一页由它决定。 */
   function openTag(tag) {
     var t = String(tag == null ? '' : tag).trim();
+    state.chatRoom = '';
     state.route = 'tag';
     state.postId = '';
     state.tagName = t;
@@ -3228,11 +3248,13 @@
     var nh = parseHash();
     if (nh.route !== state.route || nh.postId !== state.postId ||
         (nh.tagName || '') !== (state.tagName || '') ||
-        (nh.adminTab || '') !== (state.adminTab || '')) {
+        (nh.adminTab || '') !== (state.adminTab || '') ||
+        (nh.chatRoom || '') !== (state.chatRoom || '')) {
       state.route = nh.route;
       state.postId = nh.postId;
       state.tagName = nh.tagName || '';
       state.adminTab = nh.adminTab || '';
+      state.chatRoom = nh.chatRoom || '';
       render({ animate: false });
     }
   }
@@ -3296,7 +3318,8 @@
   var MODULES = {
     music: { src: 'assets/js/music.js', g: 'XYMusic', name: '音乐', emoji: '🎵' },
     note:  { src: 'assets/js/note.js',  g: 'XYNote',  name: '随手记', emoji: '📝' },
-    todo:  { src: 'assets/js/todo.js',  g: 'XYTodo',  name: '待办清单', emoji: '📖' }
+    todo:  { src: 'assets/js/todo.js',  g: 'XYTodo',  name: '待办清单', emoji: '📖' },
+    chat:  { src: 'assets/js/chat.js',  g: 'XYChat',  name: '聊天室', emoji: '💬' }
   };
   var modLoad = {};
 
@@ -3466,6 +3489,7 @@
          : route === 'music' ? (window.XYMusic ? window.XYMusic.render() : moduleLoadingHtml('music'))
          : route === 'note' ? (window.XYNote ? window.XYNote.render() : moduleLoadingHtml('note'))
          : route === 'todo' ? (window.XYTodo ? window.XYTodo.render() : moduleLoadingHtml('todo'))
+         : route === 'chat' ? (window.XYChat ? window.XYChat.render() : moduleLoadingHtml('chat'))
          : route === 'about' ? renderAbout()
          : route === 'notfound' ? renderNotFound()
          : renderHome();
@@ -3480,6 +3504,8 @@
     if (prevRoute === 'music' && state.route !== 'music' && window.XYMusic) window.XYMusic.leave();
     if (prevRoute === 'note' && state.route !== 'note' && window.XYNote) window.XYNote.leave();
     if (prevRoute === 'todo' && state.route !== 'todo' && window.XYTodo) window.XYTodo.leave();
+    /* 聊天室离开必须断开：WebSocket 挂着会一直有心跳，手机上白耗电 */
+    if (prevRoute === 'chat' && state.route !== 'chat' && window.XYChat) window.XYChat.leave();
     // 供 CSS 用（比如只在导航页显示顶栏的分类按钮）
     document.documentElement.setAttribute('data-route', state.route);
     var app = $('#app');
@@ -3509,6 +3535,7 @@
     if (state.route === 'music' && window.XYMusic) window.XYMusic.bind(app);
     if (state.route === 'note' && window.XYNote) window.XYNote.bind(app);
     if (state.route === 'todo' && window.XYTodo) window.XYTodo.bind(app);
+    if (state.route === 'chat' && window.XYChat) window.XYChat.bind(app);
     if (state.route === 'admin' && window.XY_ADMIN) window.XY_ADMIN.bind(app);
     if (state.route === 'admin' && !window.XY_ADMIN) loadAdmin();
     /* 数据包：routeHtml 已经画好占位，这里去拉 */
@@ -5557,6 +5584,7 @@
        刷新 #/admin/feed 会退回第一个面板。 */
     state.tagName = h0.tagName || '';
     state.adminTab = h0.adminTab || '';
+    state.chatRoom = h0.chatRoom || '';
     var rawHash = '';
     try { rawHash = location.hash.replace(/^#\/?/, ''); } catch (e) {}
     if (rawHash === '') {
