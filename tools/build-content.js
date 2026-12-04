@@ -25,6 +25,14 @@ const REPO = path.resolve(__dirname, '..');
 const SRC = path.join(REPO, 'content/site.json');
 const CONTENT = path.join(REPO, 'content');
 const OUT = path.join(REPO, 'assets/js/site-data.js');
+/* v195：内容拆成三份产物 —— 首屏只下第一份。
+   site-data.js    页面外壳要的东西：外观配置 + 首页卡片 + 文章 + 几个数字（约 40 KB）
+   site-nav.js     50 个分类 / 两千条链接（约 250 KB）—— 进「导航」才下
+   site-feed.js    七百多条分享（约 120 KB）—— 进「分享 / 文章 / 标签」才下
+   为什么要拆：以前三样挤在一个文件里，首页为了显示四个统计数字，
+   就得把两千条链接全下完（手机 4G 上多花 1~2 秒）。 */
+const OUT_NAV = path.join(REPO, 'assets/js/site-nav.js');
+const OUT_FEED = path.join(REPO, 'assets/js/site-feed.js');
 
 const quiet = process.argv.includes('--quiet');
 const checkOnly = process.argv.includes('--check');
@@ -257,16 +265,46 @@ function main() {
   const builtAt = now.getFullYear() + '-' +
     String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
 
-  const payload = { builtAt: builtAt, categories: nav, feed: feed, entries: entries, posts: posts };
-  const js =
+  /* 首页只需要「今日精选」那几条 + 几个数字，不需要两千条链接和七百条分享。
+     here 这一步把首页那几条挑出来，剩下的丢给 site-nav.js / site-feed.js。 */
+  const homeCfg = (root.site && root.site.home) || {};
+  const picks = Array.isArray(homeCfg.featuredPicks) ? homeCfg.featuredPicks : [];
+  const feedKeyOf = function (f) { return String((f && f.date) || '') + '|' + String((f && f.title) || ''); };
+  const homeFeed = picks.length
+    ? picks.map(function (k) {
+        for (let i = 0; i < feed.length; i++) if (feedKeyOf(feed[i]) === k) return feed[i];
+        return null;
+      }).filter(Boolean)
+    : feed.slice(0, Math.max(1, homeCfg.featuredCount || 6));
+
+  const counts = { cats: nav.length, links: linkCount, feed: feed.length, posts: posts.length };
+  const payload = { builtAt: builtAt, counts: counts, categories: [], feed: homeFeed, entries: entries, posts: posts };
+
+  const head =
     '/* 壹号栈 · 站点数据（自动生成，别手改）\n' +
     '   来源：content/site.json —— 那是全站内容的唯一源文件。\n' +
     '   改内容：后台「发布上线 → ⬇ 导出 site.json」覆盖它，或者直接手改，然后跑\n' +
     '       node tools/build-content.js\n' +
     '   或者双击桌面「壹号栈 · 一键同步」，它会自己先跑这一步。\n' +
-    '   这个文件是产物：手改会在下次构建时被覆盖。 */\n' +
+    '   这个文件是产物：手改会在下次构建时被覆盖。\n' +
+    '   v195：这里只剩首页要用的部分（外观 + 首页卡片 + 文章 + 统计数字），\n' +
+    '   全量分类在 site-nav.js、全量分享在 site-feed.js，进对应页面时 app.js 才去拉。 */\n';
+
+  const js =
+    head +
     'window.XY_CONFIG = ' + JSON.stringify(site) + ';\n' +
     'window.SITE_DATA = ' + JSON.stringify(payload) + ';\n';
+
+  const navJs =
+    '/* 壹号栈 · 全量导航分类（自动生成，别手改）\n' +
+    '   2000 条链接单独一个文件：只有打开「导航」页（或第一次用全站搜索）才会拉。 */\n' +
+    'window.XY_NAV = ' + JSON.stringify(nav) + ';\n';
+
+  const feedJs =
+    '/* 壹号栈 · 全量分享条目（自动生成，别手改）\n' +
+    '   七百多条单独一个文件：只有打开「分享 / 文章 / 标签」页才会拉。\n' +
+    '   首页「今日精选」那几条已经烘在 site-data.js 里，不用等这个文件。 */\n' +
+    'window.XY_FEED = ' + JSON.stringify(feed) + ';\n';
 
   if (checkOnly) {
     console.log('✓ content/site.json 没问题：' + nav.length + ' 分类 / ' + linkCount + ' 条链接 / ' +
@@ -274,14 +312,22 @@ function main() {
     return;
   }
 
-  const old = fs.existsSync(OUT) ? fs.readFileSync(OUT, 'utf8') : '';
-  if (old === js) {
-    if (!quiet) console.log('✓ 内容没变化，site-data.js 不用重写');
+  function writeIfChanged(file, text, label) {
+    const old = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
+    if (old === text) return false;
+    fs.writeFileSync(file, text);
+    if (!quiet) console.log('✓ ' + label + ' 已重写（' + (text.length / 1024).toFixed(0) + ' KB）');
+    return true;
+  }
+
+  const w1 = writeIfChanged(OUT, js, 'site-data.js');
+  const w2 = writeIfChanged(OUT_NAV, navJs, 'site-nav.js');
+  const w3 = writeIfChanged(OUT_FEED, feedJs, 'site-feed.js');
+  if (!w1 && !w2 && !w3) {
+    if (!quiet) console.log('✓ 内容没变化，三份产物都不用重写');
     return;
   }
-  fs.writeFileSync(OUT, js);
   if (!quiet) {
-    console.log('✓ site-data.js 已重写（' + (js.length / 1024).toFixed(0) + ' KB）');
     console.log('    ' + nav.length + ' 分类 / ' + linkCount + ' 条链接 / ' +
       feed.length + ' 条分享 / ' + posts.length + ' 篇文章 / ' + entries.length + ' 张首页卡片');
     if (codeExternalized.length) {

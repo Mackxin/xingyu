@@ -634,7 +634,10 @@ html[data-theme="light"] .btn--primary{ color:#080a12; }
   width:100%; max-width:520px; aspect-ratio:auto; height:auto; border-radius:24px;
 }
 .hero__portrait--auto::before{ border-radius:28px; }
-.hero__portrait--auto .portrait-inner{ border-radius:22px; height:auto; }
+.hero__portrait--auto .portrait-inner{ border-radius:22px; height:auto; min-height:180px; }
+/* v195：auto 形状的高度由图片自己撑开，图片还没到的那一下高度是 0，
+   下面整块内容会先上后下「跳」一次。给个 180px 的占位下限，
+   图到了再按真实比例长 —— 跳一次变成几乎看不出。 */
 .hero__portrait--auto .portrait-img{ height:auto; }
 /* 大图设了跳转：整块变成链接，给一点点「能点」的反馈 */
 .hero__portrait--link{ display:block; text-decoration:none; }
@@ -5127,3 +5130,56 @@ html[data-theme="light"] .td-items::before{
   /* 手机上标题区居中（跟全站一致），但列表保持左对齐才好读 */
   .td-bar{ justify-content:center; }
 }
+
+/* =========================================================
+   v195 · 触控热区（44×44）
+   看得见的大小一个都不动，只把「手指能点到的地方」放大：
+   伪元素居中铺一块 44px 高的透明区域，超出边框的部分不影响布局，
+   也不改间距 —— 顶栏那排 38px 的小方块（刷新 / 稍后读 / 主题）
+   以前点歪一次就落到旁边，现在指腹压到边上也算点中。
+   相邻两颗之间留 8px 间距，各扩 3px 后还剩 2px，不会互相抢。
+   ========================================================= */
+.icon-btn, .hlink, .brand, .nav__item{ position:relative; }
+.brand::after, .icon-btn::after, .hlink::after, .nav__item::after{
+  content:""; position:absolute; left:0; right:0; top:50%;
+  height:44px; transform:translateY(-50%);
+  border-radius:inherit;
+}
+/* 只有 38×38 的小方块才需要横向也补 —— 它们宽度也不够 44。
+   往左右各探 4px（1px 描边占掉内缩的 2px，实际补到 44）：邻居间距 8px，
+   各让 4px 之后正好贴边，点不准也不会落到隔壁那颗上。 */
+.icon-btn::after{ left:-4px; right:-4px; }
+/* 手机端这条 overflow:hidden 会把上面那块热区一起裁掉（裁完还是 38px）。
+   它原本是为了防「名字太长顶出胶囊」，可名字自己已经有 max-width + 省略号了，
+   父级这层裁切是多余的 —— 去掉。 */
+@media (max-width:960px){
+  .header__links .hlink{ overflow:visible; }
+}
+/* 页脚那排文字链只有 21px 高，手机上点起来像在点空气。
+   桌面保持原样（鼠标不差这几像素），手机抬到 36px：页脚高一点，但不至于长得像一块内容。 */
+@media (max-width:640px){
+  .link-btn{ display:inline-flex; align-items:center; min-height:36px; }
+  .footer__meta{ gap:4px 10px; }
+}
+
+/* =========================================================
+   v195 · 前台「换配色」面板
+   复用随机漫游那张底部卡片（.rsheet），只多一层色板网格。
+   色点本身沿用后台 .look-swatch 那套，不另起一套视觉。
+   ========================================================= */
+.look-grid{
+  display:grid; grid-template-columns:repeat(auto-fill, minmax(92px, 1fr));
+  gap:10px; margin-top:4px;
+}
+.look-grid .look-swatch{ width:100%; justify-content:flex-start; }
+@media (max-width:420px){
+  .look-grid{ grid-template-columns:repeat(2, 1fr); }
+}
+/* 面板标题：窄屏上「换一套配色」被说明文字挤成两行，很难看。
+   让说明自己换到第二行，标题保持整行；右下那颗「好了」也别拉满，靠右就好。 */
+#lookSheet .rsheet__head{ flex-wrap:wrap; row-gap:2px; }
+#lookSheet .rsheet__head b{ white-space:nowrap; }
+#lookSheet .rsheet__head span{ flex:1 1 100%; order:3; }
+#lookSheet .rsheet__foot{ justify-content:flex-end; }
+#lookSheet .rsheet__foot .btn{ flex:0 0 auto; padding:0 20px; }
+#lookSheet .rsheet__x{ margin-left:auto; }

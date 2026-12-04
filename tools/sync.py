@@ -30,6 +30,10 @@ import urllib.request
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SITE_DATA = os.path.join(REPO, 'assets/js/site-data.js')
+# v195：内容拆成三份产物（首屏 / 全量导航 / 全量分享），比对「内容有没有变」
+# 必须三份一起看 —— 只比 site-data.js 会漏掉「只加了一条链接」这种改动。
+SITE_NAV = os.path.join(REPO, 'assets/js/site-nav.js')
+SITE_FEED = os.path.join(REPO, 'assets/js/site-feed.js')
 APP_JSON = os.path.join(REPO, 'api/app.json')
 APP_GZ = APP_JSON + '.gz'
 
@@ -160,7 +164,7 @@ def build_content(dry):
     if not os.path.exists(script):
         sys.exit('tools/build-content.js 不见了 —— 没有它就没法从 content/ 生成站点数据')
 
-    before = read(SITE_DATA)
+    before = read(SITE_DATA) + read(SITE_NAV) + read(SITE_FEED)
     if dry:
         good, out = sh([node, script, '--check'], quiet=True)
         if not good:
@@ -178,7 +182,7 @@ def build_content(dry):
             print('      ' + line)
         sys.exit(1)
 
-    after = read(SITE_DATA)
+    after = read(SITE_DATA) + read(SITE_NAV) + read(SITE_FEED)
     changed = before != after
     for line in out.splitlines():
         line = line.strip()
@@ -187,7 +191,7 @@ def build_content(dry):
         elif line.startswith('·'):
             info(line[1:].strip())
     if changed:
-        ok('site-data.js 变了，这次要一起发出去')
+        ok('站点数据变了，这次要一起发出去')
     else:
         info('内容没变化，跟上次一致')
     return changed
@@ -317,13 +321,14 @@ def commit_push(content_changed, dry, custom_msg=''):
         files = [l[3:].strip() for l in changed_status if len(l) > 3]
         guard_private(files)
         # 这几个是脚本自己烘出来的，不算「人工改动」
-        baked = ('api/app.json', 'api/app.json.gz', 'feed.xml', 'assets/js/site-data.js')
+        baked = ('api/app.json', 'api/app.json.gz', 'feed.xml',
+                 'assets/js/site-data.js', 'assets/js/site-nav.js', 'assets/js/site-feed.js')
         hand = [f for f in files if f not in baked]
 
         if custom_msg:
             msg = custom_msg
         elif content_changed:
-            msg = f'内容同步（content/）：重烘 site-data.js、api/app.json（build {build}）与 feed.xml'
+            msg = f'内容同步（content/）：重烘 site-data/site-nav/site-feed、api/app.json（build {build}）与 feed.xml'
         elif hand:
             head = '、'.join(hand[:3]) + (f' 等 {len(hand)} 个文件' if len(hand) > 3 else '')
             msg = f'全端同步：{head}；重烘 api/app.json（build {build}）'

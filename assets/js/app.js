@@ -6,7 +6,9 @@
   'use strict';
 
   var DATA = window.SITE_DATA || { categories: [], feed: [], entries: [], posts: [] };
-  var CATS = DATA.categories, FEED = DATA.feed || [], ENTRIES = DATA.entries;
+  /* v195：categories 在 site-data.js 里是空数组（全量分类改放 site-nav.js，
+     进「导航」页才拉），所以这里必须兜一个 []，否则首页一上来就 CATS.length 报错。 */
+  var CATS = DATA.categories || [], FEED = DATA.feed || [], ENTRIES = DATA.entries;
   var POSTS = DATA.posts || [];
   var MD = window.XYMarkdown || { render: escRaw, plain: escRaw, headings: function () { return []; },
     stats: function () { return { chars: 0, minutes: 1 }; }, fmtChars: function (n) { return n + ' 字'; } };
@@ -367,7 +369,10 @@
   /* ---------- 状态 ---------- */
   var ROUTES = ['home', 'nav', 'share', 'post'];         // 主导航 / 滑动切换顺序
   /* 全部可路由页面。idea / about / later / insight / tag 不占主导航（tag 是带参数的） */
-  var ALL_ROUTES = ['home', 'nav', 'share', 'post', 'idea', 'about', 'later', 'insight', 'tag', 'music', 'note', 'todo', 'admin'];
+  /* notfound（v195）：地址写错时不再静默把他送回首页 ——
+     以前 #/dashboard 这种打错的地址会安安静静显示首页，人以为「这网站就长这样」。
+     现在落到一个说清楚的页：这个地址没有内容，给他几个真正存在的入口。 */
+  var ALL_ROUTES = ['home', 'nav', 'share', 'post', 'idea', 'about', 'later', 'insight', 'tag', 'music', 'note', 'todo', 'admin', 'notfound'];
 
   /* 这两个 key 必须在 state 之前赋值：state 的初始化里会调用 loadFav()，
      var 只提升声明不提升值 —— 放在下面的话那一刻 FAV_KEY 还是 undefined，
@@ -634,6 +639,10 @@
     CATS = withBuiltinEntries((window.XYStore && window.XYStore.dataCategories()) || DATA.categories);
     rebuildIndex();
     PALETTE_INDEX = buildPaletteIndex();
+    /* v195：数据包是后到的，到了必须把导航页的缓存作废 ——
+       否则第一次画的是「空分类」，数据来了还照着那份缓存的空页返回，
+       表现就是「导航页一片空白，刷新一下又好了」。 */
+    navMemo = null;
   }
   /* 后台改过文章后调用 */
   function refreshPosts() {
@@ -766,7 +775,17 @@
     var stamp = siteStamp();
     if (h.rotator && h.rotator.length) ROTATOR_WORDS = h.rotator.slice(0, 6);
     var days = daysSinceStart();
-    var autoMap = { cats: CATS.length, links: totalLinks, feed: FEED.length, days: days, posts: postList().length };
+    /* v195：数据包（site-nav / site-feed）没到的时候，CATS / FEED 是空的，
+       这一排数字会变成 0 —— 比他库里真实的两千条难看多了。
+       site-data.js 里烘了一份 counts，够显示，等包到了再换成实时值。 */
+    var CNT = (window.SITE_DATA && window.SITE_DATA.counts) || {};
+    var autoMap = {
+      cats:  CATS.length || CNT.cats || 0,
+      links: totalLinks || CNT.links || 0,
+      feed:  FEED.length || CNT.feed || 0,
+      days:  days,
+      posts: postList().length || CNT.posts || 0
+    };
 
     var statsHtml = (h.stats || []).map(function (t) {
       var raw = t.auto ? (autoMap[t.auto] || 0) : t.n;
@@ -831,7 +850,7 @@
       '<div class="portrait-inner' + (h.image ? ' portrait-inner--img' : '') +
         (pShape === 'auto' ? ' portrait-inner--auto' : '') + '">' +
         (h.image
-          ? '<img class="portrait-img" src="' + esc(h.image) + '" alt="" style="object-fit:' + (h.imageFit === 'contain' ? 'contain' : 'cover') + '" />'
+          ? '<img class="portrait-img" src="' + esc(h.image) + '" alt="" decoding="async" style="object-fit:' + (h.imageFit === 'contain' ? 'contain' : 'cover') + '" />'
           : portraitSvg()) +
       '</div>' +
       (h.badge ? '<span class="portrait-badge">' + esc(h.badge) + '</span>' : '');
@@ -853,7 +872,9 @@
       var spMedia;
       if (codes.length) {
         spMedia = '<div class="sponsor__codes">' + codes.map(function (c) {
-          var inner = '<img src="' + esc(c.src) + '" alt="' + esc(c.label || '赞助码') + '" loading="lazy" />' +
+          /* width/height 只是给浏览器一个比例（132 见方），真正的尺寸还是 CSS 说了算：
+             有了这两个属性，图没下完时那块地方就已经占好了，不会把页脚顶上顶下地跳。 */
+          var inner = '<img src="' + esc(c.src) + '" alt="' + esc(c.label || '赞助码') + '" width="132" height="132" loading="lazy" decoding="async" />' +
             (c.label ? '<span class="sponsor__code-label">' + esc(c.label) + '</span>' : '');
           return c.link
             ? '<a class="sponsor__code" href="' + hrefOf(c.link) + '"' +
@@ -1137,6 +1158,8 @@
   /* 空闲时先把导航页备好：这样第一次左右划到导航页也是"秒出" */
   function warmNav() {
     if (navMemo) return;
+    /* 分类还没到（数据包没下完）就别预热：先画出来的是空页，还会被当成缓存留着 */
+    if (!CATS || !CATS.length) return;
     var run = function () { if (!navMemo) renderNavCached(); };
     if (window.requestIdleCallback) requestIdleCallback(run, { timeout: 2500 });
     else setTimeout(run, 1200);
@@ -2691,6 +2714,40 @@
      正文是 Markdown，和文章页共用一个渲染器与一套排版（`.post-article` / `.md`），
      所以「关于」读起来和一篇长文章一样 —— 标题、列表、引用、表格、代码都支持。
      内容默认写在 config.js 的 about 里，后台「首页内容 → 关于这一页」也能改。 */
+  /* ---------- 渲染：地址打错了（v195） ----------
+     老地址（v177 的 #/xxx）、手抖打错的 #/dashbord、别人贴过来的半截链接，
+     以前都被当成首页 —— 页面看着正常，其实「你以为你在那一页」。
+     这里老实说：这个地址没有内容，并把真的存在的入口摆出来。
+     不做花活（不自动跳转）：自动跳会把人绕得更晕，他要找的东西可能就在别的分类里。 */
+  function renderNotFound() {
+    var raw = '';
+    try { raw = decodeURIComponent(location.hash.replace(/^#\/?/, '')); } catch (e) {
+      try { raw = location.hash.replace(/^#\/?/, ''); } catch (e2) {}
+    }
+    raw = String(raw || '').slice(0, 60);
+    var guess = raw.toLowerCase();
+    /* 猜一下他本来想开哪页：打错的地址里含这几个词就多给一条直达 */
+    var hint = /nav|link|site|导航/.test(guess) ? { href: '#/nav', label: '去看看导航' }
+      : /share|feed|分享/.test(guess) ? { href: '#/share', label: '去看看分享' }
+      : /post|article|文章/.test(guess) ? { href: '#/post', label: '去看看文章' }
+      : /admin|后台/.test(guess) ? { href: '#/admin', label: '去后台' }
+      : null;
+
+    return '<section class="page page--notfound">' +
+      '<div class="empty nf">' +
+        '<span class="empty__emoji">🧭</span>' +
+        '<h3>这个地址没有内容</h3>' +
+        '<p>「#/' + esc(raw) + '」不是站内的页面 —— 可能是链接少了一截，或者这一页已经改名了。</p>' +
+        '<div class="empty__acts">' +
+          '<a class="btn btn--primary" href="#/home">回首页</a>' +
+          (hint ? '<a class="btn btn--ghost" href="' + hint.href + '">' + hint.label + '</a>' : '') +
+          '<a class="btn btn--ghost" href="#/nav">打开导航</a>' +
+        '</div>' +
+        '<p class="nf__tip">要找东西的话，点右上角放大镜（电脑上按 ⌘K / Ctrl+K）能搜全站。</p>' +
+      '</div>' +
+      '</section>';
+  }
+
   function renderAbout() {
     var a = aboutCfg();
     var st = MD.stats(a.md || '');
@@ -3108,8 +3165,9 @@
     if (am) {
       return { route: 'admin', postId: '', tagName: '', adminTab: am[1] };
     }
+    if (!h) return { route: 'home', postId: '', tagName: '', adminTab: '' };
     return {
-      route: ALL_ROUTES.indexOf(h) > -1 ? h : 'home',
+      route: ALL_ROUTES.indexOf(h) > -1 ? h : 'notfound',
       postId: '', tagName: '', adminTab: ''
     };
   }
@@ -3226,6 +3284,149 @@
     document.head.appendChild(el);
   }
 
+  /* ---------- 三个「内置页」也按需载入（v195） ----------
+     音乐（54 KB）、随手记（6 KB）、待办（25 KB）不是每个人都用，
+     可它们是三行常驻 <script>，每个访客都要付这份流量。跟 admin.js 一样：
+     点进去才拉，拉之前先给一句「正在载入」，别让人对着白屏猜。
+     注意三点，别改坏：
+       ① routeHtml 里模块没到时要给占位，不能退回首页 —— 否则点「音乐」
+          会先闪一下首页再变成播放器，看着像点错了；
+       ② 载完要 softRender 重画一次，让 render() 里的 bind 接上；
+       ③ 模板里不能反过来依赖这三个模块的全局变量（谁依赖谁死循环）。 */
+  var MODULES = {
+    music: { src: 'assets/js/music.js', g: 'XYMusic', name: '音乐', emoji: '🎵' },
+    note:  { src: 'assets/js/note.js',  g: 'XYNote',  name: '随手记', emoji: '📝' },
+    todo:  { src: 'assets/js/todo.js',  g: 'XYTodo',  name: '待办清单', emoji: '📖' }
+  };
+  var modLoad = {};
+
+  function loadModule(route) {
+    var m = MODULES[route];
+    if (!m || window[m.g]) return;
+    var st = modLoad[route] || (modLoad[route] = { busy: false, failed: false });
+    if (st.busy) return;
+    st.busy = true;
+    var el = document.createElement('script');
+    el.src = m.src + versionQuery();
+    el.onload = function () {
+      st.busy = false; st.failed = false;
+      softRender();
+    };
+    el.onerror = function () {
+      st.busy = false; st.failed = true;
+      softRender();
+    };
+    document.head.appendChild(el);
+  }
+
+  function moduleLoadingHtml(route) {
+    var m = MODULES[route] || { name: '这一页', emoji: '⏳' };
+    var st = modLoad[route] || {};
+    return '<section class="page"><div class="empty">' +
+      '<span class="empty__emoji">' + (st.failed ? '📡' : m.emoji) + '</span>' +
+      '<h3>' + (st.failed ? m.name + '没载进来' : '正在打开' + m.name + '…') + '</h3>' +
+      '<p>' + (st.failed
+        ? '网络断了，或者本地预览那个窗口被关掉了。刷新一下再来。'
+        : '这一页的脚本平时不下载，点进来才拉，稍等一下就好。') + '</p>' +
+      (st.failed ? '<div class="empty__acts"><button class="btn btn--primary" type="button" onclick="location.reload()">刷新重试</button>' +
+        '<a class="btn btn--ghost" href="#/home">回首页</a></div>' : '') +
+      '</div></section>';
+  }
+
+  /* ---------- 数据包按需载入（v195） ----------
+     site-data.js 只剩首页要用的那一小份；全量分类（site-nav.js，约 250 KB）和
+     全量分享（site-feed.js，约 120 KB）各自成包。页面用到谁才拉谁：
+       导航页 → nav；分享 / 文章 / 标签 / 稍后读 / 足迹 → feed；后台 → 两个都要。
+     首页一个都不拉（统计数字和「今日精选」在 site-data.js 里烘好了）。
+     ⚠️ 拉完必须 refreshData / refreshFeed —— 不然 CATS / FEED 还是空数组，
+        页面渲染出来是一片「什么都没有」。 */
+  var PACKS = {
+    nav:  { src: 'assets/js/site-nav.js',  g: 'XY_NAV',  name: '导航数据' },
+    feed: { src: 'assets/js/site-feed.js', g: 'XY_FEED', name: '分享数据' }
+  };
+  var ROUTE_PACKS = {
+    nav: ['nav'],
+    share: ['feed'], post: ['feed'], idea: ['feed'], tag: ['feed'],
+    later: ['feed'], insight: ['feed'],
+    admin: ['nav', 'feed']
+  };
+  var packState = {};
+
+  /* 数据到底够不够用：包到了当然算够；还有一种情况是「有人用老办法导出了一份
+     完整的 site-data.js 覆盖上来」—— 那份里 categories / feed 就是全量，不能再拉包
+     （拉了会用线上的旧数据把刚导出的覆盖掉）。靠 counts 分辨：
+     条数达到 counts 就是全量，没到就是首页摘要。 */
+  function packHave(key) {
+    if (window[PACKS[key].g]) return true;
+    var D = window.SITE_DATA || {};
+    var C = D.counts || {};
+    if (key === 'nav') {
+      var n = (D.categories || []).length;
+      return C.cats ? n >= C.cats : n > 0;
+    }
+    var f = (D.feed || []).length;
+    return C.feed ? f >= C.feed : f > 0;
+  }
+  function packsReady(keys) {
+    for (var i = 0; i < keys.length; i++) if (!packHave(keys[i])) return false;
+    return true;
+  }
+  function packsFailed(keys) {
+    for (var i = 0; i < keys.length; i++) {
+      var st = packState[keys[i]];
+      if (st && st.failed) return true;
+    }
+    return false;
+  }
+  function loadPack(key) {
+    var p = PACKS[key];
+    if (!p || packHave(key)) return;
+    var st = packState[key] || (packState[key] = { busy: false, failed: false });
+    if (st.busy) return;
+    st.busy = true;
+    var el = document.createElement('script');
+    /* 地址带上「这次烘焙是哪天」：内容一更新就换成新地址，SW 的「缓存优先」
+       也不会把上一次的旧包塞回来（站点版本号不变时最容易被这个坑到）。
+       只带版本号时代价是「改了内容，刷新还是老的」，比多下 100KB 糟得多。 */
+    var q = versionQuery();
+    var bt = String((window.SITE_DATA && window.SITE_DATA.builtAt) || '').replace(/-/g, '');
+    el.src = p.src + q + (bt ? (q ? '&' : '?') + 'b=' + bt : '');
+    el.onload = function () {
+      st.busy = false; st.failed = false;
+      if (window.XY_NAV) refreshData();
+      if (window.XY_FEED) refreshFeed();
+      softRender();
+      /* 人可能已经在搜索框里打字了（一边打字一边等数据），
+         数据一到立刻把结果浮层重算一遍，不用他删一个字再打。 */
+      try {
+        var si = $('#headerSearch');
+        if (si && si.value.trim()) hdrRender(si.value);
+      } catch (e) {}
+    };
+    el.onerror = function () {
+      st.busy = false; st.failed = true;
+      softRender();
+    };
+    document.head.appendChild(el);
+  }
+  function needPacks(keys) {
+    for (var i = 0; i < keys.length; i++) if (!packHave(keys[i])) loadPack(keys[i]);
+  }
+
+  function packLoadingHtml(keys) {
+    var bad = packsFailed(keys);
+    var names = keys.map(function (k) { return PACKS[k].name; }).join(' + ');
+    return '<section class="page"><div class="empty">' +
+      '<span class="empty__emoji">' + (bad ? '📡' : '🗂') + '</span>' +
+      '<h3>' + (bad ? names + '没载进来' : '正在载入' + names + '…') + '</h3>' +
+      '<p>' + (bad
+        ? '网络断了，或者本地预览那个窗口被关掉了。刷新一下再来。'
+        : '这页的数据平时不下载，点进来才拉，稍等一下就好。') + '</p>' +
+      (bad ? '<div class="empty__acts"><button class="btn btn--primary" type="button" onclick="location.reload()">刷新重试</button>' +
+        '<a class="btn btn--ghost" href="#/home">回首页</a></div>' : '') +
+      '</div></section>';
+  }
+
   function adminLoadingHtml() {
     var bad = adminLoad.failed;
     return '<section class="page">' +
@@ -3249,6 +3450,10 @@
      postId 显式传 null 表示"文章列表"（邻页不可能是正在读的那一篇）。 */
   function routeHtml(route, postId) {
     var pid = postId === undefined ? state.postId : postId;
+    /* 数据包没到就先给占位：不能让「分享」页拿空数组渲染出一片「还没写过」，
+       那会让人以为内容没了。 */
+    var need = ROUTE_PACKS[route];
+    if (need && !packsReady(need)) return packLoadingHtml(need);
     return route === 'admin'
          ? (window.XY_ADMIN ? window.XY_ADMIN.render() : adminLoadingHtml())
          : route === 'nav' ? renderNavCached()
@@ -3258,10 +3463,11 @@
          : route === 'later' ? renderLater()
          : route === 'insight' ? renderInsight()
          : route === 'tag' ? renderTag()
-         : route === 'music' ? (window.XYMusic ? window.XYMusic.render() : renderHome())
-         : route === 'note' ? (window.XYNote ? window.XYNote.render() : renderHome())
-         : route === 'todo' ? (window.XYTodo ? window.XYTodo.render() : renderHome())
+         : route === 'music' ? (window.XYMusic ? window.XYMusic.render() : moduleLoadingHtml('music'))
+         : route === 'note' ? (window.XYNote ? window.XYNote.render() : moduleLoadingHtml('note'))
+         : route === 'todo' ? (window.XYTodo ? window.XYTodo.render() : moduleLoadingHtml('todo'))
          : route === 'about' ? renderAbout()
+         : route === 'notfound' ? renderNotFound()
          : renderHome();
   }
   function render(opts) {
@@ -3305,6 +3511,10 @@
     if (state.route === 'todo' && window.XYTodo) window.XYTodo.bind(app);
     if (state.route === 'admin' && window.XY_ADMIN) window.XY_ADMIN.bind(app);
     if (state.route === 'admin' && !window.XY_ADMIN) loadAdmin();
+    /* 数据包：routeHtml 已经画好占位，这里去拉 */
+    if (ROUTE_PACKS[state.route]) needPacks(ROUTE_PACKS[state.route]);
+    /* 三个内置页同理：脚本没到就去拉，占位已经由 routeHtml 画好了 */
+    if (MODULES[state.route] && !window[MODULES[state.route].g]) loadModule(state.route);
     paintDraftBar();
     if (resetScroll) scrollTop(false);
   }
@@ -3968,6 +4178,9 @@
     var run = debounce(function () { softRender(); }, 200);
 
     input.addEventListener('input', function () {
+      /* 全站搜索要同时翻「站点」和「分享」两本账 —— 数据包没到就先拉，
+         这一下会慢半拍（第一次搜），拉完自动把结果补上。 */
+      if (!packsReady(['nav', 'feed'])) needPacks(['nav', 'feed']);
       state.query = input.value;
       syncHeaderSearch();
       hdrRender(input.value);                     // 全站结果浮层，立刻出
@@ -4261,7 +4474,78 @@
     }
     applyTheme(saved, false);
   }
+  /* ---------- 换配色（v195） ----------
+     后台「主题」里一直有八套色板，可前台没有入口 —— 除了自己进后台，
+     谁都换不了，等于这套东西白做。加一个不抢「点一下切深浅」的位置：
+       · 鼠标右键主题键
+       · 手机长按 450ms
+     面板里只放色板这一件事，点一下立刻生效（存在这台设备上，不影响别的访客）。 */
+  var ACCENT_LABELS = {
+    aurora: '极光', ocean: '深海', sunset: '落日', forest: '森林',
+    grape: '葡萄', sakura: '樱花', ink: '墨灰'
+  };
+  function closeLookSheet() {
+    var el = $('#lookSheet');
+    if (!el) return false;
+    if (el._esc) document.removeEventListener('keydown', el._esc);
+    if (el._lock) document.body.classList.remove('no-scroll');
+    el.remove();
+    return true;
+  }
+  function openLookSheet() {
+    closeLookSheet();
+    if (!window.XYStore) return;
+    var cur = (window.XYStore.theme() || {}).accent || 'aurora';
+    var ids = Object.keys(ACCENT_PRESETS);
+    var sw = ids.map(function (id) {
+      var trio = ACCENT_PRESETS[id];
+      return '<button class="look-swatch' + (cur === id ? ' is-active' : '') + '" type="button"' +
+          ' data-look-accent="' + id + '" aria-pressed="' + (cur === id ? 'true' : 'false') + '">' +
+          '<span class="look-swatch__dot" style="background:linear-gradient(135deg,' + trio.join(',') + ')"></span>' +
+          '<span class="look-swatch__name">' + esc(ACCENT_LABELS[id] || id) + '</span>' +
+        '</button>';
+    }).join('');
+    var el = document.createElement('div');
+    el.className = 'rsheet';
+    el.id = 'lookSheet';
+    el.innerHTML =
+      '<div class="rsheet__scrim" data-look-close></div>' +
+      '<div class="rsheet__panel" role="dialog" aria-modal="true" aria-label="换配色">' +
+        '<div class="rsheet__head">' +
+          '<b>🎨 换一套配色</b>' +
+          '<span>点了立刻生效，只存在这台设备上</span>' +
+          '<button class="rsheet__x" type="button" data-look-close aria-label="关闭">' +
+            '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>' +
+        '</div>' +
+        '<div class="look-grid">' + sw + '</div>' +
+        '<div class="rsheet__foot"><button class="btn btn--ghost" type="button" data-look-close>好了</button></div>' +
+      '</div>';
+    document.body.appendChild(el);
+    el._lock = !document.body.classList.contains('no-scroll');
+    if (el._lock) document.body.classList.add('no-scroll');
+    el.addEventListener('click', function (e) {
+      if (e.target.closest('[data-look-close]')) { closeLookSheet(); return; }
+      var btn = e.target.closest('[data-look-accent]');
+      if (!btn) return;
+      var id = btn.getAttribute('data-look-accent');
+      try {
+        window.XYStore.setTheme({ accent: id, accentColor: (ACCENT_PRESETS[id] || ['#7c9cff'])[0] });
+      } catch (err) { return; }
+      applyLook();
+      $$('.look-swatch', el).forEach(function (b) {
+        var on = b === btn;
+        b.classList.toggle('is-active', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      toast('🎨 已换成「' + (ACCENT_LABELS[id] || id) + '」配色');
+    });
+    el._esc = function (e) { if (e.key === 'Escape') closeLookSheet(); };
+    document.addEventListener('keydown', el._esc);
+  }
+
+  var suppressThemeClick = false;
   function toggleTheme() {
+    if (suppressThemeClick) { suppressThemeClick = false; return; }
     var cur = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
     var next = cur === 'light' ? 'dark' : 'light';
     applyTheme(next, true);
@@ -4585,7 +4869,15 @@
     el._esc = function (e2) { if (e2.key === 'Escape') closeRandomSheet(); };
     document.addEventListener('keydown', el._esc);
   }
-  function randomLink() { openRandomSheet(); }
+  function randomLink() {
+    /* 索引是拿全量链接建的；数据包没到就是空的，这时候开面板只会看见「一个都抽不到」 */
+    if (!allLinks.length) {
+      needPacks(['nav']);
+      toast('正在载入导航数据，稍等一下再点一次');
+      return;
+    }
+    openRandomSheet();
+  }
 
   /* ---------- 滚动 / 光标 ---------- */
   var header, progress, cursorGlow;
@@ -4750,7 +5042,26 @@
 
     bindHeaderSearch();
     var themeBtn = $('#themeBtn');
-    if (themeBtn) themeBtn.addEventListener('click', toggleTheme);
+    if (themeBtn) {
+      themeBtn.addEventListener('click', toggleTheme);
+      /* 右键 / 长按 = 换配色。长按要拦掉随之而来的 click，否则一放手又切了深浅。 */
+      themeBtn.addEventListener('contextmenu', function (e) {
+        e.preventDefault();
+        openLookSheet();
+      });
+      var holdT = 0;
+      themeBtn.addEventListener('touchstart', function () {
+        holdT = setTimeout(function () {
+          holdT = 0;
+          suppressThemeClick = true;   // 面板已经开了，别让松手那一下又切深浅
+          openLookSheet();
+        }, 450);
+      }, { passive: true });
+      var cancelHold = function () { if (holdT) { clearTimeout(holdT); holdT = 0; } };
+      themeBtn.addEventListener('touchend', cancelHold);
+      themeBtn.addEventListener('touchmove', cancelHold);
+      themeBtn.addEventListener('touchcancel', cancelHold);
+    }
     /* v139：顶栏的时钟 = 稍后读入口（未读条数挂在角标上） */
     var laterBtn = $('#laterBtn');
     if (laterBtn) laterBtn.addEventListener('click', function () { navigate('later'); });

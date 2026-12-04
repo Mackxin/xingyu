@@ -29,15 +29,22 @@ function loadData() {
   /* site-data.js 排最前：后台「发布上线」导出后，整站数据以它为准，
      data.js 看到 SITE_DATA 已经有值就只做兜底 —— 跟 index.html 的顺序一致。
      漏了它，后台改的分享进不了 RSS。 */
-  ['assets/js/site-data.js', 'assets/js/feed-import.js', 'assets/js/data.js', 'assets/js/config.js'].forEach(function (rel) {
+  /* v195：全量分享在 site-feed.js 里（site-data.js 只剩首页那几条），
+     少了它 feed.xml 会只剩六条。 */
+  ['assets/js/site-data.js', 'assets/js/site-nav.js', 'assets/js/site-feed.js', 'assets/js/feed-import.js', 'assets/js/data.js', 'assets/js/config.js'].forEach(function (rel) {
     var abs = path.join(ROOT, rel);
     if (!fs.existsSync(abs)) return;      // 没导入过就没有这个文件，跳过
     var code = fs.readFileSync(abs, 'utf8');
     vm.runInContext(code, sandbox, { filename: rel });
   });
   var w = sandbox.window;
+  /* v195：site-data.js 里的 feed 只剩首页「今日精选」那几条摘要，
+     全量在 window.XY_FEED（site-feed.js）。这里要拼起来用全量，
+     只读 SITE_DATA.feed 的话 RSS 会从二十条掉成六条。 */
+  var data = w.SITE_DATA || { feed: [] };
+  if (Array.isArray(w.XY_FEED)) data = Object.assign({}, data, { feed: w.XY_FEED });
   return {
-    data: w.SITE_DATA || { feed: [] },
+    data: data,
     cfg: (w.XYStore && w.XYStore.DEFAULTS) || {}
   };
 }

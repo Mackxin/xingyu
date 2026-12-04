@@ -138,6 +138,8 @@ PUBLISH_ON = True
 # 不然「只是看看」也会把仓库弄脏、把线上内容换成测试草稿。
 BAKED = [
     os.path.join(REPO, 'assets', 'js', 'site-data.js'),
+    os.path.join(REPO, 'assets', 'js', 'site-nav.js'),
+    os.path.join(REPO, 'assets', 'js', 'site-feed.js'),
     os.path.join(REPO, 'api', 'app.json'),
     os.path.join(REPO, 'api', 'app.json.gz'),
     os.path.join(REPO, 'feed.xml'),
@@ -169,6 +171,7 @@ def restore(snap):
 
 # 内容与产物本来就在这次发布里，不算「顺手裹进来」
 OWN_CHANGES = ('content/site.json', 'assets/js/site-data.js',
+               'assets/js/site-nav.js', 'assets/js/site-feed.js',
                'api/app.json', 'api/app.json.gz', 'feed.xml')
 
 

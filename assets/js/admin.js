@@ -2690,6 +2690,14 @@
     if (pass) out.push('window.XY_PASS = ' + jsLit(pass) + ';');
     out.push('window.XY_CONFIG = ' + jsLit(cfg) + ';');
     out.push('window.SITE_DATA = ' + jsLit({
+      /* counts 是 v195 加的：app.js 用它判断「这份数据是全量还是首页摘要」——
+         全量（categories/feed 条数够 counts）就说明 site-nav/site-feed 不用再拉。 */
+      counts: {
+        cats: (data || []).length,
+        links: (data || []).reduce(function (n, c) { return n + ((c && c.links) || []).length; }, 0),
+        feed: (feed || []).length,
+        posts: (posts || []).length
+      },
       categories: data,
       feed: feed,
       entries: entries,
@@ -2761,7 +2769,9 @@
        只新加了一条分享，直接导出会把线上那篇「游猴脚本」删掉。
        比的是 window.SITE_DATA（index.html 加载的那份文件），所以在 file:// 下也照样能查。 */
     var filePost = ((window.SITE_DATA || {}).posts || []).length;
-    var fileFeed = ((window.SITE_DATA || {}).feed || []).length;
+    /* v195：全量分享在 XY_FEED；只读 SITE_DATA.feed 会拿 6 条摘要去比 734 条，
+       每次都报「本机分享比站点少 728 条」，把这条告警彻底变成噪音。 */
+    var fileFeed = ((window.XY_FEED || (window.SITE_DATA || {}).feed || [])).length;
     var minePost = (posts || []).length;
     var mineFeed = (feed || []).length;
     if (filePost && minePost < filePost) {
@@ -3452,7 +3462,16 @@
 
   /* 返回 [{ tag, head, more }]，tag 是左边那个小标签，head 一句话，more 是名字明细 */
   function pubDiff(data) {
+    /* v195：全量分类/分享拆到 site-nav.js / site-feed.js 了，
+       site-data.js 里只剩首页那几条。这里要把「线上那份」拼成完整的一副牌，
+       否则差异对比会把整站两千条链接、七百条分享全算成「要删掉」。 */
     var S = window.SITE_DATA || {};
+    S = {
+      categories: window.XY_NAV || S.categories || [],
+      feed: window.XY_FEED || S.feed || [],
+      posts: S.posts || [],
+      entries: S.entries || []
+    };
     var cfg = window.XY_CONFIG || {};
     var site = (data && data.site) || {};
     var rows = [];

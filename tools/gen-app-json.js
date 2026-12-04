@@ -48,7 +48,12 @@ const forcePlain = process.argv.indexOf('--plain') > -1 || process.argv.indexOf(
    window.SITE_BOOKMARKS 组装 SITE_DATA），feed-import 同理。
    app.js / admin.js 不加载 —— 它们只干 DOM 的活，数据全在 XYStore 里。 */
 const JS_FILES = [
+  /* v195：内容拆成三份产物，这里必须三份都跑 —— 少一份，app.json 就会缺
+     分类或分享（App 首页/导航页直接空掉）。顺序不能换：site-nav / site-feed
+     只是给 window 挂数据，config.js 的 XYStore 在取数时才去读它们。 */
   'assets/js/site-data.js',
+  'assets/js/site-nav.js',
+  'assets/js/site-feed.js',
   'assets/js/config.js',
   'assets/js/bookmarks.js',
   'assets/js/feed-import.js',

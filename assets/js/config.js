@@ -966,11 +966,22 @@
     },
 
     /* ---------- 站点数据（分类 / 站点 —— 导航页与全站搜索的数据源） ---------- */
+    /* v195：全量数据拆到 site-nav.js / site-feed.js 两个包，进对应页面才加载。
+       这里统一「谁能给数据」的顺序：
+         ① window.XY_NAV / XY_FEED —— 包到了就用包
+         ② site-data.js 里那一小份 —— 首页摘要（只有几条精选）
+       两个都没有就是空数组（页面此时会显示「正在载入」，由 app.js 负责）。 */
+    dataRaw: function () {
+      return window.XY_NAV || (window.SITE_DATA && window.SITE_DATA.categories) || [];
+    },
+    feedRaw: function () {
+      return window.XY_FEED || (window.SITE_DATA && window.SITE_DATA.feed) || [];
+    },
     /* 后台用：草稿优先，始终返回独立副本 */
     dataAll: function () {
       var d = Store.draft();
       if (d && Array.isArray(d.nav)) return clone(d.nav);
-      return clone((window.SITE_DATA && window.SITE_DATA.categories) || []);
+      return clone(Store.dataRaw());
     },
     /* 前台：线上只认 site-data.js；本地预览时草稿优先（改完立刻能看） */
     dataCategories: function () {
@@ -978,7 +989,7 @@
         var d = Store.draft();
         if (d && Array.isArray(d.nav)) return d.nav;
       }
-      return (window.SITE_DATA && window.SITE_DATA.categories) || [];
+      return Store.dataRaw();
     },
     dataIsCustom: function () {
       var d = Store.draft();
@@ -1063,7 +1074,7 @@
     feedAll: function () {
       var d = Store.draft();
       if (d && Array.isArray(d.feed)) return clone(d.feed);
-      return clone((window.SITE_DATA && window.SITE_DATA.feed) || []);
+      return clone(Store.feedRaw());
     },
     /* 前台（线上只读 site-data.js；本地预览时草稿优先） */
     feed: function () {
@@ -1071,7 +1082,7 @@
         var d = Store.draft();
         if (d && Array.isArray(d.feed)) return d.feed;
       }
-      return (window.SITE_DATA && window.SITE_DATA.feed) || [];
+      return Store.feedRaw();
     },
     feedIsCustom: function () {
       var d = Store.draft();
