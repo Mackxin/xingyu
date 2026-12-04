@@ -5,9 +5,40 @@
     <link>https://mackxin.github.io/xingyu/</link>
     <description>壹号为栈，随处可归 —— 每天一小条，记录遇见的工具、灵感与小发现，也写点长一点的文章。</description>
     <language>zh-cn</language>
-    <lastBuildDate>Thu, 03 Dec 2026 09:00:00 GMT</lastBuildDate>
+    <lastBuildDate>Fri, 04 Dec 2026 09:00:00 GMT</lastBuildDate>
     <generator>YIHAOZHAN gen-feed</generator>
     <atom:link href="https://mackxin.github.io/xingyu/feed.xml" rel="self" type="application/rss+xml" />
+  <item>
+    <title>Videodl</title>
+    <link>https://github.com/CharlesPikachu/videodl</link>
+    <guid isPermaLink="true">https://github.com/CharlesPikachu/videodl</guid>
+    <pubDate>Fri, 04 Dec 2026 09:00:00 GMT</pubDate>
+    <description>一款高清无水印视频下载器，支持海量平台
+一键下载抖音、B站、YouTube 等平台视频
+高度可配置，自定义下载路径、线程数、代理等</description>
+    <category>下载</category>
+    <category>视频</category>
+  </item>
+  <item>
+    <title>小酷盘</title>
+    <link>https://xiaokupan.com/</link>
+    <guid isPermaLink="true">https://xiaokupan.com/</guid>
+    <pubDate>Fri, 04 Dec 2026 09:00:00 GMT</pubDate>
+    <description>免费网盘资源搜索引擎
+搜索百度网盘、夸克网盘等多种网盘资源，一键获取资源链接</description>
+    <category>网盘</category>
+  </item>
+  <item>
+    <title>Fluency-Reps</title>
+    <link>https://lianxi.site/</link>
+    <guid isPermaLink="true">https://lianxi.site/</guid>
+    <pubDate>Fri, 04 Dec 2026 09:00:00 GMT</pubDate>
+    <description>一个专注英语口语练习工具，通过AI驱动的高频重复练习，让你快速开口流利
+5分钟完成一套练习，记录每日进度，适合通勤路上偷学
+直接练商务会议、客户沟通、面试场景，比如&quot;如何拒绝不合理需求&quot;&quot;如何做项目汇报&quot;</description>
+    <category>英语</category>
+    <category>学习</category>
+  </item>
   <item>
     <title>Mirra</title>
     <link>https://mirra.qust.me/</link>
@@ -157,33 +188,6 @@ Video DownloadHelper 和 4K Video Downloader 的开源替代品
     <guid isPermaLink="true">https://www.huaijiushuku.win/</guid>
     <pubDate>Sat, 21 Nov 2026 09:00:00 GMT</pubDate>
     <description>祭奠过去那些阅读的美好时光，支持通过书名或作者搜索，还可浏览豆瓣高分作品和站内热门书籍 · 下载方式是自建服务器直链，无需跳转网盘，所以整体体验确实还不错，需要的可以收藏一下，完全免费，无需注册</description>
-    <category>阅读</category>
-  </item>
-  <item>
-    <title>懂片帝</title>
-    <link>https://dongpian.ai/</link>
-    <guid isPermaLink="true">https://dongpian.ai/</guid>
-    <pubDate>Sat, 21 Nov 2026 09:00:00 GMT</pubDate>
-    <description>AI智能搜索电影视动漫综艺资源平台</description>
-    <category>AI</category>
-    <category>视频</category>
-  </item>
-  <item>
-    <title>不忙脚本盒子</title>
-    <link>https://www.bm-box.cn/</link>
-    <guid isPermaLink="true">https://www.bm-box.cn/</guid>
-    <pubDate>Sun, 15 Nov 2026 09:00:00 GMT</pubDate>
-    <description>脚本管理与启动工具，支持Python、Node.js、PowerShell、BAT、AutoHotkey、HTML、EXE七种脚本形态，可自动配置运行环境与依赖 · 并通过图形界面一键安装、启动和更新脚本，内置脚本社区，支持全局快捷键、系统右键启动、剪贴板传参、定时任务及脚本间调用 · 还可通过TOML声明将命令行脚本自动转换为图形界面，免费开源，支持 Windows 10/11系统</description>
-    <category>开发</category>
-    <category>效率</category>
-  </item>
-  <item>
-    <title>大湾区AI活动与赛事日历</title>
-    <link>https://wqai.ltd/</link>
-    <guid isPermaLink="true">https://wqai.ltd/</guid>
-    <pubDate>Sun, 15 Nov 2026 09:00:00 GMT</pubDate>
-    <description>覆盖深圳、广州、香港、东莞地区的沙龙、论坛、展会、黑客松、大赛等，现已收录96场活动和79项赛事，每天08:00核对更新 · 含主办方、时间、地点与官方报名入口，可一键订阅到日历，关注这方面的朋友可以看一下，免费使用，无需注册</description>
-    <category>AI</category>
     <category>阅读</category>
   </item>
   </channel>

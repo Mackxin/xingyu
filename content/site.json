@@ -8538,6 +8538,35 @@
   ],
   "feed": [
     {
+      "date": "2026-12-04",
+      "title": "Videodl",
+      "url": "https://github.com/CharlesPikachu/videodl",
+      "desc": "一款高清无水印视频下载器，支持海量平台\n一键下载抖音、B站、YouTube 等平台视频\n高度可配置，自定义下载路径、线程数、代理等",
+      "tags": [
+        "下载",
+        "视频"
+      ]
+    },
+    {
+      "date": "2026-12-04",
+      "title": "小酷盘",
+      "url": "https://xiaokupan.com/",
+      "desc": "免费网盘资源搜索引擎\n搜索百度网盘、夸克网盘等多种网盘资源，一键获取资源链接",
+      "tags": [
+        "网盘"
+      ]
+    },
+    {
+      "date": "2026-12-04",
+      "title": "Fluency-Reps",
+      "url": "https://lianxi.site/",
+      "desc": "一个专注英语口语练习工具，通过AI驱动的高频重复练习，让你快速开口流利\n5分钟完成一套练习，记录每日进度，适合通勤路上偷学\n直接练商务会议、客户沟通、面试场景，比如\"如何拒绝不合理需求\"\"如何做项目汇报\"",
+      "tags": [
+        "英语",
+        "学习"
+      ]
+    },
+    {
       "date": "2026-12-03",
       "title": "Mirra",
       "url": "https://mirra.qust.me/",
