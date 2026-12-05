@@ -103,7 +103,8 @@
     root: null,
     bound: false,
     min: false,       // 是不是缩成了小胶囊
-    unread: 0         // 缩着的时候别人说了几句
+    unread: 0,        // 缩着的时候别人说了几句
+    zoom: false       // 是不是放大了（520×760）
   };
 
   function lastRoom() {
@@ -556,10 +557,11 @@
   function dockHtml() {
     return '<div class="chat-dock__full">' +
       '<div class="chat-dock__bar">' +
-      /* v200：左边原来的气泡图标撤了，改成「缩小」—— 点一下收成右下角的小胶囊，
-         聊天不断、新消息冒角标；点胶囊再展开。 */
-      '<button class="chat-dock__min" id="dockMin" type="button" aria-label="缩小聊天窗" title="缩小">' +
-        '<svg viewBox="0 0 24 24"><path d="M4 13.5h6.5V20M20 10.5h-6.5V4M13.5 10.5L20 4M10.5 13.5L4 20"/></svg>' +
+      /* v201：左上角这颗改成「放大」—— 点一下把浮窗撑大（520×760），
+         再点一次回到常规尺寸。两个图标叠在一个按钮里，由 .is-zoom 决定显示哪个。 */
+      '<button class="chat-dock__min chat-dock__zoom" id="dockZoom" type="button" aria-label="放大聊天窗" title="放大">' +
+        '<svg class="z-out" viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>' +
+        '<svg class="z-in" viewBox="0 0 24 24"><path d="M4 13.5h6.5V20M20 10.5h-6.5V4M13.5 10.5L20 4M10.5 13.5L4 20"/></svg>' +
       '</button>' +
       '<span class="chat-dock__tt">' +
         '<b id="dockTitle">公共大厅</b>' +
@@ -568,6 +570,9 @@
           '<span class="chat-dock__n" id="chatPeople">1 人</span></span>' +
       '</span>' +
       '<button class="chat-dock__me" id="dockMe" type="button" title="点一下改昵称"></button>' +
+      /* 收成右下角小胶囊的入口挪到右上角（一条横线，跟窗口的最小化同一个位置感） */
+      '<button class="chat-dock__x" id="dockMin" type="button" aria-label="缩小聊天窗" title="收成小窗">' +
+        '<svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg></button>' +
       '<button class="chat-dock__x" id="dockClose" type="button" aria-label="关闭聊天">' +
         '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>' +
     '</div>' +
@@ -643,8 +648,29 @@
       n.textContent = '';
     }
   }
+  /* 放大 / 还原。两种尺寸共用同一份 DOM，只切容器尺寸 + 两个图标 */
+  function setZoom(on) {
+    if (!DK.root) return;
+    DK.zoom = !!on;
+    DK.root.classList.toggle('is-zoom', DK.zoom);
+    document.body.classList.toggle('is-dock-zoom', DK.zoom);
+    var b = $('#dockZoom', DK.root);
+    if (b) {
+      b.setAttribute('aria-label', DK.zoom ? '还原聊天窗' : '放大聊天窗');
+      b.setAttribute('title', DK.zoom ? '还原' : '放大');
+    }
+    /* 撑大的一点尾巴：等过渡走完把列表拉到底，别停在中间 */
+    var list = $('#chatList', DK.root);
+    if (list) setTimeout(function () { list.scrollTop = list.scrollHeight; }, 480);
+  }
+  function toggleZoom() {
+    if (!DK.root) return;
+    if (DK.min) { restoreDock(); setZoom(true); return; }
+    setZoom(!DK.zoom);
+  }
   function minimizeDock() {
     if (!DK.root || DK.min) return;
+    if (DK.zoom) setZoom(false);
     DK.min = true;
     DK.unread = 0;
     paintDockTitle();
@@ -700,6 +726,8 @@
     root.classList.add('is-open');
     /* 重新打开一律是展开态（上次缩小过也不记着） */
     if (DK.min) { DK.min = false; DK.unread = 0; }
+    if (DK.zoom) { DK.zoom = false; document.body.classList.remove('is-dock-zoom'); }
+    root.classList.remove('is-zoom');
     root.classList.remove('is-min');
     root.classList.remove('is-pop');
     document.body.classList.remove('is-dock-min');
@@ -720,6 +748,8 @@
     DK.bound = true;
     var closeBtn = $('#dockClose', root);
     if (closeBtn) closeBtn.addEventListener('click', function () { closeDock(); });
+    var zoomBtn = $('#dockZoom', root);
+    if (zoomBtn) zoomBtn.addEventListener('click', function () { toggleZoom(); });
     var minBtn = $('#dockMin', root);
     if (minBtn) minBtn.addEventListener('click', function () { minimizeDock(); });
     var mini = $('#dockMini', root);
@@ -746,8 +776,10 @@
     DK.room = '';
     DK.min = false;
     DK.unread = 0;
+    DK.zoom = false;
     document.body.classList.remove('has-chatdock');
     document.body.classList.remove('is-dock-min');
+    document.body.classList.remove('is-dock-zoom');
     var btn = $('#chatBtn');
     if (btn) { btn.classList.remove('is-on'); btn.removeAttribute('aria-pressed'); }
     /* 从 DOM 里摘掉，不留一份隐藏的 #chatList 给整页用错 */
@@ -763,9 +795,11 @@
 
   function paintStatus(note) {
     var dot = $('#chatDot'), txt = $('#chatStatus');
+    /* 头部 360px 只够一行，broker 名字（“EMQX 国内”）在这里会被截成
+       “EMQX …”。它本来也是给排查用的，挪进 title，正文只说连接状态。 */
     var map = {
-      open: ['is-ok', '已连接 · ' + S.brokerName],
-      connecting: ['is-wait', '正在连接 ' + (note || S.brokerName)],
+      open: ['is-ok', '已连接'],
+      connecting: ['is-wait', '正在连接…'],
       closed: ['is-bad', '断开了，正在重连'],
       idle: ['is-bad', '未连接']
     };
@@ -773,7 +807,10 @@
     /* 缩小态没有 #chatDot / #chatStatus（它们在隐藏的那半里），
        所以这两个节点不存在就直接跳过那半，下面的小胶囊另有一份。 */
     if (dot) dot.className = 'chat-dot ' + m[0];
-    if (txt) txt.textContent = m[1];
+    if (txt) {
+      txt.textContent = m[1];
+      txt.title = S.state === 'open' ? ('服务器：' + S.brokerName) : '';
+    }
     var miniDot = $('#dockMiniDot');
     if (miniDot) miniDot.className = 'chat-dot ' + m[0];
     /* 还没连上就别说「几人在线」—— 那个数字是空的，说了反而像在骗人。
