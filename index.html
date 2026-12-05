@@ -92,7 +92,7 @@
 <meta name="mobile-web-app-capable" content="yes" />
 <!-- 订阅源：分享页的更新 -->
 <link rel="alternate" type="application/rss+xml" title="壹号栈 · 灵感与文章" href="feed.xml" />
-<link rel="stylesheet" href="assets/css/style.css?v=196" />
+<link rel="stylesheet" href="assets/css/style.css?v=197" />
 </head>
 <body>
 
@@ -166,6 +166,11 @@
     </nav>
 
     <div class="header__actions">
+      <!-- v197：聊天室入口。三端同一个位置 —— 站名之后的第一颗键（App 顶栏也是这顺序）。
+           图标沿用旁边那套 1.9 描边的线稿，尺寸也一样 38px 方键，混排看不出高低差。 -->
+      <button class="icon-btn" id="chatBtn" type="button" aria-label="聊天室" title="聊天室">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M20.6 11.7a8 8 0 0 1-11.9 7.1L4 20.4l1.5-4.5a8 8 0 1 1 15.1-4.2z"/><circle cx="8.6" cy="11.6" r=".9" fill="currentColor" stroke="none"/><circle cx="12" cy="11.6" r=".9" fill="currentColor" stroke="none"/><circle cx="15.4" cy="11.6" r=".9" fill="currentColor" stroke="none"/></svg>
+      </button>
       <!-- 刷新（v187：从搜索框右边搬到这一排，与 App 端顶栏同一个位置 ——
            站名后面依次是 刷新 / 稍后读 / 主题，三颗同尺寸。
            手机上以前只能靠浏览器自带的下拉刷新，那个下拉在部分安卓机上会被系统手势抢走。 -->
@@ -272,18 +277,18 @@
      别手改这个文件 —— 内容在后台改，导出 site.json 再同步（拖动桌面图标就一条链）。
      故意不带 ?v= 版本号 —— 换内容只换这一个文件，不想因为版本号没改被浏览器缓存住。 -->
 <script src="assets/js/site-data.js"></script>
-<script src="assets/js/config.js?v=196"></script>
+<script src="assets/js/config.js?v=197"></script>
 <!-- 以前这里还挂着 bookmarks.js(151KB) + feed-import.js(266KB) + data.js(25KB) 三份
      「site-data.js 为空才用」的出厂兜底。它们平时一次都用不上，却是每个人的首屏流量，
      v180 起改成「真出事才拉」：site-data.js 没到的时候 app.js 自己去取这三份再启动。
      别把这三行加回来 —— 加了就是白白多下载 443KB。 -->
-<script src="assets/js/md.js?v=196"></script>
+<script src="assets/js/md.js?v=197"></script>
 <!-- 本地音乐（#/music）、随手记（#/note）、待办清单（#/todo）三份脚本
      从 v195 起也不在这里加载了：跟后台一样，点进对应那一页时 app.js 才去拉
      （loadModule）。三份加起来 85 KB，大部分访客一次都用不上。
      ⚠️ 它们的调用点靠 window.XYMusic / XYNote / XYTodo 判断，别在模板里
         假定这几个全局一定存在。 -->
-<script src="assets/js/app.js?v=196"></script>
+<script src="assets/js/app.js?v=197"></script>
 <!-- 后台（admin.js，290 KB）不在这里加载：它由 app.js 在进入 #/admin 时才按需拉，
      省掉每个访客的这份流量。版本号它自己从 app.js 的 ?v= 里抄，不用在这里同步。 -->
 </body>

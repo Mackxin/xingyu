@@ -340,6 +340,13 @@ html[data-theme="light"] .hdr-hits{ box-shadow:none; }
 .hrefresh{
   width:38px; padding:0; justify-content:center; flex-shrink:0;
 }
+/* v197：聊天室入口 —— 尺寸完全交给 `.icon-btn`，这里只把「有没有文字」那点
+   内边距归零、撑成方键，跟刷新/稍后读/主题四颗一排一样宽。 */
+#chatBtn{
+  width:38px; padding:0; justify-content:center; flex-shrink:0;
+}
+/* 人已经在聊天室里：这颗键变成「回大厅」，给一点底色，免得看着像没生效 */
+html[data-route="chat"] #chatBtn{ color:var(--text); background:var(--glass-hi); }
 .hrefresh svg{
   fill:none; stroke:currentColor; stroke-width:1.9;
   stroke-linecap:round; stroke-linejoin:round;
@@ -5242,6 +5249,9 @@ html[data-theme="light"] .td-items::before{
 .chat-join input{ flex:1 1 auto; min-width:0; letter-spacing:.06em; text-transform:uppercase; }
 .chat-join .btn{ flex:0 0 auto; padding:0 18px; }
 .chat-note{ font-size:12px; line-height:1.7; color:var(--text-mute); }
+/* v197：大厅页新加的两行小字 —— 昵称为空时的提醒、「直接开聊」下面那句说明 */
+.chat-lobby__tip{ margin-top:-8px; font-size:12px; color:var(--a2); }
+.chat-lobby__sub{ font-size:12px; line-height:1.7; color:var(--text-mute); margin-top:-2px; }
 
 /* ---------- 房间 ---------- */
 .chat-wrap{
@@ -5333,7 +5343,7 @@ html[data-route="chat"] .app{ padding-bottom:16px; }
    顶栏和底部导航都还在，入口没丢。 */
 html[data-route="chat"] .footer{ display:none; }
 
-/* 聊天页在手机上把顶栏收成一行：品牌 + 三个图标。
+/* 聊天页在手机上把顶栏收成一行：品牌 + 四个图标（聊天 / 刷新 / 稍后读 / 主题）。
    搜索行和自定义链接行在这个页面用不上（聊天时不会去搜站内链接），
    而它们占掉一百多像素 —— 收掉以后消息区从「三条就满」变成能装七八条。
    桌面端不动：一屏本来就够高，顶栏留着更方便随时跳走。 */

@@ -28,6 +28,9 @@
     { url: 'wss://test.mosquitto.org:8081/mqtt', name: 'Mosquitto 测试' }
   ];
   var TOPIC_HEAD = 'yihaozhan/chat/v1/';
+  /* 公共大厅的房间码：所有人共用这一个，打开站点填个名字就能直接聊。
+     「想开房间」的人再自己生成一个码，那个码只有拿到链接的人知道。 */
+  var LOBBY = 'LOBBY';
   var KEEPALIVE = 60;          // 秒，MQTT 保活（宁可长一点，见下面的可见性说明）
   var PING_EVERY = 20000;      // 毫秒，比保活短一点，别让 broker 先超时
   var HI_EVERY = 8000;         // 毫秒，在线心跳
@@ -439,10 +442,18 @@
           '<input id="chatName" type="text" maxlength="16" placeholder="随便取一个" value="' + esc(last) + '" ' +
             'autocomplete="off" spellcheck="false" />' +
         '</label>' +
+        '<p class="chat-lobby__tip" id="chatTip" hidden>先填个昵称，别人好认出你</p>' +
+        /* v197：主按钮改成「直接开聊」——访客填个名字就能进公共大厅，
+           不用先造一个房间码。开房间挪到下面当第二种选择。 */
         '<div class="chat-lobby__acts">' +
-          '<button class="btn btn--primary" type="button" id="chatNew">开一个新房间</button>' +
+          '<button class="btn btn--primary" type="button" id="chatLobby">直接开聊</button>' +
         '</div>' +
-        '<div class="chat-lobby__or"><span>或者进已有的</span></div>' +
+        '<p class="chat-lobby__sub">进的是公共大厅，所有打开这个站的人都在里面。' +
+          '想跟某个人单独聊，就在下面开个房间，把链接发给他。</p>' +
+        '<div class="chat-lobby__or"><span>或者</span></div>' +
+        '<div class="chat-lobby__acts">' +
+          '<button class="btn btn--ghost" type="button" id="chatNew">开一个新房间</button>' +
+        '</div>' +
         '<div class="chat-join">' +
           '<input id="chatCode" type="text" maxlength="24" placeholder="房间码，比如 K7M2QX9P" ' +
             'autocomplete="off" spellcheck="false" autocapitalize="characters" />' +
@@ -458,9 +469,13 @@
     /* 房间码从地址里取，不读 S.room ——
        渲染发生在 bind 之前，那时 S.room 还是空的，直接读会印出一个空胶囊。 */
     var code = S.room || normRoom((window.__xyChatRoom && window.__xyChatRoom()) || '');
+    /* 大厅不挂那个房间码胶囊：LOBBY 是给 topic 用的，摆在标题上像串口令，
+       访客看不出「这就是所有人都在的那个地方」。 */
+    var isLobby = code === LOBBY;
     return '<section class="page page--chat">' +
       '<div class="page-head page-head--chat">' +
-        '<h1>聊天室 <span class="chat-code" id="chatCodeShow">' + esc(code) + '</span></h1>' +
+        '<h1>' + (isLobby ? '公共大厅' :
+          '聊天室 <span class="chat-code" id="chatCodeShow">' + esc(code) + '</span>') + '</h1>' +
         '<p class="chat-sub">' +
           '<span class="chat-dot" id="chatDot"></span>' +
           '<span id="chatStatus">正在连接…</span>' +
@@ -480,7 +495,8 @@
         '</form>' +
       '</div>' +
       '<div class="chat-foot">' +
-        '<button class="link-btn" type="button" id="chatCopy">复制邀请链接</button>' +
+        '<button class="link-btn" type="button" id="chatCopy">' +
+          (isLobby ? '复制大厅链接' : '复制邀请链接') + '</button>' +
         '<span class="sep">·</span>' +
         '<button class="link-btn" type="button" id="chatClear">清屏</button>' +
         '<span class="sep">·</span>' +
@@ -522,9 +538,13 @@
        消息多的时候它自己缩到 0。比 justify-content:flex-end 稳 ——
        那个在内容超出容器时会连顶部一起裁掉，滚不上去。 */
     var body = S.msgs.length ? S.msgs.map(function (m, i) { return msgHtml(m, S.msgs[i - 1]); }).join('') :
-      /* 空房间不能说「空着」就完事 —— 从链接直接进来的人会以为没连上 */
-      '<div class="chat-empty"><b>这里还没有人说话</b>' +
-      '<span>打个招呼吧。消息只在你和房间里的人之间转，服务器不留底。</span></div>';
+      /* 空房间不能说「空着」就完事 —— 从链接直接进来的人会以为没连上。
+         大厅和自建房间的措辞分开：一个「会有人看见」，一个「只有房间里的人」。 */
+      (S.room === LOBBY
+        ? '<div class="chat-empty"><b>大厅里还没人说话</b>' +
+          '<span>打个招呼吧，打开这个站的人都会看见。消息不留存，刷新就没。</span></div>'
+        : '<div class="chat-empty"><b>这里还没有人说话</b>' +
+          '<span>打个招呼吧。消息只在你和房间里的人之间转，服务器不留底。</span></div>');
     list.innerHTML = '<div class="chat-pad"></div>' + body;
     list.scrollTop = list.scrollHeight;
     paintStatus();
@@ -628,20 +648,36 @@
   function bindLobby(app) {
     var nameEl = $('#chatName', app);
     var codeEl = $('#chatCode', app);
+    var tipEl = $('#chatTip', app);
     function keepName() {
       var v = (nameEl.value || '').trim().slice(0, 16);
       try { localStorage.setItem('xingyu.chat.name', v); } catch (e) {}
       return v;
     }
+    /* 没填昵称就把人留在原地并说明白 —— 以前只是 focus 一下，
+       输入框本来就亮着，看着像点了没反应。 */
+    function needName() {
+      if (nameEl) {
+        nameEl.focus();
+        if (tipEl) tipEl.hidden = false;
+      }
+    }
+    if (nameEl) nameEl.addEventListener('input', function () {
+      if (tipEl && (nameEl.value || '').trim()) tipEl.hidden = true;
+    });
+    /* v197：直接进公共大厅 —— 不生成房间码，所有人进的是同一个话题 */
+    var lobbyBtn = $('#chatLobby', app);
+    if (lobbyBtn) lobbyBtn.addEventListener('click', function () {
+      if (!keepName()) { needName(); return; }
+      go(LOBBY);
+    });
     var newBtn = $('#chatNew', app);
     if (newBtn) newBtn.addEventListener('click', function () {
-      var nm = keepName();
-      if (!nm) { nameEl.focus(); return; }
+      if (!keepName()) { needName(); return; }
       go(newRoom());
     });
     function joinByCode() {
-      var nm = keepName();
-      if (!nm) { nameEl.focus(); return; }
+      if (!keepName()) { needName(); return; }
       var c = normRoom(codeEl.value);
       if (c.length < 4) { codeEl.focus(); return; }
       go(c);
@@ -672,9 +708,11 @@
     var copyBtn = $('#chatCopy', app);
     if (copyBtn) copyBtn.addEventListener('click', function () {
       var url = location.origin + location.pathname + '#/chat/' + S.room;
+      /* 还原成按钮原本的文案 —— 大厅那颗写的是「复制大厅链接」，房间是「复制邀请链接」。 */
+      var label = copyBtn.textContent;
       var done = function () {
         copyBtn.textContent = '已复制';
-        setTimeout(function () { copyBtn.textContent = '复制邀请链接'; }, 1600);
+        setTimeout(function () { copyBtn.textContent = label; }, 1600);
       };
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(url).then(done, function () { fallback(url, done); });

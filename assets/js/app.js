@@ -5093,6 +5093,12 @@
     var laterBtn = $('#laterBtn');
     if (laterBtn) laterBtn.addEventListener('click', function () { navigate('later'); });
 
+    /* v197：顶栏最左那颗气泡 = 聊天室。已经在大厅或某个房间里时点它，
+       navigate('chat') 会把 chatRoom 清掉（早退条件里带了这一项），
+       等于「回大厅」——跟聊天页底部「换个房间」同一个去处。 */
+    var chatBtn = $('#chatBtn');
+    if (chatBtn) chatBtn.addEventListener('click', function () { navigate('chat'); });
+
     /* 刷新键（v182）：点一下重新拉一遍。
        静态站的内容全在 site-data.js 里，SW 对它走「网络优先」，所以 reload 就能拿到最新；
        顺手把 HTML / CSS / JS 也过一遍。先让图标转起来再刷，免得点了看着没反应。 */
