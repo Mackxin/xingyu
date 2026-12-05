@@ -101,7 +101,9 @@
     open: false,
     room: '',
     root: null,
-    bound: false
+    bound: false,
+    min: false,       // 是不是缩成了小胶囊
+    unread: 0         // 缩着的时候别人说了几句
   };
 
   function lastRoom() {
@@ -400,6 +402,19 @@
   function pushMsg(m) {
     S.msgs.push(m);
     if (S.msgs.length > KEEP_MSGS) S.msgs.splice(0, S.msgs.length - KEEP_MSGS);
+    /* 缩小成小胶囊的时候，别人说话就在胶囊上冒未读数，并轻弹一下 */
+    if (DK.min && !m.mine) {
+      DK.unread++;
+      paintDockMini();
+      if (DK.root) {
+        var el = DK.root;
+        el.classList.remove('is-pop');
+        void el.offsetWidth;              // 强制重排，动画才能重播
+        el.classList.add('is-pop');
+        clearTimeout(DK.popT);
+        DK.popT = setTimeout(function () { el.classList.remove('is-pop'); }, 620);
+      }
+    }
     var list = $('#chatList');
     if (!list) return;
     /* 空态那张列表里没有 .chat-pad（弹簧），直接追加的话第一条消息会贴在最上面。
@@ -539,13 +554,13 @@
      头部两行：上面标题，下面连接状态 + 人数。整页那套 page-head / chat-foot
      在这里都换成紧凑版 —— 浮窗只有 360px 宽，照搬整页会挤成三行。 */
   function dockHtml() {
-    return '<div class="chat-dock__bar">' +
-      '<span class="chat-dock__ico" aria-hidden="true">' +
-        '<svg viewBox="0 0 24 24"><path d="M20.6 11.7a8 8 0 0 1-11.9 7.1L4 20.4l1.5-4.5a8 8 0 1 1 15.1-4.2z"/>' +
-        '<circle cx="8.6" cy="11.6" r=".9" fill="currentColor" stroke="none"/>' +
-        '<circle cx="12" cy="11.6" r=".9" fill="currentColor" stroke="none"/>' +
-        '<circle cx="15.4" cy="11.6" r=".9" fill="currentColor" stroke="none"/></svg>' +
-      '</span>' +
+    return '<div class="chat-dock__full">' +
+      '<div class="chat-dock__bar">' +
+      /* v200：左边原来的气泡图标撤了，改成「缩小」—— 点一下收成右下角的小胶囊，
+         聊天不断、新消息冒角标；点胶囊再展开。 */
+      '<button class="chat-dock__min" id="dockMin" type="button" aria-label="缩小聊天窗" title="缩小">' +
+        '<svg viewBox="0 0 24 24"><path d="M4 13.5h6.5V20M20 10.5h-6.5V4M13.5 10.5L20 4M10.5 13.5L4 20"/></svg>' +
+      '</button>' +
       '<span class="chat-dock__tt">' +
         '<b id="dockTitle">公共大厅</b>' +
         '<span class="chat-dock__state"><i class="chat-dot" id="chatDot"></i>' +
@@ -573,6 +588,19 @@
       '<button class="link-btn" type="button" id="chatClear">清屏</button>' +
       '<span class="sep">·</span>' +
       '<a class="link-btn" href="#/chat">换个房间</a>' +
+    '</div>' +
+    '</div>' +
+    /* 缩小态：一条小胶囊。仍在连着，收到别人说话时冒未读数并轻弹一下 */
+    '<div class="chat-dock__mini" id="dockMini" role="button" tabindex="0" aria-label="展开聊天室">' +
+      '<span class="chat-dock__miniIco" aria-hidden="true">' +
+        '<svg viewBox="0 0 24 24"><path d="M20.6 11.7a8 8 0 0 1-11.9 7.1L4 20.4l1.5-4.5a8 8 0 1 1 15.1-4.2z"/>' +
+        '<circle cx="8.6" cy="11.6" r=".9" fill="currentColor" stroke="none"/>' +
+        '<circle cx="12" cy="11.6" r=".9" fill="currentColor" stroke="none"/>' +
+        '<circle cx="15.4" cy="11.6" r=".9" fill="currentColor" stroke="none"/></svg>' +
+      '</span>' +
+      '<b class="chat-dock__miniTx" id="dockMiniTitle">公共大厅</b>' +
+      '<i class="chat-dot" id="dockMiniDot"></i>' +
+      '<span class="chat-dock__miniN" id="dockMiniN" hidden></span>' +
     '</div>';
   }
 
@@ -592,12 +620,50 @@
 
   function paintDockTitle() {
     if (!DK.root) return;
+    var label = DK.room === LOBBY ? '公共大厅' : '房间 ' + DK.room;
     var t = $('#dockTitle', DK.root);
-    if (t) t.textContent = DK.room === LOBBY ? '公共大厅' : '房间 ' + DK.room;
+    if (t) t.textContent = label;
+    var mt = $('#dockMiniTitle', DK.root);
+    if (mt) mt.textContent = label;
     var me = $('#dockMe', DK.root);
     if (me) me.textContent = S.name || '我';
     var copy = $('#chatCopy', DK.root);
     if (copy) copy.textContent = DK.room === LOBBY ? '复制大厅链接' : '复制邀请链接';
+  }
+  /* 缩小态那颗未读角标。0 条就整个藏起来，不显示「0」。 */
+  function paintDockMini() {
+    if (!DK.root) return;
+    var n = $('#dockMiniN', DK.root);
+    if (!n) return;
+    if (DK.unread > 0) {
+      n.textContent = DK.unread > 99 ? '99+' : String(DK.unread);
+      n.hidden = false;
+    } else {
+      n.hidden = true;
+      n.textContent = '';
+    }
+  }
+  function minimizeDock() {
+    if (!DK.root || DK.min) return;
+    DK.min = true;
+    DK.unread = 0;
+    paintDockTitle();
+    paintStatus();
+    paintDockMini();
+    DK.root.classList.add('is-min');
+    document.body.classList.add('is-dock-min');
+  }
+  function restoreDock() {
+    if (!DK.root || !DK.min) return;
+    DK.min = false;
+    DK.unread = 0;
+    paintDockMini();
+    DK.root.classList.remove('is-min');
+    DK.root.classList.remove('is-pop');
+    document.body.classList.remove('is-dock-min');
+    /* 展开后把视线带回最新一条 */
+    var list = $('#chatList', DK.root);
+    if (list) list.scrollTop = list.scrollHeight;
   }
 
   /* 昵称：点一下弹原生输入框。浮窗里塞一整个表单就为一格名字不值当，
@@ -632,6 +698,11 @@
     if (btn) { btn.classList.add('is-on'); btn.setAttribute('aria-pressed', 'true'); }
     root.hidden = false;
     root.classList.add('is-open');
+    /* 重新打开一律是展开态（上次缩小过也不记着） */
+    if (DK.min) { DK.min = false; DK.unread = 0; }
+    root.classList.remove('is-min');
+    root.classList.remove('is-pop');
+    document.body.classList.remove('is-dock-min');
     if (!S.myId) S.myId = rid(8);
     if (!S.name) {
       try { S.name = (localStorage.getItem('xingyu.chat.name') || '').trim(); } catch (e) {}
@@ -649,6 +720,15 @@
     DK.bound = true;
     var closeBtn = $('#dockClose', root);
     if (closeBtn) closeBtn.addEventListener('click', function () { closeDock(); });
+    var minBtn = $('#dockMin', root);
+    if (minBtn) minBtn.addEventListener('click', function () { minimizeDock(); });
+    var mini = $('#dockMini', root);
+    if (mini) {
+      mini.addEventListener('click', function () { restoreDock(); });
+      mini.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); restoreDock(); }
+      });
+    }
     var meBtn = $('#dockMe', root);
     if (meBtn) meBtn.addEventListener('click', askName);
     /* 「换个房间」那条是普通 <a href="#/chat">：点它先关浮窗再跳，
@@ -664,7 +744,10 @@
     S.msgs = []; S.sent = {}; S.peers = {};
     DK.open = false;
     DK.room = '';
+    DK.min = false;
+    DK.unread = 0;
     document.body.classList.remove('has-chatdock');
+    document.body.classList.remove('is-dock-min');
     var btn = $('#chatBtn');
     if (btn) { btn.classList.remove('is-on'); btn.removeAttribute('aria-pressed'); }
     /* 从 DOM 里摘掉，不留一份隐藏的 #chatList 给整页用错 */
@@ -680,7 +763,6 @@
 
   function paintStatus(note) {
     var dot = $('#chatDot'), txt = $('#chatStatus');
-    if (!dot || !txt) return;
     var map = {
       open: ['is-ok', '已连接 · ' + S.brokerName],
       connecting: ['is-wait', '正在连接 ' + (note || S.brokerName)],
@@ -688,8 +770,12 @@
       idle: ['is-bad', '未连接']
     };
     var m = map[S.state] || map.idle;
-    dot.className = 'chat-dot ' + m[0];
-    txt.textContent = m[1];
+    /* 缩小态没有 #chatDot / #chatStatus（它们在隐藏的那半里），
+       所以这两个节点不存在就直接跳过那半，下面的小胶囊另有一份。 */
+    if (dot) dot.className = 'chat-dot ' + m[0];
+    if (txt) txt.textContent = m[1];
+    var miniDot = $('#dockMiniDot');
+    if (miniDot) miniDot.className = 'chat-dot ' + m[0];
     /* 还没连上就别说「几人在线」—— 那个数字是空的，说了反而像在骗人。
        连上之前把「· N 人在线」整段藏起来。 */
     var on = S.state === 'open';

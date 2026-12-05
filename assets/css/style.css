@@ -5400,25 +5400,91 @@ html[data-route="chat"] .footer{ display:none; }
   -webkit-backdrop-filter:blur(26px) saturate(150%);
   backdrop-filter:blur(26px) saturate(150%);
   opacity:0; transform:translateY(14px) scale(.985);
-  transition:opacity .26s var(--ease), transform .26s var(--ease);
+  /* v200：宽高 + 圆角一起过渡，缩小/展开才有「收起来」的连续感，不是啪一下换尺寸。
+     这里不能用 --ease（.22,.68 起步太陡，160ms 就到终值，肉眼等于瞬切），
+     换成对称的 ease-in-out，尺寸变化的前半段才看得见。 */
+  transition:opacity .26s var(--ease), transform .26s var(--ease),
+             width .46s cubic-bezier(.4, 0, .2, 1), height .46s cubic-bezier(.4, 0, .2, 1),
+             border-radius .46s cubic-bezier(.4, 0, .2, 1), box-shadow .3s var(--ease);
 }
 .chat-dock[hidden]{ display:none; }
 .chat-dock.is-open{ opacity:1; transform:none; }
+
+/* 缩小态：右下角一条小胶囊。聊天没断，只是把身子收起来 */
+.chat-dock.is-min{
+  width:186px; height:52px; border-radius:14px;
+  box-shadow:0 16px 44px rgba(4, 6, 14, .3);
+}
+/* 展开态那半：高度写死成展开时的高度，缩小过程中内容只做缩放淡出，
+   不跟着容器一起被压扁 —— 压扁的话文字会先变形再消失，很难看 */
+.chat-dock__full{
+  position:absolute; left:0; top:0; width:100%;
+  height:min(560px, calc(100vh - 44px));
+  display:flex; flex-direction:column;
+  transform-origin:100% 100%;
+  /* 内容别一按就消失：先让窗口自己收 140ms（内容被裁进去），再淡出，
+     这样看到的是「整扇窗塌成一条」，而不是「内容先关机、空壳再缩」 */
+  transition:opacity .22s var(--ease) .14s, transform .46s cubic-bezier(.4, 0, .2, 1);
+}
+.chat-dock.is-min .chat-dock__full{ opacity:0; transform:scale(.86); pointer-events:none; }
+
+.chat-dock__mini{
+  position:absolute; inset:0; display:flex; align-items:center; gap:8px;
+  padding:0 11px; cursor:pointer;
+  opacity:0; pointer-events:none;
+  transition:opacity .16s var(--ease);
+}
+.chat-dock.is-min .chat-dock__mini{ opacity:1; pointer-events:auto; transition-delay:.1s; }
+.chat-dock__miniIco{
+  flex-shrink:0; display:grid; place-items:center;
+  width:24px; height:24px; border-radius:8px;
+  background:var(--glass-hi); color:var(--text-dim);
+  transition:background .18s var(--ease), color .18s var(--ease);
+}
+.chat-dock__mini:hover .chat-dock__miniIco{ background:var(--glass); color:var(--text); }
+.chat-dock__miniIco svg{
+  width:14px; height:14px; fill:none; stroke:currentColor; stroke-width:1.9;
+  stroke-linecap:round; stroke-linejoin:round;
+}
+.chat-dock__miniTx{
+  flex:1 1 auto; min-width:0;
+  font-size:13px; font-weight:650; color:var(--text);
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.chat-dock__miniN{
+  flex-shrink:0; margin-left:auto;
+  min-width:18px; height:18px; padding:0 5px;
+  display:grid; place-items:center;
+  border-radius:9px; background:#e5484d; color:#fff;
+  font-size:10.5px; font-weight:700; line-height:1;
+}
+/* 缩着的时候有人说话：胶囊轻弹一下（不弹就只剩数字变，容易被忽略） */
+@keyframes dockPop{
+  0%, 100%{ transform:none; }
+  36%     { transform:scale(1.05); }
+  70%     { transform:scale(.994); }
+}
+.chat-dock.is-min.is-pop{ animation:dockPop .58s var(--ease); }
 
 .chat-dock__bar{
   flex:0 0 auto; display:flex; align-items:center; gap:9px;
   padding:11px 9px 10px 13px;
   border-bottom:1px solid var(--glass-hi);
 }
-.chat-dock__ico{
-  flex-shrink:0; display:grid; place-items:center;
-  width:28px; height:28px; border-radius:10px;
-  background:var(--glass-hi); color:var(--text-dim);
+/* 头部左边那颗「缩小」（v200 换掉了原来的气泡图标） */
+.chat-dock__min{
+  flex-shrink:0; width:28px; height:28px; display:grid; place-items:center;
+  border:0; border-radius:9px; cursor:pointer;
+  color:var(--text-mute); background:var(--glass-hi);
+  transition:color .18s var(--ease), background .18s var(--ease);
 }
-.chat-dock__ico svg{
-  width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.9;
+.chat-dock__min:hover{ color:var(--text); background:var(--glass); }
+.chat-dock__min svg{
+  width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:2;
   stroke-linecap:round; stroke-linejoin:round;
+  transition:transform .2s var(--ease);
 }
+.chat-dock__min:hover svg{ transform:scale(.92); }
 .chat-dock__tt{
   flex:1 1 auto; min-width:0;
   display:flex; flex-direction:column; gap:1px;
@@ -5484,6 +5550,8 @@ html[data-route="chat"] .footer{ display:none; }
 
 /* 右下角还有一颗「返回顶部」，浮窗一开就把它挤到左边去，别叠着 */
 body.has-chatdock .to-top{ right:396px; }
+/* 收成小胶囊时它只占 236px，返回顶那两颗跟着往回挪，不留一大片空 */
+body.has-chatdock.is-dock-min .to-top{ right:220px; }
 
 @media (max-width:960px){
   .chat-dock{ display:none; }
