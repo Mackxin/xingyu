@@ -700,9 +700,15 @@
         input.focus();
       });
       /* 桌面上回车就发（表单默认行为已经处理），手机上也是。
-         输入法组字中的回车不能当发送 —— 中文选字时会误触。 */
+         输入法组字中的回车不能当发送 —— 中文选字时会误触。
+         App 内置浏览器里「键盘右下角那颗发送键」不一定走表单提交（实测只提交了
+         输入法的文本、没触发 submit），所以这里显式拦一次回车再手动提交。 */
       input.addEventListener('keydown', function (e) {
-        if (e.key === 'Enter' && e.isComposing) e.preventDefault();
+        if (e.key !== 'Enter') return;
+        if (e.isComposing) { e.preventDefault(); return; }
+        e.preventDefault();
+        if (form.requestSubmit) form.requestSubmit();
+        else { send(input.value); input.value = ''; }
       });
     }
     var copyBtn = $('#chatCopy', app);
