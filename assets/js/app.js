@@ -3323,9 +3323,9 @@
   };
   var modLoad = {};
 
-  function loadModule(route) {
+  function loadModule(route, done) {
     var m = MODULES[route];
-    if (!m || window[m.g]) return;
+    if (!m || window[m.g]) { if (done) done(); return; }
     var st = modLoad[route] || (modLoad[route] = { busy: false, failed: false });
     if (st.busy) return;
     st.busy = true;
@@ -3334,6 +3334,7 @@
     el.onload = function () {
       st.busy = false; st.failed = false;
       softRender();
+      if (done) done();
     };
     el.onerror = function () {
       st.busy = false; st.failed = true;
@@ -5093,11 +5094,20 @@
     var laterBtn = $('#laterBtn');
     if (laterBtn) laterBtn.addEventListener('click', function () { navigate('later'); });
 
-    /* v197：顶栏最左那颗气泡 = 聊天室。已经在大厅或某个房间里时点它，
-       navigate('chat') 会把 chatRoom 清掉（早退条件里带了这一项），
-       等于「回大厅」——跟聊天页底部「换个房间」同一个去处。 */
+    /* v197：顶栏最左那颗气泡 = 聊天室。
+       v199：桌面端不再跳整页，改成右下角浮窗 —— 边翻页边聊，关掉才走。
+       手机上（<961px）还是走整页，360px 的浮窗在小屏上会盖掉大半个页面。 */
     var chatBtn = $('#chatBtn');
-    if (chatBtn) chatBtn.addEventListener('click', function () { navigate('chat'); });
+    if (chatBtn) chatBtn.addEventListener('click', function () {
+      var wide = window.matchMedia('(min-width:961px)').matches;
+      if (!wide) { navigate('chat'); return; }
+      /* 已经在整页聊天里：先回首页，不然整页和浮窗各有一份消息列表 */
+      if (state.route === 'chat') navigate('home');
+      if (window.XYChat) { window.XYChat.toggleDock(); return; }
+      loadModule('chat', function () {
+        if (window.XYChat) window.XYChat.openDock();
+      });
+    });
 
     /* 刷新键（v182）：点一下重新拉一遍。
        静态站的内容全在 site-data.js 里，SW 对它走「网络优先」，所以 reload 就能拿到最新；

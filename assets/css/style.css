@@ -7,6 +7,9 @@
 :root{
   --bg:            #05060b;
   --bg-soft:       #0a0c15;
+  /* v199：桌面聊天浮窗的底。单独给一档不透明色 —— 半透明 + backdrop-filter
+     在部分浏览器（尤其无头 Chrome）里会整块变透明，后面的正文透过来没法读。 */
+  --dock-bg:       #0b0f1a;
   /* 三档"玻璃"底色：全站不用白。原来是 rgba(255,255,255,.045~.11)，
      叠在极光背景上会泛出一层灰白，看着像给每块内容铺了张白纸；
      改成极淡的品牌蓝，只留"这里有一层"的感觉，不抢背景的光 */
@@ -66,6 +69,7 @@ html[data-radius="large"]{ --r-sm:16px; --r:24px; --r-lg:34px; --r-xl:44px; }
 html[data-theme="light"]{
   --bg:            #e8ecf7;
   --bg-soft:       #e0e5f2;
+  --dock-bg:       #f7f9ff;
   /* 浅色主题同样不用白：原来 .86/.93/.98 的白，等于整页铺满白纸。
      换成比页面底色略深一点的淡蓝，卡片还是浮得出来，但不再是白块 */
   --glass:         rgba(211,221,243,.62);
@@ -5376,3 +5380,112 @@ html[data-route="chat"] .footer{ display:none; }
 .chat-msg.is-chain{ margin-top:-6px; }
 .chat-msg.is-chain .chat-msg__meta{ opacity:0; height:0; overflow:hidden; margin:0; }
 .chat-hint{ padding-bottom:10px; }
+
+/* =========================================================
+   v199：桌面端聊天浮窗
+   ---------------------------------------------------------
+   桌面点顶栏气泡不再跳整页，右下角浮一个 360 宽的框，翻页时它一直在。
+   手机端不浮（<961px 直接 display:none，JS 那边也走整页）——
+   小屏上 360 的框会盖掉大半个页面，不如整页。
+   配色照 palette 面板那套：bg-soft 打底 + 大模糊，压在内容上也看得清。
+   ========================================================= */
+.chat-dock{
+  position:fixed; right:20px; bottom:22px; z-index:88;
+  width:360px; height:min(560px, calc(100vh - 44px));
+  display:flex; flex-direction:column;
+  border-radius:22px; overflow:hidden;
+  background:var(--dock-bg);
+  border:1px solid var(--glass-hi);
+  box-shadow:0 26px 70px rgba(4, 6, 14, .34);
+  -webkit-backdrop-filter:blur(26px) saturate(150%);
+  backdrop-filter:blur(26px) saturate(150%);
+  opacity:0; transform:translateY(14px) scale(.985);
+  transition:opacity .26s var(--ease), transform .26s var(--ease);
+}
+.chat-dock[hidden]{ display:none; }
+.chat-dock.is-open{ opacity:1; transform:none; }
+
+.chat-dock__bar{
+  flex:0 0 auto; display:flex; align-items:center; gap:9px;
+  padding:11px 9px 10px 13px;
+  border-bottom:1px solid var(--glass-hi);
+}
+.chat-dock__ico{
+  flex-shrink:0; display:grid; place-items:center;
+  width:28px; height:28px; border-radius:10px;
+  background:var(--glass-hi); color:var(--text-dim);
+}
+.chat-dock__ico svg{
+  width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.9;
+  stroke-linecap:round; stroke-linejoin:round;
+}
+.chat-dock__tt{
+  flex:1 1 auto; min-width:0;
+  display:flex; flex-direction:column; gap:1px;
+}
+.chat-dock__tt b{
+  font-size:13.5px; font-weight:650; color:var(--text);
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.chat-dock__state{
+  display:flex; align-items:center; gap:5px; min-width:0;
+  font-size:11px; color:var(--text-mute);
+}
+.chat-dock__state #chatStatus{
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.chat-dock__n{ flex-shrink:0; }
+.chat-dock__me{
+  flex-shrink:0; max-width:78px; height:26px; padding:0 9px;
+  border-radius:9px; border:0; cursor:pointer;
+  font-family:inherit; font-size:11.5px; color:var(--text-dim);
+  background:var(--glass);
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  transition:color .18s var(--ease), background .18s var(--ease);
+}
+.chat-dock__me:hover{ color:var(--text); background:var(--glass-hi); }
+.chat-dock__x{
+  flex-shrink:0; width:28px; height:28px; display:grid; place-items:center;
+  border:0; border-radius:9px; cursor:pointer;
+  color:var(--text-mute); background:none;
+  transition:color .18s var(--ease), background .18s var(--ease);
+}
+.chat-dock__x:hover{ color:var(--text); background:var(--glass-hi); }
+.chat-dock__x svg{
+  width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:2;
+  stroke-linecap:round;
+}
+
+.chat-dock__body{
+  flex:1 1 auto; min-height:0;
+  display:flex; flex-direction:column;
+}
+.chat-dock__tip{
+  flex:0 0 auto; text-align:center;
+  padding:7px 10px 6px;
+  font-size:10.5px; letter-spacing:.02em; color:var(--text-mute);
+  border-bottom:1px solid var(--glass-hi);
+}
+.chat-dock__body .chat-list{ padding:12px 12px 6px; }
+
+.chat-input--dock{ padding:9px; }
+.chat-input--dock input{ height:38px; }
+.chat-input--dock .chat-send{ width:38px; height:38px; }
+
+.chat-dock__foot{
+  flex:0 0 auto; display:flex; align-items:center; gap:6px;
+  padding:0 13px 11px;
+  font-size:11.5px; color:var(--text-mute);
+}
+.chat-dock__foot .link-btn{ font-size:11.5px; }
+
+/* 顶栏那颗气泡：浮窗开着时点亮，跟整页聊天页里同一个观感 */
+#chatBtn.is-on{ color:var(--text); background:var(--glass-hi); }
+
+/* 右下角还有一颗「返回顶部」，浮窗一开就把它挤到左边去，别叠着 */
+body.has-chatdock .to-top{ right:396px; }
+
+@media (max-width:960px){
+  .chat-dock{ display:none; }
+  body.has-chatdock .to-top{ right:22px; }
+}

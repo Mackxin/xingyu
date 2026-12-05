@@ -31,6 +31,9 @@
   /* 公共大厅的房间码：所有人共用这一个，打开站点填个名字就能直接聊。
      「想开房间」的人再自己生成一个码，那个码只有拿到链接的人知道。 */
   var LOBBY = 'LOBBY';
+  /* 桌面端浮窗的断点：跟 CSS 里 .chat-dock 的显示条件（min-width:961px）对齐。
+     窄屏不浮窗 —— 360px 的框会盖掉大半个屏幕，还不如整页。 */
+  var DOCK_MIN_W = 961;
   var KEEPALIVE = 60;          // 秒，MQTT 保活（宁可长一点，见下面的可见性说明）
   var PING_EVERY = 20000;      // 毫秒，比保活短一点，别让 broker 先超时
   var HI_EVERY = 8000;         // 毫秒，在线心跳
@@ -88,6 +91,30 @@
   /* 房间码统一转大写：有人手输小写、有人从链接拿到大写，如果不归一，
      就是两个不同的 topic，两边都以为自己在房间里、可谁都收不到谁。 */
   function normRoom(r) { return String(r || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 24); }
+
+  /* ---------------- 桌面浮窗（v199） ----------------
+     桌面端不再跳整页：右下角浮一个聊天框，翻页 / 看文章时它一直在。
+     浮窗和整页复用同一套渲染（消息列表、输入框都是同一个 id），
+     所以 repaint / pushMsg / bindRoom 一行不用改 —— 代价是「同一时刻页面上
+     只能有一份 #chatList」，所以：① 浮窗与整页互斥；② 浮窗一关就从 DOM 里摘掉。 */
+  var DK = {
+    open: false,
+    room: '',
+    root: null,
+    bound: false
+  };
+
+  function lastRoom() {
+    var r = '';
+    try { r = normRoom(localStorage.getItem('xingyu.chat.room') || ''); } catch (e) {}
+    return r || LOBBY;
+  }
+  function rememberRoom(r) {
+    try { localStorage.setItem('xingyu.chat.room', r); } catch (e) {}
+  }
+  function dockWanted() {
+    return window.matchMedia('(min-width:' + DOCK_MIN_W + 'px)').matches;
+  }
   function hue(name) {
     var h = 0;
     for (var i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) % 360;
@@ -375,6 +402,9 @@
     if (S.msgs.length > KEEP_MSGS) S.msgs.splice(0, S.msgs.length - KEEP_MSGS);
     var list = $('#chatList');
     if (!list) return;
+    /* 空态那张列表里没有 .chat-pad（弹簧），直接追加的话第一条消息会贴在最上面。
+       第一条进来时整块重画一次最省事，顺带把占位也换掉。 */
+    if (!list.querySelector('.chat-pad')) { repaint(); return; }
     /* 第一条消息进来时先把「还没人说话」的占位撤掉 */
     var empty = list.querySelector('.chat-empty');
     if (empty) empty.remove();
@@ -505,6 +535,149 @@
     '</section>';
   }
 
+  /* ---------------- 桌面浮窗骨架 ----------------
+     头部两行：上面标题，下面连接状态 + 人数。整页那套 page-head / chat-foot
+     在这里都换成紧凑版 —— 浮窗只有 360px 宽，照搬整页会挤成三行。 */
+  function dockHtml() {
+    return '<div class="chat-dock__bar">' +
+      '<span class="chat-dock__ico" aria-hidden="true">' +
+        '<svg viewBox="0 0 24 24"><path d="M20.6 11.7a8 8 0 0 1-11.9 7.1L4 20.4l1.5-4.5a8 8 0 1 1 15.1-4.2z"/>' +
+        '<circle cx="8.6" cy="11.6" r=".9" fill="currentColor" stroke="none"/>' +
+        '<circle cx="12" cy="11.6" r=".9" fill="currentColor" stroke="none"/>' +
+        '<circle cx="15.4" cy="11.6" r=".9" fill="currentColor" stroke="none"/></svg>' +
+      '</span>' +
+      '<span class="chat-dock__tt">' +
+        '<b id="dockTitle">公共大厅</b>' +
+        '<span class="chat-dock__state"><i class="chat-dot" id="chatDot"></i>' +
+          '<span id="chatStatus">正在连接…</span>' +
+          '<span class="chat-dock__n" id="chatPeople">1 人</span></span>' +
+      '</span>' +
+      '<button class="chat-dock__me" id="dockMe" type="button" title="点一下改昵称"></button>' +
+      '<button class="chat-dock__x" id="dockClose" type="button" aria-label="关闭聊天">' +
+        '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>' +
+    '</div>' +
+    '<div class="chat-dock__body">' +
+      '<div class="chat-dock__tip">消息不保存 · 刷新即清空</div>' +
+      '<div class="chat-list" id="chatList"></div>' +
+    '</div>' +
+    '<form class="chat-input chat-input--dock" id="chatForm" autocomplete="off">' +
+      '<input id="chatText" type="text" maxlength="800" placeholder="说点什么…" ' +
+        'autocomplete="off" spellcheck="false" enterkeyhint="send" />' +
+      '<button class="chat-send" type="submit" aria-label="发送">' +
+        '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l16-8-6 8 6 8z"/></svg>' +
+      '</button>' +
+    '</form>' +
+    '<div class="chat-dock__foot">' +
+      '<button class="link-btn" type="button" id="chatCopy">复制大厅链接</button>' +
+      '<span class="sep">·</span>' +
+      '<button class="link-btn" type="button" id="chatClear">清屏</button>' +
+      '<span class="sep">·</span>' +
+      '<a class="link-btn" href="#/chat">换个房间</a>' +
+    '</div>';
+  }
+
+  function ensureDock() {
+    if (DK.root && DK.root.parentNode) return DK.root;
+    var el = document.createElement('div');
+    el.className = 'chat-dock';
+    el.id = 'chatDock';
+    el.setAttribute('role', 'complementary');
+    el.setAttribute('aria-label', '聊天室');
+    el.innerHTML = dockHtml();
+    document.body.appendChild(el);
+    DK.root = el;
+    DK.bound = false;
+    return el;
+  }
+
+  function paintDockTitle() {
+    if (!DK.root) return;
+    var t = $('#dockTitle', DK.root);
+    if (t) t.textContent = DK.room === LOBBY ? '公共大厅' : '房间 ' + DK.room;
+    var me = $('#dockMe', DK.root);
+    if (me) me.textContent = S.name || '我';
+    var copy = $('#chatCopy', DK.root);
+    if (copy) copy.textContent = DK.room === LOBBY ? '复制大厅链接' : '复制邀请链接';
+  }
+
+  /* 昵称：点一下弹原生输入框。浮窗里塞一整个表单就为一格名字不值当，
+     想认真起名的话整页大厅那边也有同样的格子。 */
+  function askName() {
+    var v = window.prompt('你的昵称（最多 16 个字）', S.name || '');
+    if (v === null) return;
+    v = String(v).trim().slice(0, 16);
+    if (!v || v === S.name) return;
+    S.name = v;
+    try { localStorage.setItem('xingyu.chat.name', v); } catch (e) {}
+    paintDockTitle();
+    sayHi();   /* 已经在房间里：让别人那边也换成新名字 */
+  }
+
+  function openDock(room) {
+    if (!dockWanted()) return false;
+    var want = normRoom(room) || lastRoom();
+    var root = ensureDock();
+    if (want !== DK.room) {
+      /* 换房间必须清干净，否则新房间收不到、老房间还在收 */
+      disconnect();
+      S.msgs = []; S.sent = {}; S.retry = 0;
+      S.brokerIdx = -1; S.brokerName = '';
+      DK.room = want;
+    }
+    DK.open = true;
+    S.room = want;
+    rememberRoom(want);
+    document.body.classList.add('has-chatdock');
+    var btn = $('#chatBtn');
+    if (btn) { btn.classList.add('is-on'); btn.setAttribute('aria-pressed', 'true'); }
+    root.hidden = false;
+    root.classList.add('is-open');
+    if (!S.myId) S.myId = rid(8);
+    if (!S.name) {
+      try { S.name = (localStorage.getItem('xingyu.chat.name') || '').trim(); } catch (e) {}
+      if (!S.name) S.name = '访客' + Math.floor(Math.random() * 900 + 100);
+    }
+    paintDockTitle();
+    bindDock(root);
+    repaint();
+    if (S.state !== 'open' && S.state !== 'connecting' && !S.timers.retry) connect();
+    return true;
+  }
+
+  function bindDock(root) {
+    if (DK.bound) return;
+    DK.bound = true;
+    var closeBtn = $('#dockClose', root);
+    if (closeBtn) closeBtn.addEventListener('click', function () { closeDock(); });
+    var meBtn = $('#dockMe', root);
+    if (meBtn) meBtn.addEventListener('click', askName);
+    /* 「换个房间」那条是普通 <a href="#/chat">：点它先关浮窗再跳，
+       不然整页和浮窗会各有一份 #chatList，消息就灌到看不见的那份里去了 */
+    var swap = root.querySelector('a[href="#/chat"]');
+    if (swap) swap.addEventListener('click', function () { closeDock(); });
+    bindRoom(root);
+  }
+
+  function closeDock() {
+    if (!DK.open) return;
+    disconnect();
+    S.msgs = []; S.sent = {}; S.peers = {};
+    DK.open = false;
+    DK.room = '';
+    document.body.classList.remove('has-chatdock');
+    var btn = $('#chatBtn');
+    if (btn) { btn.classList.remove('is-on'); btn.removeAttribute('aria-pressed'); }
+    /* 从 DOM 里摘掉，不留一份隐藏的 #chatList 给整页用错 */
+    if (DK.root && DK.root.parentNode) DK.root.parentNode.removeChild(DK.root);
+    DK.root = null;
+    DK.bound = false;
+  }
+
+  function toggleDock() {
+    if (DK.open) closeDock();
+    else openDock();
+  }
+
   function paintStatus(note) {
     var dot = $('#chatDot'), txt = $('#chatStatus');
     if (!dot || !txt) return;
@@ -545,7 +718,7 @@
           '<span>打个招呼吧，打开这个站的人都会看见。消息不留存，刷新就没。</span></div>'
         : '<div class="chat-empty"><b>这里还没有人说话</b>' +
           '<span>打个招呼吧。消息只在你和房间里的人之间转，服务器不留底。</span></div>');
-    list.innerHTML = '<div class="chat-pad"></div>' + body;
+    list.innerHTML = (S.msgs.length ? '<div class="chat-pad"></div>' : '') + body;
     list.scrollTop = list.scrollHeight;
     paintStatus();
     paintPeople();
@@ -554,6 +727,9 @@
   /* 高度：聊天要「一屏装完、只有消息区滚动」，不能整页跟着长。
      页头高度随顶栏变化（手机上顶栏三行），所以量一次真实位置再算。 */
   function fitHeight() {
+    /* 浮窗的高度是 CSS 写死的（min(560px, 100vh-40px)）；
+       这里再去量一屏高度会把它压成一条缝 */
+    if (DK.open) return;
     var wrap = $('#chatWrap');
     if (!wrap) return;
     /* 用 offsetTop 一层层往上加，不用 getBoundingClientRect ——
@@ -595,12 +771,15 @@
   function go(room) {
     room = normRoom(room);
     if (room.length < 4) { alert('房间码至少 4 位'); return; }
+    rememberRoom(room);
     try { history.pushState(null, '', '#/chat/' + room); } catch (e) { location.hash = '#/chat/' + room; }
     if (window.__xySyncHash) window.__xySyncHash();
     else location.reload();
   }
 
   function bind(app) {
+    /* 走到整页 = 浮窗该让位：同时存在两份 #chatList 会让消息灌进看不见的那份 */
+    if (DK.open) closeDock();
     if (!S.bound) {
       S.bound = true;
       window.addEventListener('resize', fitHeight);
@@ -750,9 +929,23 @@
     },
     bind: bind,
     leave: function () {
+      /* 浮窗还开着就不许断 —— 它本来就是「跟着你翻页」的东西，
+         切到导航页 / 文章页正是它该在的时候。 */
+      if (DK.open) return;
       /* 切到别的页面：断开，别让它在后台挂着白耗电 */
       disconnect();
       S.lastRoom = '';
-    }
+    },
+    /* 桌面浮窗 */
+    openDock: openDock,
+    closeDock: closeDock,
+    toggleDock: toggleDock,
+    dockOpen: function () { return DK.open; },
+    dockWanted: dockWanted
   };
+
+  /* 窗口从宽拖到窄：浮窗没地方站了，收起来让人走整页 */
+  window.addEventListener('resize', function () {
+    if (DK.open && !dockWanted()) closeDock();
+  });
 })();
