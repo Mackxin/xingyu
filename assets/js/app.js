@@ -3343,6 +3343,34 @@
     document.head.appendChild(el);
   }
 
+  /* v204：桌面端右下角那颗常驻「聊天室」。
+     聊天模块平时是点开才拉的（v180 省首屏），这里破例在桌面首屏后补拉一次 ——
+     只为了挂一颗胶囊，**不建立任何连接**（胶囊是纯入口，点了才连）。
+     不走 loadModule：它 onload 会 softRender 一次当前页，只为一颗胶囊不值当。
+     用同一份 modLoad 记录占坑：万一用户这 700ms 里自己点了聊天，别把脚本灌两遍
+     （两遍 = 两套闭包 + 两颗胶囊）。 */
+  function bootChatPark() {
+    if (!window.matchMedia('(min-width:961px)').matches) return;
+    if (state.route === 'chat') return;                 // 深链接那条路自己会开
+    var go = function () {
+      if (state.route === 'chat') return;
+      if (window.XYChat && window.XYChat.parkDock) window.XYChat.parkDock();
+    };
+    if (window.XYChat) { go(); return; }
+    setTimeout(function () {
+      if (state.route === 'chat' || window.XYChat) return;
+      var st = modLoad.chat || (modLoad.chat = { busy: false, failed: false });
+      if (st.busy) return;
+      st.busy = true;
+      var m = MODULES.chat || { src: 'assets/js/chat.js' };
+      var el = document.createElement('script');
+      el.src = m.src + versionQuery();
+      el.onload = function () { st.busy = false; go(); };
+      el.onerror = function () { st.busy = false; st.failed = true; };
+      document.head.appendChild(el);
+    }, 700);
+  }
+
   function moduleLoadingHtml(route) {
     var m = MODULES[route] || { name: '这一页', emoji: '⏳' };
     var st = modLoad[route] || {};
@@ -5642,6 +5670,7 @@
     window.addEventListener('orientationchange', onResize);
     setTimeout(function () { if (header) header.classList.add('is-stuck'); syncHeaderVar(); }, 400);
     warmNav();   // 空闲时把最重的导航页先备好，等会儿划过去就是秒出
+    bootChatPark();  // v204：桌面端右下角的常驻「聊天室」入口
 
     // 字体就绪后重新校准导航高亮位置
     updateGlider();

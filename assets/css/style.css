@@ -5223,6 +5223,8 @@ html[data-theme="light"] .td-items::before{
 .chat-dot.is-ok{ background:#3ddc8f; box-shadow:0 0 0 3px rgba(61,220,143,.16); }
 .chat-dot.is-wait{ background:#ffc857; animation:chatPulse 1.2s ease-in-out infinite; }
 .chat-dot.is-bad{ background:#ff7a7a; }
+/* v204：常驻胶囊没连接 —— 用淡的主题色，不用红灯（红灯是「断了」的意思） */
+.chat-dot.is-entry{ background:var(--ink-a1); opacity:.55; }
 @keyframes chatPulse{ 0%,100%{opacity:1} 50%{opacity:.28} }
 @media (prefers-reduced-motion: reduce){ .chat-dot.is-wait{ animation:none } }
 
@@ -5441,6 +5443,10 @@ html[data-route="chat"] .footer{ display:none; }
   width:186px; height:52px; border-radius:14px;
   box-shadow:0 16px 44px rgba(4, 6, 14, .3);
 }
+/* v204：常驻态 —— 关掉聊天之后就地落成右下角那颗「聊天室」。
+   尺寸跟 is-min 一样，只是它没有 .is-open 撑着不透明度，得自己填回来
+   （写在 .is-closing 之后：关闭动画跑的时候还没加这个类，不会互相盖）。 */
+.chat-dock.is-park{ opacity:1; transform:none; }
 /* 展开态那半：高度写死成展开时的高度，缩小过程中内容只做缩放淡出，
    不跟着容器一起被压扁 —— 压扁的话文字会先变形再消失，很难看 */
 .chat-dock__full{

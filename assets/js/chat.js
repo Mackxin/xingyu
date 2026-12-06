@@ -105,7 +105,8 @@
     min: false,       // 是不是缩成了小胶囊
     unread: 0,        // 缩着的时候别人说了几句
     zoom: false,      // 是不是放大了（520×760）
-    roomPanel: false  // 房间面板（换房间 / 输码）是不是抽出来了
+    roomPanel: false, // 房间面板（换房间 / 输码）是不是抽出来了
+    park: false       // v204：桌面上「常驻胶囊」态 —— 只是个入口，没连、也不占连接
   };
 
   function lastRoom() {
@@ -664,11 +665,16 @@
 
   function paintDockTitle() {
     if (!DK.root) return;
-    var label = DK.room === LOBBY ? '公共大厅' : '房间 ' + DK.room;
+    /* v204：常驻胶囊只是个入口，写「聊天室」最直白。
+       已经连上、只是收起来的时候才写真实房间 —— 那时候知道自己在哪儿有用。 */
+    var label = DK.park ? '聊天室'
+      : (DK.room === LOBBY ? '公共大厅' : '房间 ' + DK.room);
     var t = $('#dockTitle', DK.root);
     if (t) t.textContent = label;   /* 只是文字节点，旁边的小三角不受影响 */
     var mt = $('#dockMiniTitle', DK.root);
     if (mt) mt.textContent = label;
+    var mini = $('#dockMini', DK.root);
+    if (mini) mini.setAttribute('aria-label', DK.park ? '打开聊天室' : '展开聊天室');
     var me = $('#dockMe', DK.root);
     if (me) me.textContent = S.name || '我';
     var copy = $('#chatCopy', DK.root);
@@ -723,12 +729,53 @@
     if (DK.min) { restoreDock(); setZoom(true); return; }
     setZoom(!DK.zoom);
   }
+  /* v204：桌面端常驻的「聊天室」小胶囊。
+     它不是「收起来的聊天窗」—— 没连、收不到消息、也没有未读，
+     就是个一直待在右下角的入口。点它才真的连上去。
+     跟 is-min 共用同一套 DOM 和样式：省一份节点，动画也还是那套。 */
+  function parkDock() {
+    if (!dockWanted() || DK.open) return;
+    var root = ensureDock();
+    DK.park = true;
+    DK.min = true;
+    DK.unread = 0;
+    DK.roomPanel = false;
+    root.hidden = false;
+    root.classList.remove('is-closing', 'is-zoom', 'is-open', 'is-pop', 'is-room');
+    root.classList.add('is-min', 'is-park');
+    document.body.classList.add('has-chatdock', 'is-dock-min');
+    document.body.classList.remove('is-dock-zoom');
+    paintDockTitle();
+    paintStatus();
+    paintDockMini();
+    bindDock(root);
+  }
+  /* 彻底收走（只在窗口被拖窄到手机宽度时用：小屏走整页，不留浮的入口） */
+  function destroyDock() {
+    var root = DK.root;
+    DK.open = false;
+    DK.park = false;
+    DK.min = false;
+    DK.zoom = false;
+    DK.room = '';
+    DK.unread = 0;
+    DK.roomPanel = false;
+    DK.root = null;
+    DK.bound = false;
+    if (root && root.parentNode) root.parentNode.removeChild(root);
+    document.body.classList.remove('has-chatdock', 'is-dock-min', 'is-dock-zoom');
+    var btn = $('#chatBtn');
+    if (btn) { btn.classList.remove('is-on'); btn.removeAttribute('aria-pressed'); }
+  }
+
   function minimizeDock() {
     if (!DK.root || DK.min) return;
     if (DK.zoom) setZoom(false);
     /* 收成胶囊时把房间面板一起收掉：胶囊里没有面板的位置，
        留着的话展开后先看到一块面板、聊天内容被压扁 */
     if (DK.roomPanel) setRoomPanel(false);
+    DK.park = false;      /* 这是「连着但收起来」，不是常驻入口 */
+    DK.root.classList.remove('is-park');
     DK.min = true;
     DK.unread = 0;
     paintDockTitle();
@@ -821,7 +868,9 @@
       DK.room = want;
     }
     var wasOpen = DK.open;
+    var fromPark = DK.park;   /* 从常驻胶囊点起来的：节点本来就可见，不用等那两帧 */
     DK.open = true;
+    DK.park = false;    /* 常驻胶囊 → 真开：从「入口」变回「聊天窗」 */
     S.room = want;
     rememberRoom(want);
     document.body.classList.add('has-chatdock');
@@ -832,6 +881,7 @@
     if (DK.zoom) { DK.zoom = false; document.body.classList.remove('is-dock-zoom'); }
     root.classList.remove('is-zoom');
     root.classList.remove('is-min');
+    root.classList.remove('is-park');
     root.classList.remove('is-pop');
     root.classList.remove('is-closing');
     document.body.classList.remove('is-dock-min');
@@ -844,7 +894,13 @@
     bindDock(root);
     repaint();
     if (opts.panel) setRoomPanel(true);
-    if (!wasOpen) {
+    if (!wasOpen && fromPark) {
+      /* 从常驻胶囊长成聊天窗：节点一直可见（不透明度本来就是 1），
+         同一帧把 is-park 换成 is-open —— 不透明度连续，只有尺寸一路长开。
+         要是也走下面那两帧，会先掉到 0 再亮回来，闪一下。 */
+      root.hidden = false;
+      root.classList.add('is-open');
+    } else if (!wasOpen) {
       /* 关键：从 display:none 变成显示的同一帧加 .is-open，浏览器会认为
          「一开始就是终态」，过渡根本不跑 —— 看着就是啪一下蹦出来。
          先让它以初始态（透明 + 下沉）渲染一帧，下一帧再抬起来。 */
@@ -871,9 +927,12 @@
     if (minBtn) minBtn.addEventListener('click', function () { minimizeDock(); });
     var mini = $('#dockMini', root);
     if (mini) {
-      mini.addEventListener('click', function () { restoreDock(); });
+      /* v204：常驻态点它要「连上去并展开」，不是 restoreDock —— 后者只是
+         把窗口从胶囊撑开，公园态本来就没连，撑开是个空壳。 */
+      var openFromMini = function () { if (DK.open) restoreDock(); else openDock(); };
+      mini.addEventListener('click', openFromMini);
       mini.addEventListener('keydown', function (e) {
-        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); restoreDock(); }
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openFromMini(); }
       });
     }
     var meBtn = $('#dockMe', root);
@@ -922,21 +981,24 @@
     DK.unread = 0;
     DK.zoom = false;
     DK.roomPanel = false;
-    document.body.classList.remove('has-chatdock');
-    document.body.classList.remove('is-dock-min');
+    /* 不摘 has-chatdock / is-dock-min：这颗位置等下就由常驻胶囊接着占，
+       先摘掉再挂回去的话，右下角那颗「回到顶部」会左右跳一下。 */
     document.body.classList.remove('is-dock-zoom');
     var btn = $('#chatBtn');
     if (btn) { btn.classList.remove('is-on'); btn.removeAttribute('aria-pressed'); }
     var root = DK.root;
     if (!root || !root.parentNode) { DK.root = null; DK.bound = false; return; }
-    /* 先播关闭动画（淡出 + 下沉），走完再从 DOM 里摘掉（v202）。
-       摘得早就是「点 ✕ 整块消失」，摘得晚又会盖住页面 —— 260ms 折中。
+    /* 窄屏（拖窗口拖窄了）：这里不站浮的入口，整个收走 */
+    if (!dockWanted()) { destroyDock(); return; }
+    /* 先播关闭动画（淡出 + 下沉），走完不是摘掉节点，而是原地落成
+       右下角那颗常驻的「聊天室」胶囊（v204）—— 关掉不等于入口消失。
        期间 is-closing 把 pointer-events 关掉，免得连点两下。 */
     root.classList.add('is-closing');
-    DK.root = null;
-    DK.bound = false;
     setTimeout(function () {
-      if (root.parentNode) root.parentNode.removeChild(root);
+      /* 这 260ms 里又点开了：别把新打开的那份踩掉 */
+      if (DK.root !== root || DK.open) return;
+      root.classList.remove('is-closing');
+      parkDock();
     }, 280);
   }
 
@@ -964,7 +1026,9 @@
       txt.title = S.state === 'open' ? ('服务器：' + S.brokerName) : '';
     }
     var miniDot = $('#dockMiniDot');
-    if (miniDot) miniDot.className = 'chat-dot ' + m[0];
+    /* 常驻胶囊没连 —— 别挂红灯（那是「断了」的意思，看着像出错）。
+       挂一颗淡的主题色点：入口在，随时能开。 */
+    if (miniDot) miniDot.className = 'chat-dot ' + (DK.park ? 'is-entry' : m[0]);
     /* 还没连上就别说「几人在线」—— 那个数字是空的，说了反而像在骗人。
        连上之前把「· N 人在线」整段藏起来。 */
     var on = S.state === 'open';
@@ -1237,6 +1301,8 @@
     /* 桌面浮窗 */
     openDock: openDock,
     closeDock: closeDock,
+    /* v204：app.js 首屏替桌面端挂常驻胶囊（模块是懒加载的，chat.js 自己不知道首屏） */
+    parkDock: parkDock,
     toggleDock: toggleDock,
     /* v202：从 #/chat 整页路由接管过来时用 —— app.js 渲染前把路由改回首页，
        再调这个把浮窗打开（带房间码 / 打开房间面板） */
@@ -1245,8 +1311,19 @@
     dockWanted: dockWanted
   };
 
-  /* 窗口从宽拖到窄：浮窗没地方站了，收起来让人走整页 */
+  /* 窗口从宽拖到窄：浮窗没地方站了，收起来让人走整页。
+     反过来拖宽回来：常驻胶囊得补上（这次会话里可能压根没建过）。 */
   window.addEventListener('resize', function () {
-    if (DK.open && !dockWanted()) closeDock();
+    if (!dockWanted()) { if (DK.root) destroyDock(); return; }
+    if (!DK.root) parkDock();
   });
+
+  /* 首屏给桌面端挂上常驻的「聊天室」胶囊。
+     等一拍再挂：app.js 还在渲染首屏，直接进 #/chat/CODE 的会被 enterDock
+     抢在前面 —— parkDock 里 `if (DK.open) return` 会让路，不会把浮窗踩掉。 */
+  function bootPark() {
+    if (dockWanted() && !DK.root) parkDock();
+  }
+  if (document.readyState === 'complete') setTimeout(bootPark, 500);
+  else window.addEventListener('load', function () { setTimeout(bootPark, 500); });
 })();
