@@ -3500,6 +3500,18 @@
     var animate = opts.animate !== false;      // 是否播放页面入场动画
     var resetScroll = opts.resetScroll !== false; // 是否回到顶部
     if (ALL_ROUTES.indexOf(state.route) < 0) state.route = 'home';
+    /* v202：桌面端聊天一律是右下角浮窗 —— 公共大厅也一样。
+       走到 #/chat 或 #/chat/<码> 不再渲染整页：退回首页 + 把浮窗打开，
+       码带进浮窗（没码就抽出房间面板，让人在浮窗里开房间 / 输码）。
+       手机上（<961px）维持整页 —— 360px 的浮窗在小屏会盖掉大半个页面。 */
+    var pendingChat = null;
+    if (state.route === 'chat' && window.matchMedia('(min-width:961px)').matches) {
+      pendingChat = { room: state.chatRoom || '', panel: !state.chatRoom };
+      state.route = 'home';
+      state.chatRoom = '';
+      /* replaceState：不新增历史条目，后退还是回到进来之前那页 */
+      try { history.replaceState(null, '', '#/'); } catch (e) {}
+    }
     /* 离开音乐页要停播 + 记进度：必须赶在改写 data-route 之前，先看一眼上一页是谁 */
     var prevRoute = document.documentElement.getAttribute('data-route');
     if (prevRoute === 'music' && state.route !== 'music' && window.XYMusic) window.XYMusic.leave();
@@ -3539,6 +3551,15 @@
     if (state.route === 'chat' && window.XYChat) window.XYChat.bind(app);
     if (state.route === 'admin' && window.XY_ADMIN) window.XY_ADMIN.bind(app);
     if (state.route === 'admin' && !window.XY_ADMIN) loadAdmin();
+    /* 桌面端从 #/chat 接管过来的那一份：页面已经换成首页了，
+       这里再把浮窗打开（脚本没到就先拉，拉完再开） */
+    if (pendingChat) {
+      (function (pc) {
+        loadModule('chat', function () {
+          if (window.XYChat) window.XYChat.enterDock(pc.room, pc.panel);
+        });
+      })(pendingChat);
+    }
     /* 数据包：routeHtml 已经画好占位，这里去拉 */
     if (ROUTE_PACKS[state.route]) needPacks(ROUTE_PACKS[state.route]);
     /* 三个内置页同理：脚本没到就去拉，占位已经由 routeHtml 画好了 */

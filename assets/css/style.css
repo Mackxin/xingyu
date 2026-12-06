@@ -5274,6 +5274,13 @@ html[data-theme="light"] .td-items::before{
 .chat-list::-webkit-scrollbar-thumb{ background:var(--glass-hi); border-radius:3px; }
 
 .chat-msg{ display:flex; flex-direction:column; gap:4px; max-width:82%; }
+/* 新消息淡入 + 上浮一点（v202）。只给「刚插进来的那条」加 is-fresh，
+   老消息不重播 —— 否则每次有人说话，整屏消息一起闪一遍。 */
+.chat-msg.is-fresh{ animation:msgIn .28s cubic-bezier(.2, .7, .3, 1) both; }
+@keyframes msgIn{
+  from{ opacity:0; transform:translateY(8px); }
+  to  { opacity:1; transform:none; }
+}
 .chat-msg.is-mine{ align-self:flex-end; align-items:flex-end; }
 .chat-msg__meta{ display:flex; align-items:baseline; gap:8px; padding:0 2px; }
 .chat-msg.is-mine .chat-msg__meta{ flex-direction:row-reverse; }
@@ -5412,6 +5419,16 @@ html[data-route="chat"] .footer{ display:none; }
 }
 .chat-dock[hidden]{ display:none; }
 .chat-dock.is-open{ opacity:1; transform:none; }
+/* 关闭：先在原地淡出 + 往下沉一点，走完再把它从 DOM 里摘掉（v202）。
+   以前是直接 removeChild —— 点 ✕ 的那一帧整块「消失」，看着像崩了。
+   is-closing 期间只走 opacity/transform，别让正在放大的尺寸过渡拖尾巴。 */
+.chat-dock.is-closing{
+  opacity:0; transform:translateY(16px) scale(.97);
+  pointer-events:none;
+  transition:opacity .22s var(--ease), transform .26s cubic-bezier(.4, 0, .2, 1);
+}
+/* 从折叠态（收成胶囊 / 放大）直接关：起手就带一点缩小，别从大尺寸整个塌掉 */
+.chat-dock.is-min.is-closing{ transform:translateY(10px) scale(.94); }
 
 /* 放大档：撑开成一个大聊天窗，还是钉在右下角，只是身子更大 */
 .chat-dock.is-zoom{
@@ -5504,14 +5521,30 @@ html[data-route="chat"] .footer{ display:none; }
 .chat-dock__zoom .z-in{ opacity:0; transform:scale(.72) rotate(-30deg); }
 .chat-dock.is-zoom .chat-dock__zoom .z-out{ opacity:0; transform:scale(.72) rotate(30deg); }
 .chat-dock.is-zoom .chat-dock__zoom .z-in{ opacity:1; transform:none; }
+/* 标题 + 状态整块可点 = 打开房间面板（v202）。不新增一颗按钮：
+   360px 的头已经挤满了，点标题是最省地方的做法，右边挂个小三角提示可展开。 */
 .chat-dock__tt{
   flex:1 1 auto; min-width:0;
-  display:flex; flex-direction:column; gap:1px;
+  display:flex; flex-direction:column; align-items:flex-start; gap:1px;
+  margin:0; padding:3px 7px 3px 6px; border:0; border-radius:9px;
+  background:none; font-family:inherit; text-align:left; cursor:pointer;
+  transition:background .18s var(--ease);
 }
+.chat-dock__tt:hover{ background:var(--glass); }
 .chat-dock__tt b{
   font-size:13.5px; font-weight:650; color:var(--text);
   white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  max-width:100%;
 }
+/* 可展开的小三角：展开时翻上去。用 border 画，省一张图标 */
+.chat-dock__chev{
+  display:inline-block; width:0; height:0; margin-left:5px; vertical-align:1px;
+  border-left:4px solid transparent; border-right:4px solid transparent;
+  border-top:5px solid currentColor;
+  opacity:.45;
+  transition:transform .28s cubic-bezier(.4, 0, .2, 1), opacity .2s var(--ease);
+}
+.chat-dock.is-room .chat-dock__chev{ transform:rotate(180deg); opacity:.8; }
 .chat-dock__state{
   display:flex; align-items:center; gap:5px; min-width:0;
   font-size:11px; color:var(--text-mute);
@@ -5542,6 +5575,76 @@ html[data-route="chat"] .footer{ display:none; }
   width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:2;
   stroke-linecap:round;
 }
+
+/* 房间面板（v202）：点标题把它从头部下面抽出来，盖在消息列表上方。
+   用 max-height 而不是 display:none —— 后者没法过渡，一开一关就是瞬切。 */
+.chat-dock__room{
+  flex:0 0 auto; overflow:hidden;
+  max-height:0; opacity:0; pointer-events:none;
+  /* 收起时 border 也得是 0 —— 留一条 1px 的透明边，整块高度就不是 0 了，
+     头上会多出一道缝 */
+  border-bottom:0 solid transparent;
+  transition:max-height .34s cubic-bezier(.4, 0, .2, 1), opacity .2s var(--ease),
+             border-bottom-width .24s var(--ease);
+}
+.chat-dock.is-room .chat-dock__room{
+  max-height:300px; opacity:1; pointer-events:auto;
+  border-bottom-width:1px; border-bottom-color:var(--glass-hi);
+}
+.chat-dock__roomIn{
+  display:flex; flex-direction:column; gap:9px;
+  padding:11px 13px 13px;
+  /* 收起来时内容往下缩一点，展开过程中像是在「抽出来」，不是凭空出现 */
+  transform:translateY(-6px);
+  transition:transform .34s cubic-bezier(.4, 0, .2, 1);
+}
+.chat-dock.is-room .chat-dock__roomIn{ transform:none; }
+
+.dock-room__lbl{
+  font-size:10.5px; letter-spacing:.06em; text-transform:uppercase;
+  color:var(--text-mute);
+}
+.dock-room__now{
+  display:flex; align-items:center; gap:8px;
+  padding:8px 10px; border-radius:11px;
+  background:var(--glass-hi);
+}
+.dock-room__code{
+  flex:1 1 auto; min-width:0;
+  font-size:13px; font-weight:650; letter-spacing:.02em; color:var(--text);
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+/* 真房间码才用等宽 + 宽字距：大厅那几个汉字用等宽会显得很生硬 */
+.dock-room__code.is-code{
+  font-family:ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing:.1em;
+}
+.dock-room__acts{ display:flex; gap:7px; }
+.dock-btn{
+  flex:1 1 0; min-width:0; height:33px; padding:0 9px;
+  display:inline-flex; align-items:center; justify-content:center; gap:5px;
+  border:0; border-radius:10px; cursor:pointer;
+  font-family:inherit; font-size:12px; font-weight:600;
+  color:var(--text-dim); background:var(--glass);
+  white-space:nowrap;
+  transition:color .18s var(--ease), background .18s var(--ease), transform .18s var(--ease);
+}
+.dock-btn:hover{ color:var(--text); background:var(--glass-hi); }
+.dock-btn:active{ transform:scale(.97); }
+.dock-btn--main{ color:var(--text); background:var(--glass-hi); }
+.dock-btn--main:hover{ background:var(--glass); }
+.dock-room__join{ display:flex; gap:7px; }
+.dock-room__join input{
+  flex:1 1 auto; min-width:0; height:33px; padding:0 11px;
+  border-radius:10px; border:1px solid var(--glass-hi);
+  background:var(--glass); color:var(--text);
+  font-family:inherit; font-size:12.5px; letter-spacing:.04em;
+  transition:border-color .2s var(--ease), background .2s var(--ease);
+}
+.dock-room__join input::placeholder{ color:var(--text-mute); letter-spacing:0; }
+.dock-room__join input:focus{ outline:none; border-color:var(--line-hi, var(--glass-hi)); background:var(--glass-hi); }
+.dock-room__join .dock-btn{ flex:0 0 auto; width:56px; }
+.dock-room__tip{ font-size:10.5px; line-height:1.5; color:var(--text-mute); }
 
 .chat-dock__body{
   flex:1 1 auto; min-height:0;

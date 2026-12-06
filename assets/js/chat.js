@@ -104,7 +104,8 @@
     bound: false,
     min: false,       // 是不是缩成了小胶囊
     unread: 0,        // 缩着的时候别人说了几句
-    zoom: false       // 是不是放大了（520×760）
+    zoom: false,      // 是不是放大了（520×760）
+    roomPanel: false  // 房间面板（换房间 / 输码）是不是抽出来了
   };
 
   function lastRoom() {
@@ -426,6 +427,9 @@
     if (empty) empty.remove();
     var nearBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 80;
     list.insertAdjacentHTML('beforeend', msgHtml(m, S.msgs[S.msgs.length - 2]));
+    /* 只给刚插进来的这条淡入（v202）：整屏重画的话每条消息都会闪一遍 */
+    var fresh = list.lastElementChild;
+    if (fresh) fresh.classList.add('is-fresh');
     if (nearBottom || m.mine) list.scrollTop = list.scrollHeight;
   }
   function system(text) {
@@ -563,18 +567,38 @@
         '<svg class="z-out" viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>' +
         '<svg class="z-in" viewBox="0 0 24 24"><path d="M4 13.5h6.5V20M20 10.5h-6.5V4M13.5 10.5L20 4M10.5 13.5L4 20"/></svg>' +
       '</button>' +
-      '<span class="chat-dock__tt">' +
-        '<b id="dockTitle">公共大厅</b>' +
+      /* v202：标题整块是按钮 —— 点它抽出房间面板（开新房间 / 输码 / 回大厅） */
+      '<button class="chat-dock__tt" id="dockRoomBtn" type="button" aria-expanded="false" title="切换房间">' +
+        '<b><span id="dockTitle">公共大厅</span><i class="chat-dock__chev" aria-hidden="true"></i></b>' +
         '<span class="chat-dock__state"><i class="chat-dot" id="chatDot"></i>' +
           '<span id="chatStatus">正在连接…</span>' +
           '<span class="chat-dock__n" id="chatPeople">1 人</span></span>' +
-      '</span>' +
+      '</button>' +
       '<button class="chat-dock__me" id="dockMe" type="button" title="点一下改昵称"></button>' +
       /* 收成右下角小胶囊的入口挪到右上角（一条横线，跟窗口的最小化同一个位置感） */
       '<button class="chat-dock__x" id="dockMin" type="button" aria-label="缩小聊天窗" title="收成小窗">' +
         '<svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg></button>' +
       '<button class="chat-dock__x" id="dockClose" type="button" aria-label="关闭聊天">' +
         '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>' +
+    '</div>' +
+    /* 房间面板：默认高度 0（见 .chat-dock__room），点标题才抽出来 */
+    '<div class="chat-dock__room" id="dockRoom" aria-hidden="true">' +
+      '<div class="chat-dock__roomIn">' +
+        '<span class="dock-room__lbl">当前房间</span>' +
+        '<div class="dock-room__now">' +
+          '<span class="dock-room__code" id="dockRoomCode">LOBBY</span>' +
+        '</div>' +
+        '<div class="dock-room__acts">' +
+          '<button class="dock-btn dock-btn--main" type="button" id="dockNewRoom">开个新房间</button>' +
+          '<button class="dock-btn" type="button" id="dockLobby">回公共大厅</button>' +
+        '</div>' +
+        '<form class="dock-room__join" id="dockJoinForm" autocomplete="off">' +
+          '<input id="dockJoinCode" type="text" maxlength="24" placeholder="输入房间码进入" ' +
+            'autocomplete="off" spellcheck="false" autocapitalize="characters" />' +
+          '<button class="dock-btn" type="submit">进入</button>' +
+        '</form>' +
+        '<p class="dock-room__tip">房间码只有拿到链接的人知道。消息不保存，关掉窗口就没了。</p>' +
+      '</div>' +
     '</div>' +
     '<div class="chat-dock__body">' +
       '<div class="chat-dock__tip">消息不保存 · 刷新即清空</div>' +
@@ -592,7 +616,8 @@
       '<span class="sep">·</span>' +
       '<button class="link-btn" type="button" id="chatClear">清屏</button>' +
       '<span class="sep">·</span>' +
-      '<a class="link-btn" href="#/chat">换个房间</a>' +
+      /* v202：不跳整页 —— 就地抽出房间面板 */
+      '<button class="link-btn" type="button" id="chatSwap">换个房间</button>' +
     '</div>' +
     '</div>' +
     /* 缩小态：一条小胶囊。仍在连着，收到别人说话时冒未读数并轻弹一下 */
@@ -611,6 +636,12 @@
 
   function ensureDock() {
     if (DK.root && DK.root.parentNode) return DK.root;
+    /* 上一个还在播关闭动画（is-closing）就先摘掉：留着一份带 #chatList 的空壳，
+       重开时消息会灌进看不见的那份 */
+    var stale = $$('.chat-dock');
+    for (var i = 0; i < stale.length; i++) {
+      if (stale[i].parentNode) stale[i].parentNode.removeChild(stale[i]);
+    }
     var el = document.createElement('div');
     el.className = 'chat-dock';
     el.id = 'chatDock';
@@ -627,13 +658,29 @@
     if (!DK.root) return;
     var label = DK.room === LOBBY ? '公共大厅' : '房间 ' + DK.room;
     var t = $('#dockTitle', DK.root);
-    if (t) t.textContent = label;
+    if (t) t.textContent = label;   /* 只是文字节点，旁边的小三角不受影响 */
     var mt = $('#dockMiniTitle', DK.root);
     if (mt) mt.textContent = label;
     var me = $('#dockMe', DK.root);
     if (me) me.textContent = S.name || '我';
     var copy = $('#chatCopy', DK.root);
     if (copy) copy.textContent = DK.room === LOBBY ? '复制大厅链接' : '复制邀请链接';
+    /* 房间面板里那块「当前房间」：大厅印 LOBBY 会让人以为要记这串码，
+       直接写「公共大厅」更像人话；只有真房间才用等宽字体排码 */
+    var rc = $('#dockRoomCode', DK.root);
+    if (rc) {
+      var isCode = DK.room !== LOBBY;
+      rc.textContent = isCode ? DK.room : '公共大厅';
+      rc.classList.toggle('is-code', isCode);
+    }
+    /* 已经在大厅了，「回公共大厅」那颗就没意义，灰掉 */
+    var lb = $('#dockLobby', DK.root);
+    if (lb) {
+      var atLobby = DK.room === LOBBY;
+      lb.disabled = atLobby;
+      lb.style.opacity = atLobby ? '.45' : '';
+      lb.style.cursor = atLobby ? 'default' : '';
+    }
   }
   /* 缩小态那颗未读角标。0 条就整个藏起来，不显示「0」。 */
   function paintDockMini() {
@@ -671,6 +718,9 @@
   function minimizeDock() {
     if (!DK.root || DK.min) return;
     if (DK.zoom) setZoom(false);
+    /* 收成胶囊时把房间面板一起收掉：胶囊里没有面板的位置，
+       留着的话展开后先看到一块面板、聊天内容被压扁 */
+    if (DK.roomPanel) setRoomPanel(false);
     DK.min = true;
     DK.unread = 0;
     paintDockTitle();
@@ -705,8 +755,54 @@
     sayHi();   /* 已经在房间里：让别人那边也换成新名字 */
   }
 
-  function openDock(room) {
+  /* 房间面板：点标题抽出来 / 再点收回去。
+     DOM 一直挂着，只切 .is-room —— 靠 CSS 的 max-height 过渡做动画。 */
+  function setRoomPanel(on) {
+    if (!DK.root) return;
+    DK.roomPanel = !!on;
+    DK.root.classList.toggle('is-room', DK.roomPanel);
+    var b = $('#dockRoomBtn', DK.root);
+    if (b) b.setAttribute('aria-expanded', DK.roomPanel ? 'true' : 'false');
+    var p = $('#dockRoom', DK.root);
+    if (p) p.setAttribute('aria-hidden', DK.roomPanel ? 'false' : 'true');
+    /* 面板展开时把输入框清一遍，别留上一次输剩的码 */
+    if (DK.roomPanel) {
+      var inp = $('#dockJoinCode', DK.root);
+      if (inp) { inp.value = ''; }
+    }
+  }
+
+  /* 浮窗内部换房间：不跳页、不重载 —— 网页端把大厅也做成浮的（v202）之后，
+     这条就是「开新房间 / 输码 / 回大厅」的唯一去处。 */
+  function switchRoom(code) {
+    var r = normRoom(code);
+    if (r.length < 4 && r !== LOBBY) return false;
+    if (!r) r = LOBBY;
+    if (r === DK.room) { setRoomPanel(false); return true; }
+    /* 换房间先按 disconnect 走：它会喊一声 bye，别人那边立刻少一个人 */
+    disconnect();
+    S.msgs = []; S.sent = {}; S.peers = {};
+    S.retry = 0; S.brokerIdx = -1; S.brokerName = '';
+    S.room = r;
+    DK.room = r;
+    rememberRoom(r);
+    /* 房间码也写进地址：复制地址栏 / 刷新都还在这个房间；
+       用 replaceState 不新增历史条目，也不会跳去整页聊天。 */
+    try { history.replaceState(null, '', '#/chat/' + r); } catch (e) {}
+    setRoomPanel(false);
+    paintDockTitle();
+    repaint();
+    if (DK.root) {
+      var list = $('#chatList', DK.root);
+      if (list) list.scrollTop = 0;
+    }
+    connect();          // 连上之后 connect() 自己会补一次 sayHi
+    return true;
+  }
+
+  function openDock(room, opts) {
     if (!dockWanted()) return false;
+    opts = opts || {};
     var want = normRoom(room) || lastRoom();
     var root = ensureDock();
     if (want !== DK.room) {
@@ -716,20 +812,20 @@
       S.brokerIdx = -1; S.brokerName = '';
       DK.room = want;
     }
+    var wasOpen = DK.open;
     DK.open = true;
     S.room = want;
     rememberRoom(want);
     document.body.classList.add('has-chatdock');
     var btn = $('#chatBtn');
     if (btn) { btn.classList.add('is-on'); btn.setAttribute('aria-pressed', 'true'); }
-    root.hidden = false;
-    root.classList.add('is-open');
     /* 重新打开一律是展开态（上次缩小过也不记着） */
     if (DK.min) { DK.min = false; DK.unread = 0; }
     if (DK.zoom) { DK.zoom = false; document.body.classList.remove('is-dock-zoom'); }
     root.classList.remove('is-zoom');
     root.classList.remove('is-min');
     root.classList.remove('is-pop');
+    root.classList.remove('is-closing');
     document.body.classList.remove('is-dock-min');
     if (!S.myId) S.myId = rid(8);
     if (!S.name) {
@@ -739,6 +835,19 @@
     paintDockTitle();
     bindDock(root);
     repaint();
+    if (opts.panel) setRoomPanel(true);
+    if (!wasOpen) {
+      /* 关键：从 display:none 变成显示的同一帧加 .is-open，浏览器会认为
+         「一开始就是终态」，过渡根本不跑 —— 看着就是啪一下蹦出来。
+         先让它以初始态（透明 + 下沉）渲染一帧，下一帧再抬起来。 */
+      root.hidden = false;
+      requestAnimationFrame(function () {
+        requestAnimationFrame(function () { if (DK.root === root) root.classList.add('is-open'); });
+      });
+    } else {
+      root.hidden = false;
+      root.classList.add('is-open');
+    }
     if (S.state !== 'open' && S.state !== 'connecting' && !S.timers.retry) connect();
     return true;
   }
@@ -761,7 +870,34 @@
     }
     var meBtn = $('#dockMe', root);
     if (meBtn) meBtn.addEventListener('click', askName);
-    /* 「换个房间」那条是普通 <a href="#/chat">：点它先关浮窗再跳，
+
+    /* 房间面板（v202）：点标题开合；开新房间 / 回大厅 / 输码都在这块里完成，
+       不再跳整页 —— 桌面端大厅本身就是个浮窗。 */
+    var roomBtn = $('#dockRoomBtn', root);
+    if (roomBtn) roomBtn.addEventListener('click', function () { setRoomPanel(!DK.roomPanel); });
+    var newBtn = $('#dockNewRoom', root);
+    if (newBtn) newBtn.addEventListener('click', function () { switchRoom(newRoom()); });
+    var lobbyBtn = $('#dockLobby', root);
+    if (lobbyBtn) lobbyBtn.addEventListener('click', function () {
+      if (DK.room === LOBBY) return;
+      switchRoom(LOBBY);
+    });
+    var joinForm = $('#dockJoinForm', root);
+    var joinInput = $('#dockJoinCode', root);
+    if (joinForm) joinForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var c = normRoom(joinInput && joinInput.value);
+      if (c.length < 4) {
+        if (joinInput) { joinInput.focus(); joinInput.select(); }
+        return;
+      }
+      /* 大小写不敏感：normRoom 已经统一转大写 */
+      switchRoom(c);
+    });
+    /* 底部那颗「换个房间」：就地抽面板，不跳整页（v202） */
+    var swapBtn = $('#chatSwap', root);
+    if (swapBtn) swapBtn.addEventListener('click', function () { setRoomPanel(!DK.roomPanel); });
+    /* 老版本残留的整页链接（万一还有）：点它先关浮窗再跳，
        不然整页和浮窗会各有一份 #chatList，消息就灌到看不见的那份里去了 */
     var swap = root.querySelector('a[href="#/chat"]');
     if (swap) swap.addEventListener('click', function () { closeDock(); });
@@ -777,15 +913,23 @@
     DK.min = false;
     DK.unread = 0;
     DK.zoom = false;
+    DK.roomPanel = false;
     document.body.classList.remove('has-chatdock');
     document.body.classList.remove('is-dock-min');
     document.body.classList.remove('is-dock-zoom');
     var btn = $('#chatBtn');
     if (btn) { btn.classList.remove('is-on'); btn.removeAttribute('aria-pressed'); }
-    /* 从 DOM 里摘掉，不留一份隐藏的 #chatList 给整页用错 */
-    if (DK.root && DK.root.parentNode) DK.root.parentNode.removeChild(DK.root);
+    var root = DK.root;
+    if (!root || !root.parentNode) { DK.root = null; DK.bound = false; return; }
+    /* 先播关闭动画（淡出 + 下沉），走完再从 DOM 里摘掉（v202）。
+       摘得早就是「点 ✕ 整块消失」，摘得晚又会盖住页面 —— 260ms 折中。
+       期间 is-closing 把 pointer-events 关掉，免得连点两下。 */
+    root.classList.add('is-closing');
     DK.root = null;
     DK.bound = false;
+    setTimeout(function () {
+      if (root.parentNode) root.parentNode.removeChild(root);
+    }, 280);
   }
 
   function toggleDock() {
@@ -1063,6 +1207,9 @@
     openDock: openDock,
     closeDock: closeDock,
     toggleDock: toggleDock,
+    /* v202：从 #/chat 整页路由接管过来时用 —— app.js 渲染前把路由改回首页，
+       再调这个把浮窗打开（带房间码 / 打开房间面板） */
+    enterDock: function (room, panel) { return openDock(room || '', { panel: !!panel }); },
     dockOpen: function () { return DK.open; },
     dockWanted: dockWanted
   };
