@@ -533,6 +533,8 @@
           '<span id="chatPeople">1 人</span>' +
         '</p>' +
       '</div>' +
+      /* v203：整页也有成员列表 —— 手机上点开聊天就是这一页，没有浮窗那块房间面板 */
+      '<div class="chat-members" id="chatMembers" data-xy-members></div>' +
       '<div class="chat-wrap" id="chatWrap">' +
         '<div class="chat-hint">消息不保存 · 刷新即清空</div>' +
         '<div class="chat-list" id="chatList"></div>' +
@@ -587,6 +589,12 @@
         '<span class="dock-room__lbl">当前房间</span>' +
         '<div class="dock-room__now">' +
           '<span class="dock-room__code" id="dockRoomCode">LOBBY</span>' +
+        '</div>' +
+        /* v203：在线成员。谁在这个房间里一眼看全，自己那颗带「我」标记。
+           人数不是另外数的 —— paintMembers() 直接按 S.peers 现算，和头部「N 人在线」同源 */
+        '<div class="dock-room__mem">' +
+          '<span class="dock-room__lbl">在线成员 <b id="dockMemN">1</b></span>' +
+          '<div class="dock-memlist" id="dockMembers" data-xy-members></div>' +
         '</div>' +
         '<div class="dock-room__acts">' +
           '<button class="dock-btn dock-btn--main" type="button" id="dockNewRoom">开个新房间</button>' +
@@ -964,12 +972,35 @@
     if (pep) pep.style.display = on ? '' : 'none';
     if (sep) sep.style.display = on ? '' : 'none';
   }
+  /* 在线成员：自己排第一，其余按最后一次心跳从新到旧。
+     两处容器（整页 #chatMembers / 浮窗 #dockMembers）都挂 data-xy-members，
+     哪个在场就填哪个 —— 整页和浮窗永远只有一份，不写两个函数。 */
+  function memberList() {
+    var out = [{ name: (S.name || '我').slice(0, 16), me: true, last: 0 }];
+    var arr = [];
+    for (var k in S.peers) arr.push({ name: S.peers[k].name, me: false, last: S.peers[k].last || 0 });
+    arr.sort(function (a, b) { return b.last - a.last; });
+    return out.concat(arr);
+  }
+  function paintMembers() {
+    var list = memberList();
+    var html = list.map(function (m) {
+      return '<span class="chat-mem' + (m.me ? ' is-me' : '') + '" title="' +
+        (m.me ? '你自己' : esc(m.name) + ' · 在房间里') + '">' +
+        esc(m.name) + (m.me ? '<i class="chat-mem__tag">我</i>' : '') + '</span>';
+    }).join('');
+    var nodes = document.querySelectorAll('[data-xy-members]');
+    for (var i = 0; i < nodes.length; i++) nodes[i].innerHTML = html;
+    var cnt = document.getElementById('dockMemN');
+    /* 还没连上时只有自己一个 —— 那个 1 是真的，照写 */
+    if (cnt) cnt.textContent = list.length;
+  }
   function paintPeople() {
-    var el = $('#chatPeople');
-    if (!el) return;
     var n = 1;
     for (var k in S.peers) n++;
-    el.textContent = n + ' 人在线';
+    var el = document.getElementById('chatPeople');
+    if (el) el.textContent = n + ' 人在线';
+    paintMembers();
   }
   function repaint() {
     var list = $('#chatList');

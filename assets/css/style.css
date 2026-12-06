@@ -5588,7 +5588,9 @@ html[data-route="chat"] .footer{ display:none; }
              border-bottom-width .24s var(--ease);
 }
 .chat-dock.is-room .chat-dock__room{
-  max-height:300px; opacity:1; pointer-events:auto;
+  /* v203：多了「在线成员」一行（标签 + 胶囊 ~54px），300 会差一点点，
+     内容被 overflow:hidden 裁掉一条。留到 380，末尾那段是空的，看不出来。 */
+  max-height:380px; opacity:1; pointer-events:auto;
   border-bottom-width:1px; border-bottom-color:var(--glass-hi);
 }
 .chat-dock__roomIn{
@@ -5645,6 +5647,43 @@ html[data-route="chat"] .footer{ display:none; }
 .dock-room__join input:focus{ outline:none; border-color:var(--line-hi, var(--glass-hi)); background:var(--glass-hi); }
 .dock-room__join .dock-btn{ flex:0 0 auto; width:56px; }
 .dock-room__tip{ font-size:10.5px; line-height:1.5; color:var(--text-mute); }
+
+/* ---------- 在线成员（v203）----------
+   一条横向滑动的胶囊带：名字最多 16 字，宽了就横着滚，
+   绝不换行 —— 换行会把房间面板撑高，面板是 max-height 过渡的，撑过头就被裁掉。 */
+.chat-mem{
+  flex:0 0 auto;
+  display:inline-flex; align-items:center; gap:5px;
+  height:24px; padding:0 9px; border-radius:999px;
+  font-size:11.5px; font-weight:500; color:var(--text-dim);
+  background:var(--glass); border:1px solid var(--glass-hi);
+  white-space:nowrap;
+}
+.chat-mem::before{
+  content:''; flex:0 0 auto;
+  width:5px; height:5px; border-radius:50%;
+  background:#3ddc8f; opacity:.9;
+}
+.chat-mem.is-me{ color:var(--text); background:var(--glass-hi); }
+.chat-mem__tag{
+  font-style:normal; font-size:9.5px; font-weight:700;
+  letter-spacing:.04em; color:var(--ink-a1);
+  padding:1px 4px; border-radius:5px;
+  background:rgba(124,156,255,.16);
+}
+.chat-members{
+  display:flex; gap:6px; overflow-x:auto;
+  margin:-4px 0 10px; padding:0 1px;
+  scrollbar-width:none;
+}
+.chat-members::-webkit-scrollbar{ display:none; }
+.dock-room__mem{ display:flex; flex-direction:column; gap:7px; }
+.dock-memlist{
+  display:flex; gap:6px; overflow-x:auto;
+  scrollbar-width:none;
+}
+.dock-memlist::-webkit-scrollbar{ display:none; }
+.dock-room__lbl b{ font-weight:700; color:var(--text-dim); }
 
 .chat-dock__body{
   flex:1 1 auto; min-height:0;
