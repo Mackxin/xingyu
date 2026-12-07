@@ -106,7 +106,7 @@
     unread: 0,        // 缩着的时候别人说了几句
     zoom: false,      // 是不是放大了（520×760）
     roomPanel: false, // 房间面板（换房间 / 输码）是不是抽出来了
-    park: false       // v204：桌面上「常驻胶囊」态 —— 只是个入口，没连、也不占连接
+    park: false       // v204 常驻胶囊态；v205 起它是「在后台听着」的，会保持连接
   };
 
   function lastRoom() {
@@ -116,6 +116,14 @@
   }
   function rememberRoom(r) {
     try { localStorage.setItem('xingyu.chat.room', r); } catch (e) {}
+  }
+  /* v205：这个浏览器进过聊天室没有。
+     常驻胶囊要「关着也收消息」就得挂一条 WebSocket，但第一次来的人
+     不该悄悄连上公共 broker —— 白耗流量，还让大厅人数虚高。
+     所以只有进过一次（localStorage 里有房间码）才在后台保持连接。 */
+  function chatUsed() {
+    try { return !!String(localStorage.getItem('xingyu.chat.room') || '').trim(); }
+    catch (e) { return false; }
   }
   function dockWanted() {
     return window.matchMedia('(min-width:' + DOCK_MIN_W + 'px)').matches;
@@ -730,8 +738,8 @@
     setZoom(!DK.zoom);
   }
   /* v204：桌面端常驻的「聊天室」小胶囊。
-     它不是「收起来的聊天窗」—— 没连、收不到消息、也没有未读，
-     就是个一直待在右下角的入口。点它才真的连上去。
+     v205：它不再是「纯入口」—— 关掉聊天窗之后连接不拆，别人说话就在胶囊上
+     冒未读红点，点开看见的就是刚才那几句（还是同一个房间、同一条连接）。
      跟 is-min 共用同一套 DOM 和样式：省一份节点，动画也还是那套。 */
   function parkDock() {
     if (!dockWanted() || DK.open) return;
@@ -749,10 +757,32 @@
     paintStatus();
     paintDockMini();
     bindDock(root);
+    armIdle();
   }
-  /* 彻底收走（只在窗口被拖窄到手机宽度时用：小屏走整页，不留浮的入口） */
+
+  /* v205：胶囊在后台盯着房间 —— 收消息、冒未读，但不弹窗也不出声。
+     已经连着就什么都不用做（关窗时我们没断线，这里只是别让「还没连」的状态干等）。
+     第一次来的访客不连：见 chatUsed() 那段。 */
+  function armIdle() {
+    if (!DK.park || DK.open) return;
+    if (!chatUsed()) return;
+    var r = S.room || DK.room || lastRoom();
+    if (!r) return;
+    if (!S.myId) S.myId = rid(8);
+    if (!S.name) {
+      try { S.name = (localStorage.getItem('xingyu.chat.name') || '').trim(); } catch (e) {}
+      if (!S.name) S.name = '访客' + Math.floor(Math.random() * 900 + 100);
+    }
+    S.room = normRoom(r);
+    if (!DK.room) DK.room = S.room;
+    if (S.state !== 'open' && S.state !== 'connecting' && !S.timers.retry) connect();
+  }
+  /* 彻底收走（只在窗口被拖窄到手机宽度时用：小屏走整页，不留浮的入口）。
+     v205：这里必须断线 —— 胶囊没了，后台再挂着一条 WebSocket 就是白耗电。 */
   function destroyDock() {
     var root = DK.root;
+    disconnect();
+    S.msgs = []; S.sent = {}; S.peers = {};
     DK.open = false;
     DK.park = false;
     DK.min = false;
@@ -876,8 +906,10 @@
     document.body.classList.add('has-chatdock');
     var btn = $('#chatBtn');
     if (btn) { btn.classList.add('is-on'); btn.setAttribute('aria-pressed', 'true'); }
-    /* 重新打开一律是展开态（上次缩小过也不记着） */
-    if (DK.min) { DK.min = false; DK.unread = 0; }
+    /* 重新打开一律是展开态（上次缩小过也不记着）。
+       未读顺手清掉，并把那颗角标一起藏起来 —— 只清数字不藏的话，
+       它会在隐藏的胶囊里留着一个 "1"，下次缩小时又冒出来。 */
+    if (DK.min) { DK.min = false; DK.unread = 0; paintDockMini(); }
     if (DK.zoom) { DK.zoom = false; document.body.classList.remove('is-dock-zoom'); }
     root.classList.remove('is-zoom');
     root.classList.remove('is-min');
@@ -973,10 +1005,10 @@
 
   function closeDock() {
     if (!DK.open) return;
-    disconnect();
-    S.msgs = []; S.sent = {}; S.peers = {};
+    /* v205：关掉不再退出房间 —— 连接留着，消息也留着。
+       落回胶囊之后照样收得到别人说话，点开就能接着聊（跟微信收起窗口一个意思）。
+       真想断线只有两条路：拖窄窗口（destroyDock）或者关掉这个网页（beforeunload）。 */
     DK.open = false;
-    DK.room = '';
     DK.min = false;
     DK.unread = 0;
     DK.zoom = false;
@@ -1026,9 +1058,14 @@
       txt.title = S.state === 'open' ? ('服务器：' + S.brokerName) : '';
     }
     var miniDot = $('#dockMiniDot');
-    /* 常驻胶囊没连 —— 别挂红灯（那是「断了」的意思，看着像出错）。
-       挂一颗淡的主题色点：入口在，随时能开。 */
-    if (miniDot) miniDot.className = 'chat-dot ' + (DK.park ? 'is-entry' : m[0]);
+    /* v205 常驻胶囊也有连接了：连上就给绿灯（后台真在听），正在连给黄点。
+       万一断了 / 从没连过，就别挂红灯 —— 那颗是「出错了」的意思，
+       一个只是待在角落的入口不该长成故障提示，用淡的主题色点。 */
+    if (miniDot) {
+      var pk = DK.park ? (S.state === 'open' ? 'is-ok'
+        : (S.state === 'connecting' ? 'is-wait' : 'is-entry')) : m[0];
+      miniDot.className = 'chat-dot ' + pk;
+    }
     /* 还没连上就别说「几人在线」—— 那个数字是空的，说了反而像在骗人。
        连上之前把「· N 人在线」整段藏起来。 */
     var on = S.state === 'open';
@@ -1292,8 +1329,9 @@
     bind: bind,
     leave: function () {
       /* 浮窗还开着就不许断 —— 它本来就是「跟着你翻页」的东西，
-         切到导航页 / 文章页正是它该在的时候。 */
-      if (DK.open) return;
+         切到导航页 / 文章页正是它该在的时候。
+         v205：落成常驻胶囊时也一样，后台得继续听着才收得到消息。 */
+      if (DK.open || DK.park) return;
       /* 切到别的页面：断开，别让它在后台挂着白耗电 */
       disconnect();
       S.lastRoom = '';
@@ -1308,7 +1346,12 @@
        再调这个把浮窗打开（带房间码 / 打开房间面板） */
     enterDock: function (room, panel) { return openDock(room || '', { panel: !!panel }); },
     dockOpen: function () { return DK.open; },
-    dockWanted: dockWanted
+    dockWanted: dockWanted,
+    /* 排障用：一眼看出浮窗在哪一档、连没连上、攒了几条未读 */
+    dockState: function () {
+      return { state: S.state, room: S.room, park: DK.park, min: DK.min,
+               open: DK.open, unread: DK.unread, peers: Object.keys(S.peers).length };
+    }
   };
 
   /* 窗口从宽拖到窄：浮窗没地方站了，收起来让人走整页。
