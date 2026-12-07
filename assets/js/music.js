@@ -805,6 +805,9 @@ window.XYMusic = (function () {
     /* 只有一首歌时，上一首 / 下一首都是原地打转，收起来免得按了没反应 */
     mini.classList.toggle('is-single', tracks.length < 2);
     mini.classList.add('is-on');
+    /* v208：body 上记一笔，右下角那颗「返回顶部」（z 比这条低）要据此让位 ——
+       两个都钉 right:22 / bottom:22，叠上以后按钮就被条子整个盖住点不到。 */
+    document.body.classList.add('has-mumini');
     paintMiniPlay(!audio.paused);
   }
   function paintMiniPlay(on) {
@@ -814,7 +817,10 @@ window.XYMusic = (function () {
       : '<svg viewBox="0 0 24 24"><path d="M8 5.5v13c0 .8.9 1.3 1.6.9l10-6.5a1 1 0 0 0 0-1.7l-10-6.5A1 1 0 0 0 8 5.5z"/></svg>';
     miniEls.play.setAttribute('aria-label', on ? '暂停' : '播放');
   }
-  function hideMini() { if (mini) mini.classList.remove('is-on'); }
+  function hideMini() {
+    if (mini) mini.classList.remove('is-on');
+    document.body.classList.remove('has-mumini');
+  }
 
   /* ---------- 提示（跟站点 .toast 一套，复用） ---------- */
   var toastTimer = 0;

@@ -1412,12 +1412,13 @@ html[data-theme="light"] .tl-date{ box-shadow:none; }
   -webkit-backdrop-filter:blur(18px) saturate(150%);
   backdrop-filter:blur(18px) saturate(150%);
   opacity:0; visibility:hidden; transform:translateY(12px) scale(.9);
-  transition:opacity .3s var(--ease), transform .3s var(--ease),
+  /* v208：bottom 也进过渡 —— 迷你条一出现，这颗要「抬上去」而不是瞬移 */
+  transition:opacity .3s var(--ease), transform .3s var(--ease), bottom .3s var(--ease),
              border-color .28s var(--ease), visibility 0s linear .3s;
 }
 .to-top.is-on{
   opacity:1; visibility:visible; transform:none;
-  transition:opacity .3s var(--ease), transform .3s var(--ease),
+  transition:opacity .3s var(--ease), transform .3s var(--ease), bottom .3s var(--ease),
              border-color .28s var(--ease), visibility 0s;
 }
 .to-top:hover{ border-color:transparent; transform:translateY(-3px); }
@@ -4833,7 +4834,9 @@ html[data-theme="light"] .mu-track b{ background:var(--ink-a1); }
   -webkit-backdrop-filter:blur(22px) saturate(160%);
   box-shadow:0 20px 44px -24px rgba(0,0,0,.6);
   opacity:0; visibility:hidden; transform:translateY(10px);
-  transition:opacity .28s var(--ease), transform .28s var(--ease), visibility .28s var(--ease);
+  /* v208：bottom 也加进过渡 —— 聊天胶囊落位时这条要「滑上去」，不能瞬移 */
+  transition:opacity .28s var(--ease), transform .28s var(--ease), visibility .28s var(--ease),
+             bottom .34s cubic-bezier(.4, 0, .2, 1);
 }
 .mu-mini.is-on{ opacity:1; visibility:visible; transform:none; }
 /* 搜索 / 快捷键面板打开时和 dock 一起让位，别压住面板 */
@@ -5782,6 +5785,35 @@ body.has-chatdock .to-top{ right:396px; }
 /* 收成小胶囊时它只占 186px，返回顶那两颗跟着往回挪，不留一大片空 */
 body.has-chatdock.is-dock-min .to-top{ right:220px; }
 body.has-chatdock.is-dock-zoom .to-top{ right:556px; }
+
+/* v208：没有聊天浮窗、但正在听歌（body.has-mumini）时，返回顶部与迷你播放条
+   占的是同一个右下角（都 right:22 / bottom:26 上下）—— 条子 z 更高，按钮直接被盖住。
+   这里把按钮抬到条子上面一层（22 底 + 48 高 + 12 间隙）。
+   有聊天浮窗时走上面那三条 right 规则就行（胶囊态下条子自己已经上移，两者垂直错开）；
+   手机端条子本来就避开底栏（bottom:82），按钮留在 16 不撞，不用管。 */
+@media (min-width:641px){
+  body.has-mumini:not(.has-chatdock) .to-top{
+    bottom:calc(82px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* v208：跨页迷你播放条（356×48）也钉在右下角，跟聊天浮窗 / 常驻胶囊抢同一块地 ——
+   之前胶囊一落位就把它右半截盖住（歌名被切、暂停键点不到）。三层东西排一下：
+     · 胶囊在场（is-dock-min，186×52）：迷你条**往上挪一层**，横向不让位。
+       为什么不往左推：往左推要吃掉 220px，961~1100 那种窄桌面会把它压得很短，
+       甚至跟「返回顶部」叠上；往上挪一层，任何宽度都放得下，胶囊照样在最下。
+     · 聊天窗展开 / 放大：那扇窗本来就盖住这一角，条子留着只会从窗边露一截，
+       直接淡出让位（点开聊天时本来也点不到它）。关窗落回胶囊后自己滑回来。
+   只在 ≥961 生效：手机端没有浮窗（.chat-dock 直接 display:none），
+   迷你条那条 bottom:82px 的老规则还要用来避开底栏。 */
+@media (min-width:961px){
+  body.has-chatdock.is-dock-min .mu-mini{
+    bottom:calc(84px + env(safe-area-inset-bottom, 0px));
+  }
+  body.has-chatdock:not(.is-dock-min) .mu-mini{
+    opacity:0; visibility:hidden; pointer-events:none;
+  }
+}
 
 @media (max-width:960px){
   .chat-dock{ display:none; }
