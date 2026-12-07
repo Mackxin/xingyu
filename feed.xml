@@ -5,9 +5,72 @@
     <link>https://mackxin.github.io/xingyu/</link>
     <description>壹号为栈，随处可归 —— 每天一小条，记录遇见的工具、灵感与小发现，也写点长一点的文章。</description>
     <language>zh-cn</language>
-    <lastBuildDate>Fri, 04 Dec 2026 09:00:00 GMT</lastBuildDate>
+    <lastBuildDate>Mon, 07 Dec 2026 09:00:00 GMT</lastBuildDate>
     <generator>YIHAOZHAN gen-feed</generator>
     <atom:link href="https://mackxin.github.io/xingyu/feed.xml" rel="self" type="application/rss+xml" />
+  <item>
+    <title>SimplyKit</title>
+    <link>https://simplykit.cn/</link>
+    <guid isPermaLink="true">https://simplykit.cn/</guid>
+    <pubDate>Mon, 07 Dec 2026 09:00:00 GMT</pubDate>
+    <description>免费在线多功能工具集
+图片 · 视频 · PDF · 颜色 · 实用工具
+无需下载，浏览器即用
+一站式解决图片处理、视频压缩转换、文档转换、设计取色与日常办公需求</description>
+    <category>pdf</category>
+    <category>工具</category>
+  </item>
+  <item>
+    <title>罗码术</title>
+    <link>https://www.luomashu.com/</link>
+    <guid isPermaLink="true">https://www.luomashu.com/</guid>
+    <pubDate>Mon, 07 Dec 2026 09:00:00 GMT</pubDate>
+    <description>提供 180+ 种免费在线测试工具，涵盖反应速度、记忆力、专注力等认知基准测试
+MBTI、大五人格、九型人格等权威心理测评，以及多种趣味互动实验与休闲游戏</description>
+    <category>工具</category>
+  </item>
+  <item>
+    <title>JadeAI</title>
+    <link>https://jadeai.cturing.cn/zh</link>
+    <guid isPermaLink="true">https://jadeai.cturing.cn/zh</guid>
+    <pubDate>Mon, 07 Dec 2026 09:00:00 GMT</pubDate>
+    <description>用 AI 打造你的完美简历
+几分钟内创建专业、ATS 友好的简历
+AI 驱动，助你脱颖而出，拿下理想 Offer</description>
+    <category>简历</category>
+  </item>
+  <item>
+    <title>电台随身听</title>
+    <link>https://www.zhaotab.com/radio</link>
+    <guid isPermaLink="true">https://www.zhaotab.com/radio</guid>
+    <pubDate>Mon, 07 Dec 2026 09:00:00 GMT</pubDate>
+    <description>全国 FM 广播在线收听，涵盖中央台、香港电台及各省市地方近 1000 个频道
+包括音乐、新闻、交通、文艺等类型，采用复古收音机界面，可通过调频旋钮切换频道
+也支持按省份筛选、关键词搜索和随机播放
+支持收藏电台、睡眠定时及遇到无声频道时自动切换
+免费使用，无需注册。</description>
+  </item>
+  <item>
+    <title>拾码 · Shima QR</title>
+    <link>https://github.com/60ke/shima-qr</link>
+    <guid isPermaLink="true">https://github.com/60ke/shima-qr</guid>
+    <pubDate>Mon, 07 Dec 2026 09:00:00 GMT</pubDate>
+    <description>一款在本机识别二维码的免费 Chrome 扩展
+点开工具栏图标，就能从当前网页的可见画面中读出网址
+也支持共享窗口、图片与摄像头</description>
+    <category>工具</category>
+    <category>扩展</category>
+  </item>
+  <item>
+    <title>iOS Backup</title>
+    <link>https://iosbackup.isw.app/zh-cn/</link>
+    <guid isPermaLink="true">https://iosbackup.isw.app/zh-cn/</guid>
+    <pubDate>Mon, 07 Dec 2026 09:00:00 GMT</pubDate>
+    <description>回到家连上 Wi-Fi，就自动备份你的 iPhone 和 iPad
+设置自动计划、管理备份加密，把设备备份保存在你自己的 Linux 主机或 NAS 上</description>
+    <category>ios</category>
+    <category>备份</category>
+  </item>
   <item>
     <title>Videodl</title>
     <link>https://github.com/CharlesPikachu/videodl</link>
@@ -140,54 +203,6 @@ Video DownloadHelper 和 4K Video Downloader 的开源替代品
     <guid isPermaLink="true">https://pinyin-annotator.tjsky.net/mini</guid>
     <pubDate>Mon, 23 Nov 2026 09:00:00 GMT</pubDate>
     <description>给文章加上拼音或注音 · 粘贴或导入文章→一键注音→翻页阅读→打印或导出PDF</description>
-    <category>阅读</category>
-  </item>
-  <item>
-    <title>鸽子下载</title>
-    <link>https://github.com/huaotem-bot/GeZi-downloader</link>
-    <guid isPermaLink="true">https://github.com/huaotem-bot/GeZi-downloader</guid>
-    <pubDate>Mon, 23 Nov 2026 09:00:00 GMT</pubDate>
-    <description>一个Windows桌面端的四网盘下载器 · 夸克/UC/阿里云盘/迅雷云盘，分享链接解析、免转存直链、高并发多连接下载、边下边播、多账号管理、深色模式</description>
-  </item>
-  <item>
-    <title>Oh My PPT</title>
-    <link>https://www.ohmyppt.cc/</link>
-    <guid isPermaLink="true">https://www.ohmyppt.cc/</guid>
-    <pubDate>Sun, 22 Nov 2026 09:00:00 GMT</pubDate>
-    <description>基于AI的PPT创作与编辑工具，输入主题或导入TXT、Markdown、CSV、DOCX文档，即可生成演示大纲、页面布局和配图 · 支持导入现有PPTX模板继续编辑，并导出可编辑PPTX、PDF、PNG、长图、MP4或独立HTML，需自行配置模型服务，免费开源，适用于Windows和macOS系统</description>
-    <category>AI</category>
-    <category>开发</category>
-  </item>
-  <item>
-    <title>Win顺</title>
-    <link>https://github.com/LingCore/WinShun</link>
-    <guid isPermaLink="true">https://github.com/LingCore/WinShun</guid>
-    <pubDate>Sun, 22 Nov 2026 09:00:00 GMT</pubDate>
-    <description>双击Ctrl，搜遍整台电脑 · 免费开源的Windows文件搜索和快速启动器</description>
-    <category>开发</category>
-  </item>
-  <item>
-    <title>小浣熊阅读</title>
-    <link>https://github.com/Aminark/legado-ios</link>
-    <guid isPermaLink="true">https://github.com/Aminark/legado-ios</guid>
-    <pubDate>Sun, 22 Nov 2026 09:00:00 GMT</pubDate>
-    <description>一款优先兼容阅读书源的iOS阅读器 · 特点是兼容Android开源阅读的书源规则，支持JSON、文件、网址、二维码及legado://链接导入书源</description>
-    <category>开发</category>
-    <category>阅读</category>
-  </item>
-  <item>
-    <title>信创PDF工具箱（XCPDF）</title>
-    <link>https://www.xcpdf.com/</link>
-    <guid isPermaLink="true">https://www.xcpdf.com/</guid>
-    <pubDate>Sat, 21 Nov 2026 09:00:00 GMT</pubDate>
-    <description>国产电脑上非常好用的离线PDF助手，纯前端、离线运行的PDF工具箱 · 44项功能集成于一个HTML文件，文件绝不上传服务器，国产信创系统与内网环境下安全处理PDF的首选</description>
-  </item>
-  <item>
-    <title>寻旧书库</title>
-    <link>https://www.huaijiushuku.win/</link>
-    <guid isPermaLink="true">https://www.huaijiushuku.win/</guid>
-    <pubDate>Sat, 21 Nov 2026 09:00:00 GMT</pubDate>
-    <description>祭奠过去那些阅读的美好时光，支持通过书名或作者搜索，还可浏览豆瓣高分作品和站内热门书籍 · 下载方式是自建服务器直链，无需跳转网盘，所以整体体验确实还不错，需要的可以收藏一下，完全免费，无需注册</description>
     <category>阅读</category>
   </item>
   </channel>

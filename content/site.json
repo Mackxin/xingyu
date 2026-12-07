@@ -8538,6 +8538,61 @@
   ],
   "feed": [
     {
+      "date": "2026-12-07",
+      "title": "SimplyKit",
+      "url": "https://simplykit.cn/",
+      "desc": "免费在线多功能工具集\n图片 · 视频 · PDF · 颜色 · 实用工具\n无需下载，浏览器即用\n一站式解决图片处理、视频压缩转换、文档转换、设计取色与日常办公需求",
+      "tags": [
+        "pdf",
+        "工具"
+      ]
+    },
+    {
+      "date": "2026-12-07",
+      "title": "罗码术",
+      "url": "https://www.luomashu.com/",
+      "desc": "提供 180+ 种免费在线测试工具，涵盖反应速度、记忆力、专注力等认知基准测试\nMBTI、大五人格、九型人格等权威心理测评，以及多种趣味互动实验与休闲游戏",
+      "tags": [
+        "工具"
+      ]
+    },
+    {
+      "date": "2026-12-07",
+      "title": "JadeAI",
+      "url": "https://jadeai.cturing.cn/zh",
+      "desc": "用 AI 打造你的完美简历\n几分钟内创建专业、ATS 友好的简历\nAI 驱动，助你脱颖而出，拿下理想 Offer",
+      "tags": [
+        "简历"
+      ]
+    },
+    {
+      "date": "2026-12-07",
+      "title": "电台随身听",
+      "url": "https://www.zhaotab.com/radio",
+      "desc": "全国 FM 广播在线收听，涵盖中央台、香港电台及各省市地方近 1000 个频道\n包括音乐、新闻、交通、文艺等类型，采用复古收音机界面，可通过调频旋钮切换频道\n也支持按省份筛选、关键词搜索和随机播放\n支持收藏电台、睡眠定时及遇到无声频道时自动切换\n免费使用，无需注册。",
+      "tags": []
+    },
+    {
+      "date": "2026-12-07",
+      "title": "拾码 · Shima QR",
+      "url": "https://github.com/60ke/shima-qr",
+      "desc": "一款在本机识别二维码的免费 Chrome 扩展\n点开工具栏图标，就能从当前网页的可见画面中读出网址\n也支持共享窗口、图片与摄像头",
+      "tags": [
+        "工具",
+        "扩展"
+      ]
+    },
+    {
+      "date": "2026-12-07",
+      "title": "iOS Backup",
+      "url": "https://iosbackup.isw.app/zh-cn/",
+      "desc": "回到家连上 Wi-Fi，就自动备份你的 iPhone 和 iPad\n设置自动计划、管理备份加密，把设备备份保存在你自己的 Linux 主机或 NAS 上",
+      "tags": [
+        "ios",
+        "备份"
+      ]
+    },
+    {
       "date": "2026-12-04",
       "title": "Videodl",
       "url": "https://github.com/CharlesPikachu/videodl",
