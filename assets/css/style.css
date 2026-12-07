@@ -3502,6 +3502,46 @@ html[data-readfont="serif"] .look-paper{
   .guide-head .btn{ align-self:flex-start; height:34px; font-size:12.5px; }
 }
 
+/* ---------- 后台 · 查重（v206） ---------- */
+.dupe-list{ display:grid; gap:12px; margin-top:14px; }
+.dupe-group{ padding:10px 12px 8px; border-radius:12px; background:var(--glass-hi); }
+.dupe-group.is-skip{ opacity:.55; }
+.dupe-group__head{ display:flex; align-items:center; gap:9px; flex-wrap:wrap; }
+.dupe-group__head b{ font-size:13px; color:var(--text); }
+.dupe-group__n{
+  flex:0 0 auto; padding:1px 7px; border-radius:99px; background:var(--glass);
+  font-size:11.5px; color:var(--text-mute); font-variant-numeric:tabular-nums;
+}
+.dupe-group__hint{ flex:1 1 auto; min-width:0; font-size:11.5px; color:var(--text-mute); }
+.dupe-group__skip{
+  flex:0 0 auto; display:inline-flex; align-items:center; gap:5px;
+  font-size:11.5px; color:var(--text-mute); cursor:pointer;
+}
+.dupe-rows{ display:grid; gap:4px; margin:8px 0 0; padding:0; list-style:none; }
+.dupe-row{
+  display:grid; grid-template-columns:auto minmax(0,1fr) minmax(0,1.4fr); gap:8px;
+  align-items:baseline; padding:6px 9px; border-radius:8px; font-size:12.5px;
+}
+/* 留下的那条偏主题色、要删的那条偏红并划掉 —— 不画出来人不敢按删除 */
+.dupe-row.is-keep{ background:color-mix(in srgb, var(--a1) 10%, transparent); }
+.dupe-row.is-drop{ background:color-mix(in srgb, #ff6e6e 8%, transparent); }
+.dupe-row.is-drop .dupe-row__txt{
+  text-decoration:line-through;
+  text-decoration-color:rgba(255,110,110,.7);
+}
+.dupe-row__pick{
+  display:inline-flex; align-items:center; gap:4px;
+  font-size:11px; color:var(--text-mute); cursor:pointer;
+}
+.dupe-row.is-keep .dupe-row__pick{ color:var(--a1); font-weight:600; }
+.dupe-row__txt{ min-width:0; color:var(--text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.dupe-row__meta{ min-width:0; color:var(--text-mute); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.dupe-row__meta code{ background:none; color:inherit; font-size:11.5px; }
+@media (max-width:760px){
+  .dupe-row{ grid-template-columns:auto minmax(0,1fr); }
+  .dupe-row__meta{ grid-column:1 / -1; padding-left:22px; white-space:normal; }
+}
+
 /* ---------- 发布到虚拟主机：体检 / 拆图片 / 版本历史 ---------- */
 /* 体检结论：有问题是橙色，没问题一句话带过 */
 .admin-tip.sn-ok{ color:#7ee0a8; }

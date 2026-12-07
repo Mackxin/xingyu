@@ -20,6 +20,8 @@
       hint: '按日期发一条，前台「分享」页按时间线排' },
     { id: 'posts',    label: '文章',     icon: '✍️', badge: 'adminTabPostsN',
       hint: 'Markdown 写作 + 实时预览，也能批量导入 .md' },
+    { id: 'dupes',    label: '查重',     icon: '🧹',
+      hint: '把导航和分享里重复的条目找出来，你点头之后才删' },
     { id: 'backup',   label: '发布上线', icon: '💾',
       hint: '本机预览里点一下就能上线；别处用导出 site.json 再同步' },
     { id: 'home',     label: '首页内容', icon: '🏠',
@@ -38,7 +40,7 @@
 
   /* 按「内容 / 外观 / 系统」分组 —— 跟改东西时的想法走，不是按代码顺序 */
   var TAB_GROUPS = [
-    { name: '内容', ids: ['sites', 'feed', 'posts'] },
+    { name: '内容', ids: ['sites', 'feed', 'posts', 'dupes'] },
     { name: '外观', ids: ['home', 'look', 'site', 'links'] },
     { name: '系统', ids: ['backup', 'security', 'guide'] }
   ];
@@ -218,7 +220,7 @@
   /* 面板标题跟着当前面板变 —— 切面板时只换这一块，不整页重绘 */
   function headHtml() {
     var meta = tabMeta(tab);
-    var isContent = tab === 'sites' || tab === 'feed' || tab === 'posts';
+    var isContent = tab === 'sites' || tab === 'feed' || tab === 'posts' || tab === 'dupes';
     var draft = Store.draftInfo();
     /* 这一句始终在场 —— 「改的东西还在本机」是后台最容易忘的一件事。
        内容面板改的是草稿（前台完全不变），外观面板是实时生效但只在这台机器。 */
@@ -362,6 +364,7 @@
     if (tab === 'look') return lookPanel();
     if (tab === 'feed') return feedPanel();
     if (tab === 'posts') return postsPanel();
+    if (tab === 'dupes') return dupePanel();
     if (tab === 'links') return linksPanel();
     if (tab === 'site') return sitePanel();
     if (tab === 'backup') return backupPanel();
@@ -4304,6 +4307,305 @@
       '</div>';
   }
 
+  /* ======================= 查重（v206） =======================
+     导航和分享都是手工攒的，重复是必然的：同一个站点从两份书签里各导一次、
+     同一条分享隔几天又发一遍。这里只做「找出来 → 你点头 → 删」，从不自动删 ——
+     「同名不同链接」「同一链接不同日期」都可能是有意的，那两种默认不参与清理。 */
+
+  /* 「算不算同一个网址」：忽略协议、www、尾斜杠、index.html、锚点、跟踪参数。
+     这几样不同但指向同一页的情况太常见了（从不同地方复制来的链接就长这样）。 */
+  var TRACK_EXACT = ['from', 'ref', 'share', 'spm', 'fbclid', 'gclid', 'scm', '_ga', '_hsenc'];
+  var TRACK_PREFIX = ['utm_', 'mc_', 'pk_', 'hmsr', 'hmpl'];
+  function urlKey(u) {
+    var s = String(u || '').trim().toLowerCase();
+    if (!s) return '';
+    s = s.replace(/^[a-z][a-z0-9+.-]*:\/\//, '').replace(/^www\./, '');
+    var hashAt = s.indexOf('#');
+    if (hashAt > -1) s = s.slice(0, hashAt);
+    var q = s.indexOf('?');
+    var query = q > -1 ? s.slice(q + 1) : '';
+    s = q > -1 ? s.slice(0, q) : s;
+    s = s.replace(/\/index\.(html?|php|aspx)$/, '').replace(/\/+$/, '');
+    var keep = [];
+    query.split('&').forEach(function (kv) {
+      if (!kv) return;
+      var name = kv.split('=')[0];
+      for (var i = 0; i < TRACK_EXACT.length; i++) if (name === TRACK_EXACT[i]) return;
+      for (var j = 0; j < TRACK_PREFIX.length; j++) if (name.indexOf(TRACK_PREFIX[j]) === 0) return;
+      keep.push(kv);
+    });
+    keep.sort();
+    return s + (keep.length ? '?' + keep.join('&') : '');
+  }
+
+  function dupeNavItems() {
+    var out = [];
+    cats().forEach(function (c, ci) {
+      (c.links || []).forEach(function (l, li) {
+        out.push({ k: 'n:' + ci + ':' + li, kind: 'nav', ci: ci, li: li,
+                   name: l.n || '', url: l.u || '', extra: c.name || '' });
+      });
+    });
+    return out;
+  }
+  function dupeFeedItems() {
+    var out = [];
+    Store.feedAll().forEach(function (f, idx) {
+      out.push({ k: 'f:' + idx, kind: 'feed', idx: idx,
+                 name: f.title || '', url: f.url || '', extra: f.date || '' });
+    });
+    return out;
+  }
+  /* 按某个键分组，只留「一组里两个以上」的 */
+  function dupeGroups(items, keyFn) {
+    var map = {}, order = [];
+    items.forEach(function (it) {
+      var k = keyFn(it);
+      if (!k) return;
+      if (!map[k]) { map[k] = []; order.push(k); }
+      map[k].push(it);
+    });
+    var out = [];
+    order.forEach(function (k) { if (map[k].length > 1) out.push(map[k]); });
+    return out;
+  }
+
+  function scanDupes() {
+    var nav = dupeNavItems(), feed = dupeFeedItems();
+    var groups = [];
+    function add(kind, why, hint, certain, items) {
+      groups.push({
+        id: kind + '|' + why + '|' + items.map(function (i) { return i.k; }).join(','),
+        kind: kind, why: why, hint: hint, certain: certain, items: items
+      });
+    }
+    dupeGroups(nav, function (it) { return urlKey(it.url); }).forEach(function (g) {
+      add('nav', '同链接', '网址去掉协议 / www / 尾斜杠 / 跟踪参数后一样', true, g);
+    });
+    dupeGroups(nav, function (it) { return norm(it.name).length > 1 ? norm(it.name) : ''; })
+      .forEach(function (g) {
+        /* 名字一样、网址不一样：可能是同一个站的两个入口，也可能是撞名的两个站。
+           不默认清理。 */
+        var urls = {};
+        g.forEach(function (it) { urls[urlKey(it.url)] = 1; });
+        if (Object.keys(urls).length > 1) {
+          add('nav', '同名不同链接', '名字一样、网址不一样，要不要合并你看着定', false, g);
+        }
+      });
+    dupeGroups(feed, function (it) { return urlKey(it.url); }).forEach(function (g) {
+      add('feed', '同链接', '同一篇内容转发了不止一次', false, g);
+    });
+    dupeGroups(feed, function (it) { return (it.extra || '') + '|' + norm(it.name); })
+      .forEach(function (g) {
+        add('feed', '同日期同标题', '同一天、同一个标题，基本是重复录入', true, g);
+      });
+
+    /* 一条可能同时落进两组（同链接 + 同日期同标题）。前面的组先占位，
+       后面的组只留还没被占的条目；不够两条就整组丢掉 —— 别让人在两个地方删同一批。 */
+    var seen = {}, kept = [];
+    groups.forEach(function (g) {
+      var fresh = g.items.filter(function (it) { return !seen[it.k]; });
+      if (fresh.length < 2) return;
+      var ng = { id: g.kind + '|' + g.why + '|' + fresh.map(function (i) { return i.k; }).join(','),
+                 kind: g.kind, why: g.why, hint: g.hint, certain: g.certain, items: fresh };
+      kept.push(ng);
+      fresh.forEach(function (it) { seen[it.k] = 1; });
+    });
+    return kept;
+  }
+
+  /* 每组的「动不动 / 留哪条」存在内存里，按组 id 记（重绘不丢） */
+  var dupeSkip = {};      /* gid → true = 这组先不动 */
+  var dupeKeep = {};      /* gid → itemKey = 留这条 */
+  function dupeState(g) {
+    var skip = dupeSkip[g.id];
+    if (skip === undefined) skip = !g.certain;
+    return { skip: !!skip, keep: dupeKeep[g.id] || g.items[0].k };
+  }
+  function dupePending(groups) {
+    var out = [];
+    groups.forEach(function (g) {
+      var st = dupeState(g);
+      if (st.skip) return;
+      g.items.forEach(function (it) { if (it.k !== st.keep) out.push(it); });
+    });
+    return out;
+  }
+
+  function dupePanel() {
+    var groups = scanDupes();
+    var navN = 0;
+    cats().forEach(function (c) { navN += (c.links || []).length; });
+    var feedN = Store.feedAll().length;
+    var pend = dupePending(groups);
+    var sure = groups.filter(function (g) { return g.certain; }).length;
+
+    var body = groups.length ? groups.map(function (g, gi) {
+      var st = dupeState(g);
+      var rows = g.items.map(function (it) {
+        var keep = it.k === st.keep;
+        var cls = 'dupe-row' + (keep ? ' is-keep' : '') + (!st.skip && !keep ? ' is-drop' : '');
+        return '<li class="' + cls + '">' +
+            '<label class="dupe-row__pick" title="点这里：这一组只留它，另外几条都删掉">' +
+              '<input type="radio" name="dupeKeep' + gi + '" value="' + esc(it.k) + '"' +
+                ' data-dupe-keep="' + gi + '"' + (keep ? ' checked' : '') + ' />' +
+              '<span>' + (keep ? '留这条' : '') + '</span></label>' +
+            '<span class="dupe-row__txt">' + esc(it.name || '（没有名字）') + '</span>' +
+            '<span class="dupe-row__meta">' + esc(it.extra || '') +
+              (it.url ? ' · <code>' + esc(it.url) + '</code>' : ' · 没有链接') + '</span>' +
+          '</li>';
+      }).join('');
+      return '<section class="dupe-group' + (st.skip ? ' is-skip' : '') + '" data-gi="' + gi + '">' +
+          '<header class="dupe-group__head">' +
+            '<b>' + (g.kind === 'nav' ? '🧭 导航' : '📰 分享') + ' · ' + esc(g.why) + '</b>' +
+            '<span class="dupe-group__n">' + g.items.length + ' 条</span>' +
+            '<span class="dupe-group__hint">' + esc(g.hint) + '</span>' +
+            '<label class="dupe-group__skip"><input type="checkbox" data-dupe-skip="' + gi + '"' +
+              (st.skip ? ' checked' : '') + ' /> 这组先不动</label>' +
+          '</header>' +
+          '<ul class="dupe-rows">' + rows + '</ul>' +
+        '</section>';
+    }).join('') : '<p class="admin-empty">' +
+      (navN || feedN
+        ? '没找到重复项 —— 导航 ' + navN + ' 个站点、分享 ' + feedN + ' 条都各是各的。'
+        : '数据还没载进来，稍等一下再点「重新扫描」。') + '</p>';
+
+    return '<div class="admin-card">' +
+        '<div class="admin-card__head">' +
+          '<div><h2>查重</h2>' +
+            '<p>把<b>导航</b>和<b>分享</b>里重复的条目找出来。判定时忽略协议、<code>www</code>、' +
+              '结尾斜杠、<code>index.html</code>、锚点和 <code>utm_</code> 这类跟踪参数 —— ' +
+              '从不同地方复制来的同一条链接，差别通常只在这些地方。</p></div>' +
+          '<span class="admin-count">' + navN + ' 站点 · ' + feedN + ' 条分享</span>' +
+        '</div>' +
+        '<div class="admin-toolbar">' +
+          '<button class="btn btn--ghost" type="button" id="dupeRescan">🔍 重新扫描</button>' +
+          '<button class="btn btn--ghost" type="button" id="dupeAllOn">全部参与清理</button>' +
+          '<button class="btn btn--ghost" type="button" id="dupeAllOff">全部先不动</button>' +
+          '<button class="btn btn--danger" type="button" id="dupeDel"' + (pend.length ? '' : ' disabled') + '>' +
+            '🗑 删掉多出来的 ' + pend.length + ' 条</button>' +
+        '</div>' +
+        '<p class="admin-tip">找到 <b>' + groups.length + '</b> 组重复，其中 <b>' + sure +
+          '</b> 组是「基本肯定重复」（默认勾上）。每组可以选<b>留哪一条</b>，其余的会被清掉；' +
+          '点「这组先不动」就整组跳过。<b>删之前会自动记一份版本历史</b>（发布上线页能找回），' +
+          '删的是<b>草稿</b> —— 前台要等你发布之后才变。</p>' +
+        '<div class="dupe-list">' + body + '</div>' +
+        '<p class="admin-tip">同名不同链接、同一链接不同日期这两种<b>默认不动</b>：' +
+          '前者可能是同一个站的两个入口，后者可能是你有意隔几天再推一次。确认了再勾。</p>' +
+      '</div>';
+  }
+
+  function dupeApply(root, groups) {
+    var pend = dupePending(groups);
+    if (!pend.length) return;
+    var delNav = {}, delFeed = {};
+    pend.forEach(function (it) {
+      if (it.kind === 'nav') delNav[it.ci + ':' + it.li] = 1;
+      else delFeed[it.idx] = 1;
+    });
+    var nNav = Object.keys(delNav).length, nFeed = Object.keys(delFeed).length;
+    if (nNav) {
+      histPush('data');          /* 删之前先记一笔，误删能找回 */
+      var out = [];
+      cats().forEach(function (c, ci) {
+        var cc = {};
+        for (var k in c) cc[k] = c[k];
+        cc.links = (c.links || []).filter(function (l, li) { return !delNav[ci + ':' + li]; });
+        out.push(cc);
+      });
+      Store.setData(out);
+    }
+    if (nFeed) {
+      histPush('feed');
+      var fl = Store.feedAll().filter(function (f, i) { return !delFeed[i]; });
+      if (Store.setFeed(fl) === false) {
+        toast('浏览器存不下了（localStorage 满了），先导出备份再删');
+        return;
+      }
+    }
+    dupeSkip = {}; dupeKeep = {};
+    toast('清掉 ' + pend.length + ' 条重复（导航 ' + nNav + ' / 分享 ' + nFeed + '）· 已进草稿，发布后前台才变');
+    refreshBody(root);
+  }
+
+  function bindDupes(root, body) {
+    var list = body.querySelector('.dupe-list');
+    if (!list) return;
+    var groups = scanDupes();
+    var delBtn = body.querySelector('#dupeDel');
+    var armedT = 0;
+
+    function reread() {
+      var pend = dupePending(groups);
+      if (delBtn) {
+        delBtn.disabled = !pend.length;
+        delBtn.textContent = '🗑 删掉多出来的 ' + pend.length + ' 条';
+      }
+      armedT = 0;
+      return pend;
+    }
+    function flash(g) {
+      var sec = list.querySelector('.dupe-group[data-gi="' + g + '"]');
+      if (!sec) return;
+      sec.classList.toggle('is-skip', dupeState(groups[g]).skip);
+      Array.prototype.forEach.call(sec.querySelectorAll('.dupe-row'), function (row, ri) {
+        var st = dupeState(groups[g]);
+        var isKeep = groups[g].items[ri].k === st.keep;
+        row.classList.toggle('is-keep', isKeep);
+        row.classList.toggle('is-drop', !st.skip && !isKeep);
+      });
+    }
+
+    list.addEventListener('change', function (e) {
+      var t = e.target;
+      if (!t || !t.getAttribute) return;
+      var skipIdx = t.getAttribute('data-dupe-skip');
+      var keepIdx = t.getAttribute('data-dupe-keep');
+      if (skipIdx !== null && skipIdx !== undefined && t.type === 'checkbox') {
+        var gi = +skipIdx;
+        dupeSkip[groups[gi].id] = !!t.checked;
+        flash(gi); reread();
+      } else if (keepIdx !== null && keepIdx !== undefined && t.type === 'radio') {
+        var gj = +keepIdx;
+        dupeKeep[groups[gj].id] = t.value;
+        flash(gj); reread();
+      }
+    });
+
+    var rescan = body.querySelector('#dupeRescan');
+    if (rescan) rescan.addEventListener('click', function () {
+      dupeSkip = {}; dupeKeep = {};
+      toast('已重新扫描');
+      refreshBody(root);
+    });
+    var allOn = body.querySelector('#dupeAllOn');
+    if (allOn) allOn.addEventListener('click', function () {
+      groups.forEach(function (g) { dupeSkip[g.id] = false; });
+      groups.forEach(function (g, i) { flash(i); });
+      reread();
+    });
+    var allOff = body.querySelector('#dupeAllOff');
+    if (allOff) allOff.addEventListener('click', function () {
+      groups.forEach(function (g) { dupeSkip[g.id] = true; });
+      groups.forEach(function (g, i) { flash(i); });
+      reread();
+    });
+    if (delBtn) delBtn.addEventListener('click', function () {
+      var pend = dupePending(groups);
+      if (!pend.length) return;
+      if (!armedT || Date.now() - armedT > 4000) {
+        armedT = Date.now();
+        delBtn.textContent = '⚠ 再点一次确认删除 ' + pend.length + ' 条';
+        setTimeout(function () {
+          if (armedT && Date.now() - armedT >= 4000) { armedT = 0; reread(); }
+        }, 4200);
+        return;
+      }
+      armedT = 0;
+      dupeApply(root, groups);
+    });
+  }
+
   /* ======================= 版本历史（误删找回） ======================= */
   /* 每次改动**之前**，把那一版的原始 JSON 记一笔。
      恢复就是把这个字符串塞回原来的 localStorage key —— 不用理解里面的结构。
@@ -4986,6 +5288,9 @@
       ['📰 分享', '发一条分享（日期 / 图标 / 标题 / 链接 / 标签 / 描述），列表里可搜索、可编辑、可就地展开。' +
         '<b>链接可以留空</b> → 变成一条点了不跳的纯文字卡（发公告好用）；<b>描述里回车换行，前台照原样分段</b>'],
       ['✍️ 文章', '写文章、导入 <code>.md</code>、存草稿、预览正文。ID 决定网址（<code>#/post/&lt;id&gt;</code>），改 ID 等于换了个网址'],
+      ['🧹 查重', '扫一遍导航 + 分享，把重复条目按组列出来：同链接、同日期同标题默认参与清理，' +
+        '同名不同链接、同链接不同日期默认不动。每组选「留哪一条」，' +
+        '<b>删之前自动记一份版本历史</b>，删的是草稿'],
       ['🏠 首页内容', '改标语、统计数字、入口卡、今日精选（勾哪几条显示哪几条，最多 12 条）、关于页正文、赞助卡片（开关 + 文案 + 收款码图片）'],
       ['🎨 主题', '7 套配色 + 自己敲 <code>#ff1d55</code> 这类色值 + 「我的配色」存多套；还有极光强度、圆角、默认主题、卡片密度、正文字号行高'],
       ['🌌 站点信息', '站名、标语、建站日期、Logo、Favicon、分享卡片图'],
@@ -5022,6 +5327,38 @@
           gRow('底部 tab 栏', '导航胶囊移到屏幕底部，单手拇指够得着') +
           gRow('🏷 顶栏按钮', '窄屏时标签 / 分类收成按钮，点开是底部面板') +
           gRow('分类栏「只看」', '勾几个分类就只显示它们（面板里勾不会把面板关掉）') +
+        '</div>' +
+
+        '<div class="admin-sub"><b>聊天室</b><em>零后端：消息经公共 MQTT 服务器转发，不落库、不用登录</em></div>' +
+        '<div class="guide-list">' +
+          gRow('怎么进', '顶栏最左边那颗气泡（手机在顶栏第一颗）。也能直接开地址 <code>#/chat</code>，' +
+            '或把 <code>#/chat/房间码</code> 发给别人') +
+          gRow('公共大厅', '房间码固定是 <code>LOBBY</code>：所有打开这个站的人都在里头。填个昵称点「直接开聊」就进去，' +
+            '不用造房间') +
+          gRow('开一个房间', '在 <code>#/chat</code> 页点「开一个新房间」，会得到 8 位房间码' +
+            '（字母表里没有 0 / O / 1 / I / L 这些念出来会搞混的字符）。把 <code>#/chat/码</code> 这条链接发给对方') +
+          gRow('进别人的房间', '桌面浮窗点标题展开房间面板 → 在「输入房间码进入」里填码 → 进入；' +
+            '大小写不敏感，小写也会按大写处理。面板里还有「开个新房间」「回公共大厅」') +
+          gRow('桌面浮窗（≥961px）', '右下角 360×560，翻页、看文章时它一直在。左上「放大」切到 520×760，' +
+            '右上「—」收成 186 宽的胶囊，右上「✕」关掉后落回右下角那颗常驻胶囊') +
+          gRow('常驻胶囊', '电脑上<b>随时都在右下角</b>，名字就叫「聊天室」。关掉浮窗之后<b>连接不拆</b>：' +
+            '别人说话会在胶囊上冒红色未读数并轻弹一下，点开就是同一个房间、刚才那几句都还在') +
+          gRow('手机 / App', '窄屏（&lt;961px）和 App 都是整页聊天，没有浮窗；App 端是原生实现，' +
+            '协议跟网页一致，私聊房间码两边通用') +
+          gRow('在线成员', '房间面板里一排胶囊，自己那颗带「我」，按最后心跳倒序。' +
+            '<b>没连上时不显示人数</b> —— 那个数字是空的，写了反而像在骗人') +
+          gRow('消息不留存', '服务器只负责转发，没有数据库；刷新或关掉页面，聊过的就没了。' +
+            '同一句话在别的房间看不到（房间码就是频道号）') +
+          gRow('⚠ 别发敏感信息', '走的是<b>公共</b> MQTT 服务器，技术上服务器那端能看到消息内容。' +
+            '真名、电话、密码、住址这类不要发') +
+          gRow('⚠ 房间码就是钥匙', '谁拿到 <code>#/chat/码</code> 这条链接谁就能进，没有密码、没有审批。' +
+            '换一个码就等于换了一个房间，老房间的人不会跟过来') +
+          gRow('⚠ 后台常驻是有门槛的', '只有「这台浏览器进过聊天室」（本地存过房间码）才会在后台保持连接；' +
+            '从没进来过的人，那颗胶囊只是入口，不占连接、不耗流量') +
+          gRow('⚠ 什么时候会断', '把窗口拖窄到手机宽度（浮窗和胶囊一起收走）、或关掉这个网页时会断线并清掉未读；' +
+            '切到别的页面不会断') +
+          gRow('⚠ 连不上怎么办', '客户端会自己换服务器重试：国内 EMQX → 海外 EMQX → mosquitto。' +
+            '公司 / 校园网如果拦 WebSocket，会一直停在「正在连接」') +
         '</div>' +
 
         '<div class="admin-sub"><b>后台每个面板管什么</b><em>左侧那一列按「内容 / 外观 / 系统」分三组</em></div>' +
@@ -5309,6 +5646,7 @@
     bindFeed(root, body);
     bindLook(root, body);
     bindGuide(body);
+    bindDupes(root, body);
 
     /* 一改就把那一格的红框和提示抹掉，别让人一边改一边被红着 */
     if (!body.__errBound) {
