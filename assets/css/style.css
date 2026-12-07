@@ -341,7 +341,10 @@ html[data-theme="light"] .hdr-hits{ box-shadow:none; }
    站名之后依次是 刷新 / 稍后读 / 主题）。既然邻居换成了 38px 的 `.icon-btn`，
    尺寸与视觉也统一交给 `.icon-btn` 那套 —— 这里只补自己需要的：正方形、无内边距。
    ⚠️ 别再写 width/height/圆角/底色，那些一律由 `.icon-btn` 决定，写重了就又跟旁边两颗不齐。 */
-.hrefresh{
+/* ⚠️ 必须用 #headerRefresh 而不是 .hrefresh：`.icon-btn` 的 `padding:0 12px` 写在文件更后面，
+   同为单类选择器，后写的赢 —— 以前这里 padding 被它顶掉，38px 的盒子只剩 14px 内容宽，
+   里面的 svg 于是被 flex 压到 12px（v207 量出来的）。四颗键里就它小一圈，原因就在这。 */
+#headerRefresh{
   width:38px; padding:0; justify-content:center; flex-shrink:0;
 }
 /* v197：聊天室入口 —— 尺寸完全交给 `.icon-btn`，这里只把「有没有文字」那点
@@ -351,6 +354,12 @@ html[data-theme="light"] .hdr-hits{ box-shadow:none; }
 }
 /* 人已经在聊天室里：这颗键变成「回大厅」，给一点底色，免得看着像没生效 */
 html[data-route="chat"] #chatBtn{ color:var(--text); background:var(--glass-hi); }
+/* v207：足迹（#/insight）—— 也在这一排，同样归零内边距撑成方键。
+   它以前是搜索框下面自定义胶囊里的一条（👣 足迹），挤在五条里只剩省略号。 */
+#footBtn{
+  width:38px; padding:0; justify-content:center; flex-shrink:0;
+}
+html[data-route="insight"] #footBtn{ color:var(--text); background:var(--glass-hi); }
 .hrefresh svg{
   fill:none; stroke:currentColor; stroke-width:1.9;
   stroke-linecap:round; stroke-linejoin:round;
@@ -446,6 +455,8 @@ html[data-route="chat"] #chatBtn{ color:var(--text); background:var(--glass-hi);
   color:var(--text-mute); background:var(--glass-hi); border:1px solid transparent;
 }
 #themeBtn{ width:38px; padding:0; justify-content:center; }
+/* 稍后读：跟另四颗同宽（它里面多一颗未读角标，不加这句会被撑到 44px，一排看过去高低不齐） */
+#laterBtn{ width:38px; padding:0; justify-content:center; flex-shrink:0; }
 #themeBtn .i-moon{ display:none; }
 html[data-theme="light"] #themeBtn .i-sun{ display:none; }
 html[data-theme="light"] #themeBtn .i-moon{ display:block; }
@@ -1587,9 +1598,18 @@ html[data-theme="light"] .tl-date{ box-shadow:none; }
   .page-head--share .head-stats{ width:100%; }
   .page-head--share .head-stat{ flex:1 1 0; min-width:0; }
 }
+/* v207：761–960 这一段以前是空档 —— 品牌(133) + 导航胶囊(257) + 自定义行(191) + 动作键(222)
+   一排放不下 728px，浏览器只能把搜索框压成 0 宽（等于看不见），整页还被撑出横向滚动。
+   这里只把顶栏切成「换行」那套排版（跟手机同一套），手机专属的留白收窄不搬过来。
+   放五颗动作键之后更明显了，顺手把这个洞补上。 */
+@media (min-width:761px) and (max-width:1099px){
+  .header__inner{ flex-wrap:wrap; border-radius:var(--r-lg); }
+  .header__row{ flex:1 1 100%; order:9; }
+  .header__links{ flex:1 1 100%; min-width:0; justify-content:flex-start; gap:6px; margin-top:8px; order:10; }
+  .header__actions{ margin-left:auto; }
+}
 @media (max-width:760px){
-  /* 顶栏搜索框换行独占一行，保证手机上够宽 */
-  /* 换行后顶栏变高，99px 的圆角会退化成整条半圆、把 logo 和搜索框挤到面板外面，改用卡片圆角 */
+  /* 顶栏搜索框换行独占一行，保证手机上够宽 */  /* 换行后顶栏变高，99px 的圆角会退化成整条半圆、把 logo 和搜索框挤到面板外面，改用卡片圆角 */
   .header__inner{ flex-wrap:wrap; border-radius:var(--r-lg); }
   /* 搜索框与「分类」按钮共用一整行 */
   .header__row{ flex:1 1 100%; order:9; }

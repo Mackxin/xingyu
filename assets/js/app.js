@@ -4743,17 +4743,9 @@
     if (!wrap || !window.XYStore) return;
     var c = window.XYStore.get();
     var links = (window.XYStore.activeLinks() || []).slice();
-    /* 「足迹」（#/insight）是内置页：默认紧跟「灵感随记」后面，不用去后台加自定义链接。
-       App 顶栏用同一套规则插同一条，两边顶栏长得一样。
-       自己已经配过一条指向 #/insight 的，就以手动那条为准。 */
-    if (!links.some(function (l) { return String(l.url || '').indexOf('#/insight') > -1; })) {
-      var foot = { icon: '👣', name: '足迹', url: '#/insight' };
-      var ideaAt = links.reduce(function (at, l, i) {
-        return at < 0 && String(l.url || '').indexOf('#/idea') > -1 ? i : at;
-      }, -1);
-      if (ideaAt > -1) links.splice(ideaAt + 1, 0, foot);
-      else links.push(foot);
-    }
+    /* v207：「足迹」（#/insight）不再往这一行里塞了 —— 它提到顶栏图标行，
+       挨着聊天室那颗（#footBtn）。这里以前自动插一条「👣 足迹」，
+       五条胶囊一均分就只剩个省略号，入口在反而找不到。 */
     /* 后台「顶栏显示」里关掉自定义入口，这里整块不渲染 */
     if (c.showTopLinks === false) { wrap.hidden = true; wrap.innerHTML = ''; return; }
     if (!links.length) { wrap.hidden = true; wrap.innerHTML = ''; return; }
@@ -5158,6 +5150,12 @@
         if (window.XYChat) window.XYChat.openDock();
       });
     });
+
+    /* v207：顶栏第二颗（聊天室右边）= 我的足迹（#/insight）。
+       v139 起这页一直在，但入口只有页脚一行小字和自定义胶囊里那条；
+       现在跟聊天室并排，一伸手就能点到。 */
+    var footBtn = $('#footBtn');
+    if (footBtn) footBtn.addEventListener('click', function () { navigate('insight'); });
 
     /* 刷新键（v182）：点一下重新拉一遍。
        静态站的内容全在 site-data.js 里，SW 对它走「网络优先」，所以 reload 就能拿到最新；

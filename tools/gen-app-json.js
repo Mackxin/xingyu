@@ -221,20 +221,12 @@ function buildRaw(src) {
     },
     /* 顶栏那几颗自定义入口（后台「自定义链接」，最多 5 个）——
        App 顶栏跟网页端显示同一组，加一条两边一起有。
-       「足迹」（#/insight）是内置页，跟网页端一样自动插在「灵感随记」后面，
-       不用去后台手动再加一条；自己配过就手动那条为准。 */
-    links: (function () {
-      var src2 = (cfg.customLinks || []).filter(function (l) { return l && l.name && l.url; });
-      var list = src2.map(function (l) { return { icon: l.icon || '', name: l.name, url: l.url }; });
-      var hasFoot = list.some(function (l) { return String(l.url || '').indexOf('#/insight') > -1; });
-      if (!hasFoot) {
-        var at = -1;
-        list.forEach(function (l, i) { if (at < 0 && String(l.url || '').indexOf('#/idea') > -1) at = i; });
-        var foot = { icon: '👣', name: '足迹', url: '#/insight' };
-        if (at > -1) list.splice(at + 1, 0, foot); else list.push(foot);
-      }
-      return list;
-    })(),
+       v207 起「足迹」（#/insight）**不再插在这里**：它提到顶栏图标行，
+       跟聊天室并排（网页端 #footBtn / App 的 FootAction）。
+       以前插成第 5 条胶囊，五条一均分每条只剩 60dp，名字全被削成「…」。 */
+    links: (cfg.customLinks || [])
+      .filter(function (l) { return l && l.name && l.url; })
+      .map(function (l) { return { icon: l.icon || '', name: l.name, url: l.url }; }),
     /* 顶栏各块的显隐（后台「站点信息 → 顶栏显示」）——
        App 顶栏照这几个 boolean 决定画不画那一块。老配置没有这些 key，
        一律当 true（跟 DEFAULTS 一致），不能因为缺字段就全给藏了 */
