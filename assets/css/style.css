@@ -1660,7 +1660,13 @@ html[data-theme="light"] .tl-date{ box-shadow:none; }
   .feed-card__desc{ overflow-wrap:anywhere; }
   .header__inner{ gap:10px; padding:7px 8px 7px 12px; }
   .brand__text em{ display:none; }
-  .nav{ padding:3px; }
+  /* v209：「栈」方牌只在电脑上显示。
+     手机上它占 38px + 11px 间距，和「壹号栈」三个字一起把品牌撑到 101px，
+     再加五颗动作键（222px）就顶破 360 / 375 这类屏宽 —— 浏览器只好把图标行折到
+     第二行，顶栏从一行变两行。品牌字已经写明是哪个站，方牌纯装饰，先让它下线。 */
+  .brand__mark{ display:none; }
+  /* 品牌少了方牌还差一点点的极窄屏（320）再收一收键间距，保证一行排得下 */
+  .header__actions{ gap:6px; }  .nav{ padding:3px; }
   .nav__item{ padding:7px 12px; font-size:13.5px; }
   .hcat__name{ max-width:86px; }
   /* v182：手机上自定义链接也不回第一行了 —— 留在搜索框下面那一行，均分宽度、
@@ -5818,4 +5824,11 @@ body.has-chatdock.is-dock-zoom .to-top{ right:556px; }
 @media (max-width:960px){
   .chat-dock{ display:none; }
   body.has-chatdock .to-top{ right:22px; }
+}
+
+/* v209：320 这类极窄屏，五颗 38px 动作键 + 「壹号栈」还是差 6px。
+   只把键间距从 6 收到 4，键本身不动（38px 是点击热区下限）。 */
+@media (max-width:340px){
+  .header__inner{ padding:7px 6px 7px 10px; }
+  .header__actions{ gap:4px; }
 }
