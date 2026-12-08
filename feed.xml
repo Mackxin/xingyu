@@ -5,9 +5,18 @@
     <link>https://mackxin.github.io/xingyu/</link>
     <description>壹号为栈，随处可归 —— 每天一小条，记录遇见的工具、灵感与小发现，也写点长一点的文章。</description>
     <language>zh-cn</language>
-    <lastBuildDate>Mon, 07 Dec 2026 09:00:00 GMT</lastBuildDate>
+    <lastBuildDate>Tue, 08 Dec 2026 09:00:00 GMT</lastBuildDate>
     <generator>YIHAOZHAN gen-feed</generator>
     <atom:link href="https://mackxin.github.io/xingyu/feed.xml" rel="self" type="application/rss+xml" />
+  <item>
+    <title>重要更新</title>
+    <link>http://yihaozhan.bond</link>
+    <guid isPermaLink="true">http://yihaozhan.bond</guid>
+    <pubDate>Tue, 08 Dec 2026 09:00:00 GMT</pubDate>
+    <description>保存好这域名，再有一个星期网站将迁移到此域名
+现在的这个域名将不在使用
+看到的就是有缘</description>
+  </item>
   <item>
     <title>SimplyKit</title>
     <link>https://simplykit.cn/</link>
@@ -196,14 +205,6 @@ Video DownloadHelper 和 4K Video Downloader 的开源替代品
     <pubDate>Mon, 23 Nov 2026 09:00:00 GMT</pubDate>
     <description>一个在浏览器里直接模拟刺绣/十字绣针法的画板工具 · 数字刺绣打样与图纸预演：动真针前先在网页上画一画，快速验证配色与线条走势 · 低保真像素/复古风创意绘制：不用打开笨重的设计软件，随手涂鸦制作具有织物缝线质感的视觉小元素 · 新手针法学习与认知：在屏幕上直观对比不同针迹的物理呈现效果</description>
     <category>设计</category>
-  </item>
-  <item>
-    <title>拼音注音小助手</title>
-    <link>https://pinyin-annotator.tjsky.net/mini</link>
-    <guid isPermaLink="true">https://pinyin-annotator.tjsky.net/mini</guid>
-    <pubDate>Mon, 23 Nov 2026 09:00:00 GMT</pubDate>
-    <description>给文章加上拼音或注音 · 粘贴或导入文章→一键注音→翻页阅读→打印或导出PDF</description>
-    <category>阅读</category>
   </item>
   </channel>
 </rss>
