@@ -1460,6 +1460,28 @@ html[data-theme="light"] .tl-date{ box-shadow:none; }
   /* 长方形 / 跟随原图这两档在窄屏上给足宽度，别跟正方形一样憋成 220px */
   .hero__portrait--wide,
   .hero__portrait--auto{ width:min(420px,100%); max-width:100%; }
+  /* v210：手机端「后台放了首屏大图」时不要顶在最上面 —— 那张图多是白底横幅
+     （比如公众号关注卡），放最上面会占掉首屏第一屏，把「欢迎来到」挤下去，看着像广告条。
+     挪到按钮下面、限宽居中；顺手去掉 180px 占位下限留下的上下两条淡带。 */
+  .hero__portrait--wide,
+  .hero__portrait--auto{
+    order:0; width:min(340px,100%); margin:4px auto 28px;
+  }
+  .hero__portrait--auto .portrait-inner{ min-height:0; }
+  /* 白底横幅直接躺在浅紫背景上会「平」得像一张广告图；给一点点投影和白色细边，
+     让它像一张被放在页面上的卡片。 */
+  .hero__portrait--wide .portrait-inner,
+  .hero__portrait--auto .portrait-inner{
+    border-color:rgba(255,255,255,.75);
+    box-shadow:0 12px 34px rgba(28,34,70,.10);
+  }
+  /* 徽章（🛰️ 持续更新中）别再压在卡片下沿 —— 卡片挪到下面后，压着像贴在公众号卡上的贴纸，
+     单独飘在卡片和数字之间又像孤零零的一颗。手机上直接不显示：它想说的「更新到哪天」
+     上面那行 eyebrow 里已经有「最后更新 · 日期」了。 */
+  .hero__portrait--wide .portrait-badge,
+  .hero__portrait--auto .portrait-badge{ display:none; }
+  .hero__portrait--wide,
+  .hero__portrait--auto{ margin-bottom:26px; }
   .stats{ grid-template-columns:repeat(2,1fr); }
   .bento__item{ grid-column:span 3; }
   .bento__item:last-child{ grid-column:span 6; }
