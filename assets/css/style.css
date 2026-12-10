@@ -5328,6 +5328,8 @@ html[data-theme="light"] .td-items::before{
   background:var(--glass-2); color:var(--text);
   border:1px solid transparent; outline:none;
   font-size:16px;              /* 低于 16px 时 iOS 一聚焦就把页面放大 */
+  font-family:inherit;         /* v211：别有 input 就掉 Arial */
+  line-height:1.4; caret-color:var(--ink-a1);
   transition:background .18s var(--ease), box-shadow .18s var(--ease);
 }
 .chat-field input:focus, .chat-join input:focus, .chat-input input:focus{
@@ -5356,6 +5358,7 @@ html[data-theme="light"] .td-items::before{
   background:var(--glass); border-radius:var(--r);
   overflow:hidden;
 }
+.chat-list > *{ flex:0 0 auto; }
 .chat-list{
   flex:1 1 auto; min-height:0; overflow-y:auto;
   overscroll-behavior:contain;          /* 滚到底不把整页带着滚 */
@@ -5366,7 +5369,26 @@ html[data-theme="light"] .td-items::before{
 .chat-list::-webkit-scrollbar{ width:6px; }
 .chat-list::-webkit-scrollbar-thumb{ background:var(--glass-hi); border-radius:3px; }
 
-.chat-msg{ display:flex; flex-direction:column; gap:4px; max-width:82%; }
+.chat-msg{
+  display:flex; flex-direction:row; align-items:flex-start; gap:8px;
+  max-width:84%;
+}
+/* v211：头像 + 内容两栏。内容那栏还是「时间 + 气泡」竖排 */
+.chat-msg__col{ display:flex; flex-direction:column; gap:5px; min-width:0; }
+.chat-msg__av{
+  flex:0 0 auto; width:26px; height:26px; margin-top:1px;
+  display:grid; place-items:center;
+  border-radius:9px;
+  font-size:11px; font-weight:700; line-height:1;
+  /* 默认（深色主题）暗底亮字；浅色主题在下面单独给一档，别用同一套 */
+  color:hsl(var(--h, 220) 62% 76%);
+  background:hsl(var(--h, 220) 40% 20%);
+  -webkit-user-select:none; user-select:none;
+}
+html[data-theme="light"] .chat-msg__av{
+  color:hsl(var(--h, 220) 42% 34%);
+  background:hsl(var(--h, 220) 58% 90%);
+}
 /* 新消息淡入 + 上浮一点（v202）。只给「刚插进来的那条」加 is-fresh，
    老消息不重播 —— 否则每次有人说话，整屏消息一起闪一遍。 */
 .chat-msg.is-fresh{ animation:msgIn .28s cubic-bezier(.2, .7, .3, 1) both; }
@@ -5374,7 +5396,8 @@ html[data-theme="light"] .td-items::before{
   from{ opacity:0; transform:translateY(8px); }
   to  { opacity:1; transform:none; }
 }
-.chat-msg.is-mine{ align-self:flex-end; align-items:flex-end; }
+.chat-msg.is-mine{ align-self:flex-end; }
+.chat-msg.is-mine .chat-msg__col{ align-items:flex-end; }
 .chat-msg__meta{ display:flex; align-items:baseline; gap:8px; padding:0 2px; }
 .chat-msg.is-mine .chat-msg__meta{ flex-direction:row-reverse; }
 .chat-msg__who{
@@ -5383,15 +5406,18 @@ html[data-theme="light"] .td-items::before{
 }
 .chat-msg__meta time{ font-size:11px; color:var(--text-mute); opacity:.85; }
 .chat-msg__bubble{
-  padding:9px 13px; border-radius:4px 16px 16px 16px;
+  padding:9px 13px; border-radius:14px;
   background:var(--glass-2); color:var(--text);
-  font-size:15px; line-height:1.6;
+  font-size:14px; line-height:1.6;
   word-break:break-word; overflow-wrap:anywhere;
   white-space:pre-wrap;                 /* 换行保留，但内容是转义过的 */
 }
 .chat-msg.is-mine .chat-msg__bubble{
-  border-radius:16px 4px 16px 16px;
-  background:var(--grad); color:#0a1020; font-weight:500;
+  border-radius:14px;
+  /* 站点的 --grad 是给「按钮」那种小面积用的；铺在一条能到 400px 宽的气泡上，
+     第三档青色会被拉成一条荧光带。气泡只用蓝→紫两档，收得住，也还是品牌色。 */
+  background:linear-gradient(118deg, var(--a1), var(--a2));
+  color:#08101f; font-weight:500;
 }
 .chat-sys{ align-self:center; text-align:center; }
 .chat-sys span{
@@ -5405,13 +5431,16 @@ html[data-theme="light"] .td-items::before{
   background:var(--glass);
 }
 .chat-input input{
-  flex:1 1 auto; min-width:0; height:40px; padding:0 13px;
-  border-radius:99px; border:1px solid transparent; outline:none;
+  flex:1 1 auto; min-width:0; height:40px; padding:0 14px;
+  border-radius:14px; border:1px solid transparent; outline:none;
   background:var(--glass-2); color:var(--text); font-size:16px;
+  /* v211：input 不继承 body 字体，默认会掉到 Arial —— 输入框里的字和气泡里的字
+     长得不一样，光标也跟着对不齐。这里显式继承。caret-color 用品牌色。 */
+  font-family:inherit; line-height:1.4; caret-color:var(--ink-a1);
   transition:background .18s var(--ease), box-shadow .18s var(--ease);
 }
 .chat-send{
-  flex:0 0 auto; width:40px; height:40px; border-radius:50%;
+  flex:0 0 auto; width:40px; height:40px; border-radius:12px;
   border:0; cursor:pointer; display:grid; place-items:center;
   background:var(--grad); color:#0a1020;
   transition:transform .16s var(--ease), filter .16s var(--ease);
@@ -5461,16 +5490,15 @@ html[data-route="chat"] .footer{ display:none; }
   padding:8px 10px 2px; opacity:.9;
 }
 .chat-pad{ flex:1 1 auto; min-height:0; }
-/* 原来试过给消息区顶部加渐隐，想让滚动切边柔一点 —— 结果反而更糊：
-   半透明的第一条和上面的提示行粘成一片，看着像渲染错误。
-   改成在提示行下面压一条极淡的分隔线，把「说明」和「消息」分开，
-   滚动时第一行被线挡住，也就看不出被切了。 */
+/* v211：这条通栏下边线也去掉了 —— 跟浮窗里那行说明同一个理由，
+   一行小字压一条横线，看着像表格行。留白已经够分组。 */
 .chat-hint{
-  border-bottom:1px solid var(--glass-hi);
-  margin-bottom:2px;
+  border-bottom:0;
+  margin-bottom:0;
+  padding:10px 12px 2px;
 }
 .chat-empty{
-  margin:auto; text-align:center; padding:20px 16px;
+  margin:auto; text-align:center; padding:16px 14px;
   display:flex; flex-direction:column; gap:6px;
 }
 .chat-empty b{ font-size:15px; font-weight:600; color:var(--text-dim); }
@@ -5479,6 +5507,8 @@ html[data-route="chat"] .footer{ display:none; }
 /* 连着说的几句：名字只在第一句，后面收紧一点间距，读起来是一段话 */
 .chat-msg.is-chain{ margin-top:-6px; }
 .chat-msg.is-chain .chat-msg__meta{ opacity:0; height:0; overflow:hidden; margin:0; }
+/* 连着说的几句：头像位置留空但不画（占位消失会让气泡左右跳一下） */
+.chat-msg.is-chain .chat-msg__av{ visibility:hidden; }
 .chat-hint{ padding-bottom:10px; }
 
 /* =========================================================
@@ -5498,10 +5528,17 @@ html[data-route="chat"] .footer{ display:none; }
   display:flex; flex-direction:column;
   border-radius:22px; overflow:hidden;
   background:var(--dock-bg);
+  /* v211：顶部一层极淡的品牌色，跟站内卡片一样「有一点光」，不再是纯平色块 */
+  background-image:linear-gradient(180deg, rgba(124,156,255,.07), rgba(124,156,255,0) 150px);
   border:1px solid var(--glass-hi);
-  box-shadow:0 26px 70px rgba(4, 6, 14, .34);
-  -webkit-backdrop-filter:blur(26px) saturate(150%);
-  backdrop-filter:blur(26px) saturate(150%);
+  /* v211：去掉 26px 的大面积投影，改两层小的。
+     大 blur 半径的阴影在页面滚动 / 背景极光动画时每帧都要重绘整块 —— 这是浮窗卡顿的主因之一。 */
+  box-shadow:0 18px 44px rgba(4, 6, 14, .26), 0 2px 8px rgba(4, 6, 14, .14);
+  /* v211：**不再用 backdrop-filter**。底本来就不透明（--dock-bg），这层 26px 模糊
+     看不出任何区别，却要在每一帧把身后整块重算一遍（极光在动 → 永远算不完）。
+     这是「卡顿」最大的一笔，直接删掉。 */
+  /* v211：把这块的重绘范围圈起来 —— 里面的滚动/动画不再牵连整页 */
+  contain:layout paint;
   opacity:0; transform:translateY(14px) scale(.985);
   /* v200：宽高 + 圆角一起过渡，缩小/展开才有「收起来」的连续感，不是啪一下换尺寸。
      这里不能用 --ease（.22,.68 起步太陡，160ms 就到终值，肉眼等于瞬切），
@@ -5591,18 +5628,18 @@ html[data-route="chat"] .footer{ display:none; }
 .chat-dock.is-min.is-pop{ animation:dockPop .58s var(--ease); }
 
 .chat-dock__bar{
-  flex:0 0 auto; display:flex; align-items:center; gap:9px;
-  padding:11px 9px 10px 13px;
+  flex:0 0 auto; display:flex; align-items:center; gap:8px;
+  padding:10px 12px 10px 12px;
   border-bottom:1px solid var(--glass-hi);
 }
 /* 头部左边那颗「缩小」（v200 换掉了原来的气泡图标） */
 .chat-dock__min{
-  flex-shrink:0; width:28px; height:28px; display:grid; place-items:center;
-  border:0; border-radius:9px; cursor:pointer;
-  color:var(--text-mute); background:var(--glass-hi);
+  flex-shrink:0; width:36px; height:36px; display:grid; place-items:center;
+  border:0; border-radius:12px; cursor:pointer;
+  color:var(--text-dim); background:var(--glass);
   transition:color .18s var(--ease), background .18s var(--ease);
 }
-.chat-dock__min:hover{ color:var(--text); background:var(--glass); }
+.chat-dock__min:hover{ color:var(--text); background:var(--glass-hi); }
 .chat-dock__min svg{
   width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:2;
   stroke-linecap:round; stroke-linejoin:round;
@@ -5629,7 +5666,7 @@ html[data-route="chat"] .footer{ display:none; }
 }
 .chat-dock__tt:hover{ background:var(--glass); }
 .chat-dock__tt b{
-  font-size:13.5px; font-weight:650; color:var(--text);
+  font-size:15px; font-weight:650; color:var(--text); letter-spacing:-.01em;
   white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
   max-width:100%;
 }
@@ -5644,7 +5681,7 @@ html[data-route="chat"] .footer{ display:none; }
 .chat-dock.is-room .chat-dock__chev{ transform:rotate(180deg); opacity:.8; }
 .chat-dock__state{
   display:flex; align-items:center; gap:5px; min-width:0;
-  font-size:11px; color:var(--text-mute);
+  font-size:11.5px; color:var(--text-mute);
 }
 .chat-dock__state #chatStatus{
   white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
@@ -5653,8 +5690,8 @@ html[data-route="chat"] .footer{ display:none; }
 /* 「已连接 · 2 人在线」中间那个点：文案收短后少了 broker 名，得自己补一个 */
 .chat-dock__n::before{ content:'·'; margin-right:4px; opacity:.55; }
 .chat-dock__me{
-  flex-shrink:0; max-width:78px; height:26px; padding:0 9px;
-  border-radius:9px; border:0; cursor:pointer;
+  flex-shrink:0; max-width:78px; height:26px; padding:0 10px;
+  border-radius:999px; border:0; cursor:pointer;
   font-family:inherit; font-size:11.5px; color:var(--text-dim);
   background:var(--glass);
   white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
@@ -5662,8 +5699,8 @@ html[data-route="chat"] .footer{ display:none; }
 }
 .chat-dock__me:hover{ color:var(--text); background:var(--glass-hi); }
 .chat-dock__x{
-  flex-shrink:0; width:28px; height:28px; display:grid; place-items:center;
-  border:0; border-radius:9px; cursor:pointer;
+  flex-shrink:0; width:36px; height:36px; display:grid; place-items:center;
+  border:0; border-radius:12px; cursor:pointer;
   color:var(--text-mute); background:none;
   transition:color .18s var(--ease), background .18s var(--ease);
 }
@@ -5687,7 +5724,7 @@ html[data-route="chat"] .footer{ display:none; }
 .chat-dock.is-room .chat-dock__room{
   /* v203：多了「在线成员」一行（标签 + 胶囊 ~54px），300 会差一点点，
      内容被 overflow:hidden 裁掉一条。留到 380，末尾那段是空的，看不出来。 */
-  max-height:380px; opacity:1; pointer-events:auto;
+  max-height:404px; opacity:1; pointer-events:auto;
   border-bottom-width:1px; border-bottom-color:var(--glass-hi);
 }
 .chat-dock__roomIn{
@@ -5705,8 +5742,8 @@ html[data-route="chat"] .footer{ display:none; }
 }
 .dock-room__now{
   display:flex; align-items:center; gap:8px;
-  padding:8px 10px; border-radius:11px;
-  background:var(--glass-hi);
+  padding:9px 12px; border-radius:12px;
+  background:var(--glass);
 }
 .dock-room__code{
   flex:1 1 auto; min-width:0;
@@ -5720,9 +5757,9 @@ html[data-route="chat"] .footer{ display:none; }
 }
 .dock-room__acts{ display:flex; gap:7px; }
 .dock-btn{
-  flex:1 1 0; min-width:0; height:33px; padding:0 9px;
+  flex:1 1 0; min-width:0; height:36px; padding:0 9px;
   display:inline-flex; align-items:center; justify-content:center; gap:5px;
-  border:0; border-radius:10px; cursor:pointer;
+  border:0; border-radius:12px; cursor:pointer;
   font-family:inherit; font-size:12px; font-weight:600;
   color:var(--text-dim); background:var(--glass);
   white-space:nowrap;
@@ -5734,8 +5771,8 @@ html[data-route="chat"] .footer{ display:none; }
 .dock-btn--main:hover{ background:var(--glass); }
 .dock-room__join{ display:flex; gap:7px; }
 .dock-room__join input{
-  flex:1 1 auto; min-width:0; height:33px; padding:0 11px;
-  border-radius:10px; border:1px solid var(--glass-hi);
+  flex:1 1 auto; min-width:0; height:36px; padding:0 12px;
+  border-radius:12px; border:1px solid var(--glass-hi);
   background:var(--glass); color:var(--text);
   font-family:inherit; font-size:12.5px; letter-spacing:.04em;
   transition:border-color .2s var(--ease), background .2s var(--ease);
@@ -5788,22 +5825,39 @@ html[data-route="chat"] .footer{ display:none; }
 }
 .chat-dock__tip{
   flex:0 0 auto; text-align:center;
-  padding:7px 10px 6px;
-  font-size:10.5px; letter-spacing:.02em; color:var(--text-mute);
-  border-bottom:1px solid var(--glass-hi);
+  padding:9px 12px 1px;
+  font-size:11px; letter-spacing:.03em; color:var(--text-mute);
+  /* v211：不再画那条横贯全宽的下边线 —— 一行说明压一条线，
+     看着像表格行。留白就够分组了。 */
+  opacity:.9;
 }
-.chat-dock__body .chat-list{ padding:12px 12px 6px; }
+.chat-dock__body .chat-list{ padding:10px 12px 8px; gap:10px; }
+/* v211：面板抽出来的时候，脚底下那排链接（复制链接 / 清屏 / 换个房间）
+   跟面板里的功能重复，先让位；顶上那行「消息不保存」也一样。
+   不然 560 高的窗口里，面板 400 + 头 56 + 输入 62 + 脚 30 一挤，消息区就没了，
+   空房间的引导文案会被输入框切掉半行。 */
+.chat-dock.is-room .chat-dock__tip,
+.chat-dock.is-room .chat-dock__foot{ display:none; }
+/* 面板里的「当前房间」那块改成紧凑 chip，不再是个跟输入框一样高的大方块 */
+.dock-room__now{ padding:6px 11px; }
+.dock-room__code{ font-size:12.5px; }
 
-.chat-input--dock{ padding:9px; }
-.chat-input--dock input{ height:38px; }
-.chat-input--dock .chat-send{ width:38px; height:38px; }
+.chat-input--dock{ padding:8px 12px 6px; border-top:0; background:none; }
+.chat-input--dock input{
+  height:40px; border-radius:13px; font-size:15px; padding:0 14px;
+  box-shadow:inset 0 0 0 1px var(--glass-hi);
+}
+.chat-input--dock .chat-send{
+  width:40px; height:40px; border-radius:12px;
+}
+.chat-input--dock .chat-send svg{ width:17px; height:17px; }
 
 .chat-dock__foot{
-  flex:0 0 auto; display:flex; align-items:center; gap:6px;
-  padding:0 13px 11px;
-  font-size:11.5px; color:var(--text-mute);
+  flex:0 0 auto; display:flex; align-items:center; gap:8px;
+  padding:2px 14px 11px;
+  font-size:11px; color:var(--text-mute);
 }
-.chat-dock__foot .link-btn{ font-size:11.5px; }
+.chat-dock__foot .link-btn{ font-size:11px; }
 
 /* 顶栏那颗气泡：浮窗开着时点亮，跟整页聊天页里同一个观感 */
 #chatBtn.is-on{ color:var(--text); background:var(--glass-hi); }

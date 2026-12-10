@@ -420,8 +420,11 @@
       if (DK.root) {
         var el = DK.root;
         el.classList.remove('is-pop');
-        void el.offsetWidth;              // 强制重排，动画才能重播
-        el.classList.add('is-pop');
+        /* v211：原来用 `void el.offsetWidth` 强制重排来重播动画 ——
+           那是同步渲染阻塞，来消息的那一帧正好卡住。改成下一帧再加类。 */
+        requestAnimationFrame(function () {
+          el.classList.add('is-pop');
+        });
         clearTimeout(DK.popT);
         DK.popT = setTimeout(function () { el.classList.remove('is-pop'); }, 620);
       }
@@ -481,9 +484,17 @@
     } else {
       meta = '<div class="chat-msg__meta"><time>' + hhmm(m.at) + '</time></div>';
     }
+    /* v211：对方的头像是名字首字的小方牌（颜色跟名字同一套 hue）——
+       站内到处是这种小图标块，只有裸名字的聊天列表看着像半成品。
+       自己这边不加头像：右边那条渐变气泡已经够醒目，再加一颗反而挤。 */
+    var av = m.mine ? '' :
+      '<span class="chat-msg__av" style="--h:' + hue(m.name) + '" aria-hidden="true">' +
+        esc(String(m.name || '匿').slice(0, 1)) + '</span>';
     return '<div class="chat-msg' + (m.mine ? ' is-mine' : '') + (same ? ' is-chain' : '') + '">' +
-      meta +
-      '<div class="chat-msg__bubble">' + esc(m.text).replace(/\n/g, '<br>') + '</div>' +
+      av +
+      '<div class="chat-msg__col">' + meta +
+        '<div class="chat-msg__bubble">' + esc(m.text).replace(/\n/g, '<br>') + '</div>' +
+      '</div>' +
     '</div>';
   }
 
@@ -1091,7 +1102,13 @@
         esc(m.name) + (m.me ? '<i class="chat-mem__tag">我</i>' : '') + '</span>';
     }).join('');
     var nodes = document.querySelectorAll('[data-xy-members]');
-    for (var i = 0; i < nodes.length; i++) nodes[i].innerHTML = html;
+    /* v211：每 4 秒一次的刷新里，名单没变就别重建 DOM ——
+       重建会连带重算房间面板的高度（它是 max-height 过渡的），
+       人数一直不变时白白抖一下，看着就是「卡一下」。 */
+    if (html !== paintMembers.last) {
+      paintMembers.last = html;
+      for (var i = 0; i < nodes.length; i++) nodes[i].innerHTML = html;
+    }
     var cnt = document.getElementById('dockMemN');
     /* 还没连上时只有自己一个 —— 那个 1 是真的，照写 */
     if (cnt) cnt.textContent = list.length;
