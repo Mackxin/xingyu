@@ -1,0 +1,1782 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#05060b">
+<meta name="color-scheme" content="dark light">
+<title>赛博抽烟 · 壹号栈</title>
+<script>
+/* 首帧就定好主题：跟壹号栈主站读同一个 key，避免深色站点点进来先闪一下白 */
+(function () {
+  var t = null;
+  try { t = localStorage.getItem('xingyu.theme.v1'); } catch (e) {}
+  if (!t) { try { var c = localStorage.getItem('xingyu.config.v1'); t = c && JSON.parse(c).themeDefault; } catch (e) {} }
+  if (t !== 'light' && t !== 'dark') t = 'dark';
+  document.documentElement.setAttribute('data-theme', t);
+  document.documentElement.setAttribute('data-xy-theme', t);
+})();
+</script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%237c9cff'/%3E%3Cstop offset='.55' stop-color='%23b47cff'/%3E%3Cstop offset='1' stop-color='%234fe3d0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='9' fill='%230a0c14'/%3E%3Ctext x='16' y='17.5' text-anchor='middle' dominant-baseline='central' font-size='21' font-weight='800' font-family='PingFang SC,Hiragino Sans GB,Microsoft YaHei,sans-serif' fill='url(%23g)'%3E%E6%A0%88%3C/text%3E%3C/svg%3E" />
+<link rel="stylesheet" href="_shell.css">
+<style>
+/* =====================================================================
+   赛博抽烟 · 工具页外壳
+   ---------------------------------------------------------------------
+   画面本身就是一块 canvas（烟 / 烟灰 / 烟雾 / 烟盒 / 打火机），
+   所以这里只做「外面那一层」：站点的底色、字体、圆角、玻璃质感。
+
+   两条硬规则：
+     1. 底色不自己铺 —— body 走 _shell.css 的极光底，canvas 每帧清成透明；
+     2. 深浅色跟站点同步（首帧由 head 里的脚本定，右上角那颗日/月能切）。
+   ===================================================================== */
+*{ margin:0; padding:0; box-sizing:border-box; }
+
+html, body{ height:100%; overflow:hidden; overscroll-behavior:none; }
+
+body{
+  font-family:"PingFang SC","HarmonyOS Sans SC","Hiragino Sans GB","Microsoft YaHei",
+              -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  color:var(--xy-text);
+  -webkit-font-smoothing:antialiased;
+  touch-action:none;
+  user-select:none; -webkit-user-select:none;
+  -webkit-tap-highlight-color:transparent;
+}
+
+#c{
+  position:fixed; inset:0; z-index:1;
+  width:100%; height:100%; display:block;
+  touch-action:none;
+}
+
+/* ---------- 顶栏：返回胶囊（_shell.css 已给样式）+ 居中标题 + 主题键 ---------- */
+.xy-app-bar{
+  position:fixed; z-index:6;
+  top:calc(env(safe-area-inset-top, 0px) + 12px);
+  left:12px; right:12px;
+  display:grid; grid-template-columns:auto 1fr auto;
+  align-items:center; gap:10px;
+  pointer-events:none;
+}
+.xy-app-bar > *{ pointer-events:auto; }
+
+.xy-app-title{
+  text-align:center;
+  font-size:13.5px; font-weight:600; letter-spacing:.14em;
+  color:var(--xy-dim);
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  opacity:.9;
+}
+
+.xy-theme-btn{
+  width:38px; height:38px; flex:none;
+  display:grid; place-items:center;
+  border-radius:12px; cursor:pointer;
+  border:1px solid var(--xy-line);
+  background:var(--xy-panel-2);
+  color:var(--xy-dim);
+  -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px);
+  transition:color .2s var(--xy-ease), background .2s var(--xy-ease), transform .18s var(--xy-ease);
+}
+.xy-theme-btn:hover{ color:var(--xy-text); background:var(--xy-panel); }
+.xy-theme-btn:active{ transform:scale(.94); }
+.xy-theme-btn svg{
+  width:17px; height:17px; fill:none; stroke:currentColor;
+  stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round;
+}
+
+/* ---------- 品牌条 / 提示语 ---------- */
+.brandbar{
+  position:fixed; z-index:4; left:0; right:0;
+  top:calc(env(safe-area-inset-top, 0px) + 62px);
+  text-align:center; pointer-events:none;
+  font-size:12px; letter-spacing:.1em; color:var(--xy-mute);
+}
+.brandbar em{ font-style:normal; opacity:.72; }
+
+.hint{
+  position:fixed; z-index:4; left:0; right:0;
+  bottom:calc(env(safe-area-inset-bottom, 0px) + 112px);
+  text-align:center; pointer-events:none;
+  font-size:12px; letter-spacing:.08em; color:var(--xy-mute);
+  transition:opacity .7s var(--xy-ease);
+}
+.hint.fade{ opacity:0; }
+
+/* ---------- 底部操作条 ---------- */
+.dock{
+  position:fixed; z-index:5; left:0; right:0;
+  bottom:calc(env(safe-area-inset-bottom, 0px) + 20px);
+  display:flex; flex-direction:column; align-items:center; gap:9px;
+}
+.dock__row{
+  display:flex; align-items:center; gap:7px;
+  padding:7px; border-radius:18px;
+  border:1px solid var(--xy-line);
+  background:color-mix(in srgb, var(--xy-bg) 76%, transparent);
+  -webkit-backdrop-filter:blur(18px) saturate(1.4);
+  backdrop-filter:blur(18px) saturate(1.4);
+}
+.dock__note{
+  font-size:10.5px; letter-spacing:.06em;
+  color:var(--xy-mute); opacity:.7;
+}
+
+.btn{
+  width:40px; height:40px; flex:none;
+  display:grid; place-items:center;
+  border-radius:12px; cursor:pointer;
+  border:1px solid transparent; background:transparent;
+  color:var(--xy-dim); padding:0;
+  transition:color .2s var(--xy-ease), background .2s var(--xy-ease),
+             border-color .2s var(--xy-ease), transform .16s var(--xy-ease);
+}
+.btn:hover{ color:var(--xy-text); background:var(--xy-panel); }
+.btn:active{ transform:scale(.92); }
+.btn.on{
+  color:var(--xy-a1);
+  border-color:color-mix(in srgb, var(--xy-a1) 48%, transparent);
+  background:color-mix(in srgb, var(--xy-a1) 13%, transparent);
+}
+.btn svg{
+  width:19px; height:19px; fill:none; stroke:currentColor;
+  stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round;
+}
+.btn .off{ display:none; }
+.btn.muted .on{ display:none; }
+.btn.muted .off{ display:block; }
+
+/* ---------- 遮罩 + 面板 ---------- */
+.scrim{
+  position:fixed; inset:0; z-index:9;
+  background:rgba(4,6,14,.46);
+  opacity:0; pointer-events:none;
+  transition:opacity .26s var(--xy-ease);
+}
+html[data-xy-theme="light"] .scrim{ background:rgba(28,38,68,.22); }
+.scrim.show{ opacity:1; pointer-events:auto; }
+
+.sheet{
+  position:fixed; left:0; right:0; bottom:0; z-index:10;
+  max-height:76vh; display:flex; flex-direction:column;
+  background:color-mix(in srgb, var(--xy-bg) 94%, transparent);
+  -webkit-backdrop-filter:blur(26px) saturate(1.35);
+  backdrop-filter:blur(26px) saturate(1.35);
+  border-top:1px solid var(--xy-line);
+  border-radius:22px 22px 0 0;
+  box-shadow:0 -24px 64px rgba(3,5,12,.46);
+  transform:translateY(105%);
+  transition:transform .34s cubic-bezier(.22,.9,.28,1);
+  padding-bottom:env(safe-area-inset-bottom, 0px);
+}
+html[data-xy-theme="light"] .sheet{ box-shadow:0 -18px 48px rgba(60,80,130,.18); }
+.sheet.show{ transform:translateY(0); }
+
+/* 电脑上是屏幕中间一张卡，不是贴到底边的半屏抽屉 */
+@media (min-width:900px){
+  .sheet{
+    left:50%; right:auto; bottom:28px;
+    width:min(620px, 92vw);
+    border:1px solid var(--xy-line);
+    border-radius:22px;
+    transform:translate(-50%, 110%);
+  }
+  .sheet.show{ transform:translate(-50%, 0); }
+}
+
+.sheet-head{
+  flex:none; display:flex; align-items:center; justify-content:space-between;
+  padding:17px 20px 12px;
+}
+.sheet-title{ font-size:14px; font-weight:600; letter-spacing:.1em; color:var(--xy-dim); }
+.sheet-close{
+  border:1px solid var(--xy-line); background:var(--xy-panel);
+  color:var(--xy-dim); padding:6px 15px; border-radius:10px;
+  font-size:12px; font-family:inherit; cursor:pointer;
+  transition:color .18s var(--xy-ease), background .18s var(--xy-ease);
+}
+.sheet-close:hover{ color:var(--xy-text); background:var(--xy-panel-2); }
+
+.sheet-scroll{
+  overflow-y:auto; -webkit-overflow-scrolling:touch;
+  padding:0 18px 24px;
+}
+
+/* ---------- 选烟 ---------- */
+.brand-grid{ display:grid; grid-template-columns:repeat(4, 1fr); gap:9px; }
+@media (min-width:520px){ .brand-grid{ grid-template-columns:repeat(5, 1fr); } }
+@media (min-width:900px){ .brand-grid{ grid-template-columns:repeat(6, 1fr); } }
+
+.brand-card{
+  display:flex; flex-direction:column; align-items:center; gap:6px;
+  padding:11px 5px 9px; cursor:pointer;
+  border:1px solid var(--xy-line); border-radius:12px;
+  background:var(--xy-panel); font-family:inherit;
+  transition:border-color .18s var(--xy-ease), background .18s var(--xy-ease), transform .15s var(--xy-ease);
+}
+.brand-card:active{ transform:scale(.96); }
+.brand-card.active{
+  border-color:color-mix(in srgb, var(--xy-a1) 55%, transparent);
+  background:color-mix(in srgb, var(--xy-a1) 13%, transparent);
+}
+.mini-cig{
+  display:block; width:13px; height:50px; border-radius:2px;
+  box-shadow:0 2px 6px rgba(0,0,0,.30);
+}
+.brand-name{ font-size:12px; font-weight:600; color:var(--xy-text); }
+.brand-sub{ font-size:10px; color:var(--xy-mute); white-space:nowrap; }
+
+/* ---------- 装备 ---------- */
+.tabs{ display:flex; gap:8px; padding:0 18px 14px; }
+.tab{
+  flex:1; padding:9px; cursor:pointer; font-family:inherit;
+  border:1px solid var(--xy-line); border-radius:10px;
+  background:var(--xy-panel); color:var(--xy-dim); font-size:12.5px;
+  transition:color .18s var(--xy-ease), background .18s var(--xy-ease), border-color .18s var(--xy-ease);
+}
+.tab.active{
+  color:var(--xy-text);
+  background:color-mix(in srgb, var(--xy-a1) 14%, transparent);
+  border-color:color-mix(in srgb, var(--xy-a1) 50%, transparent);
+}
+
+.gear-group{ margin-bottom:19px; }
+.gear-label{ font-size:11px; letter-spacing:.1em; color:var(--xy-mute); margin-bottom:10px; }
+
+.chips{ display:flex; flex-wrap:wrap; gap:8px; }
+.chip{
+  padding:8px 13px; cursor:pointer; font-family:inherit;
+  border:1px solid var(--xy-line); border-radius:10px;
+  background:var(--xy-panel); color:var(--xy-dim); font-size:12.5px;
+  transition:color .18s var(--xy-ease), background .18s var(--xy-ease), border-color .18s var(--xy-ease);
+}
+.chip:hover{ color:var(--xy-text); }
+.chip.active{
+  color:var(--xy-text);
+  background:color-mix(in srgb, var(--xy-a1) 14%, transparent);
+  border-color:color-mix(in srgb, var(--xy-a1) 50%, transparent);
+}
+
+.swatches{ display:flex; flex-wrap:wrap; gap:9px; align-items:center; }
+.swatch{
+  width:30px; height:30px; border-radius:9px; cursor:pointer;
+  border:1px solid var(--xy-line);
+  box-shadow:0 0 0 2px transparent;
+  transition:box-shadow .16s var(--xy-ease), transform .16s var(--xy-ease);
+}
+.swatch:hover{ transform:translateY(-1px); }
+.swatch.active{ box-shadow:0 0 0 2px var(--xy-a1); }
+
+input[type=color]{
+  width:34px; height:30px; padding:2px; cursor:pointer;
+  border:1px solid var(--xy-line); border-radius:9px;
+  background:var(--xy-panel);
+}
+input[type=text]{
+  width:100%; padding:10px 12px; font-family:inherit; font-size:13px;
+  border:1px solid var(--xy-line); border-radius:10px;
+  background:var(--xy-panel); color:var(--xy-text); outline:none;
+  transition:border-color .18s var(--xy-ease);
+}
+input[type=text]:focus{ border-color:color-mix(in srgb, var(--xy-a1) 60%, transparent); }
+input[type=text]::placeholder{ color:var(--xy-mute); }
+
+@media (prefers-reduced-motion: reduce){
+  .sheet, .scrim, .btn, .brand-card, .chip, .tab{ transition:none; }
+}
+</style>
+</head>
+<body class="xy-tool">
+<canvas id="c" aria-label="赛博抽烟模拟画面"></canvas>
+
+<header class="xy-app-bar">
+  <a class="xy-back-pill" href="../../index.html#/nav">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>壹号栈
+  </a>
+  <span class="xy-app-title">赛博抽烟</span>
+  <button class="xy-theme-btn" id="btnTheme" type="button" aria-label="切换深浅色">
+    <svg viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="3.7"/>
+      <path d="M12 3.4v2.1M12 18.5v2.1M3.4 12h2.1M18.5 12h2.1M5.9 5.9l1.5 1.5M16.6 16.6l1.5 1.5M18.1 5.9l-1.5 1.5M7.4 16.6l-1.5 1.5"/>
+    </svg>
+  </button>
+</header>
+
+<div class="brandbar" id="brandbar">中华 · 硬盒 <em>第 1 根</em></div>
+<div class="hint" id="hint">按住屏幕 · 抽一口</div>
+
+<div class="dock">
+  <div class="dock__row">
+    <button class="btn" id="btnAsh" type="button" aria-label="弹烟灰">
+      <svg viewBox="0 0 24 24">
+        <path d="M12 3.5v9"/>
+        <path d="M8.6 9.2 12 12.6l3.4-3.4"/>
+        <path d="M5 19.5h14"/>
+      </svg>
+    </button>
+    <button class="btn" id="btnBrand" type="button" aria-label="选烟">
+      <svg viewBox="0 0 24 24">
+        <rect x="9" y="4" width="6" height="16" rx="1.2"/>
+        <path d="M9 15.5h6"/>
+        <path d="M9 12.5h6"/>
+      </svg>
+    </button>
+    <button class="btn" id="btnGear" type="button" aria-label="装备">
+      <svg viewBox="0 0 24 24">
+        <rect x="5" y="8" width="14" height="11" rx="1.6"/>
+        <path d="M5 11.5h14"/>
+        <path d="M9 8V5.6h6V8"/>
+        <path d="M10.2 14h3.6"/>
+      </svg>
+    </button>
+    <button class="btn on" id="btnSound" type="button" aria-label="声音">
+      <svg class="on" viewBox="0 0 24 24">
+        <path d="M4 9.5h3.2L11.5 6v12L7.2 14.5H4z"/>
+        <path d="M15.2 9.3a4 4 0 0 1 0 5.4"/>
+        <path d="M17.8 6.8a7.5 7.5 0 0 1 0 10.4"/>
+      </svg>
+      <svg class="off" viewBox="0 0 24 24">
+        <path d="M4 9.5h3.2L11.5 6v12L7.2 14.5H4z"/>
+        <path d="M16 9.6l4.2 4.8"/>
+        <path d="M20.2 9.6 16 14.4"/>
+      </svg>
+    </button>
+    <button class="btn" id="btnReset" type="button" aria-label="换一根">
+      <svg viewBox="0 0 24 24">
+        <path d="M4 11.2a8 8 0 1 1 2.6 5.9"/>
+        <path d="M4 5.4v5.8h5.8"/>
+      </svg>
+    </button>
+  </div>
+  <p class="dock__note">模拟动画 · 吸烟有害健康</p>
+</div>
+
+<div class="scrim" id="scrim"></div>
+
+<div class="sheet" id="sheetBrand">
+  <div class="sheet-head">
+    <div class="sheet-title">选一款烟</div>
+    <button class="sheet-close" id="closeBrand" type="button">完成</button>
+  </div>
+  <div class="sheet-scroll"><div class="brand-grid" id="brandGrid"></div></div>
+</div>
+
+<div class="sheet" id="sheetGear">
+  <div class="sheet-head">
+    <div class="sheet-title">装备自由搭配</div>
+    <button class="sheet-close" id="closeGear" type="button">完成</button>
+  </div>
+  <div class="tabs">
+    <button class="tab active" data-tab="pack" type="button">烟盒</button>
+    <button class="tab" data-tab="lighter" type="button">打火机</button>
+  </div>
+  <div class="sheet-scroll" id="gearBody"></div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  // ============ 基础引用 ============
+  const cvs = document.getElementById('c');
+  const ctx = cvs.getContext('2d');
+  const hintEl = document.getElementById('hint');
+  const brandbarEl = document.getElementById('brandbar');
+  const btnAsh = document.getElementById('btnAsh');
+  const btnSound = document.getElementById('btnSound');
+  const btnReset = document.getElementById('btnReset');
+  const btnBrand = document.getElementById('btnBrand');
+  const btnGear = document.getElementById('btnGear');
+  const scrim = document.getElementById('scrim');
+  const sheetBrand = document.getElementById('sheetBrand');
+  const sheetGear = document.getElementById('sheetGear');
+  const brandGrid = document.getElementById('brandGrid');
+  const gearBody = document.getElementById('gearBody');
+
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  const TAU = Math.PI * 2;
+
+  // ============ 品牌库 ============
+  // 颜色是风格化视觉设定，用于模拟不同牌子的外观，不代表精确包装复刻。
+  const BRANDS = [
+    { name:'中华',     sub:'硬盒',   spec:'regular', paper:'#fdfaf3', filter:'#c4292f', ring:'#e9c46a', box:'#c41427', box2:'#f2d27a', pack:'hard' },
+    { name:'玉溪',     sub:'硬盒',   spec:'regular', paper:'#fdfbf2', filter:'#2b7a4b', ring:'#d9c48a', box:'#167a4b', box2:'#f0e2bd', pack:'hard' },
+    { name:'黄鹤楼',   sub:'软包',   spec:'regular', paper:'#fdfaf1', filter:'#b8912f', ring:'#f3dfa6', box:'#c69a23', box2:'#f6e9c4', pack:'soft' },
+    { name:'利群',     sub:'硬盒',   spec:'regular', paper:'#fdfbf4', filter:'#2e6da4', ring:'#d9e2ee', box:'#1f5f96', box2:'#dbe9f4', pack:'hard' },
+    { name:'云烟',     sub:'硬盒',   spec:'regular', paper:'#fdfaf3', filter:'#b8262c', ring:'#e8cf8d', box:'#a51b24', box2:'#eddaae', pack:'hard' },
+    { name:'芙蓉王',   sub:'硬盒',   spec:'regular', paper:'#fdfaf2', filter:'#c9a227', ring:'#f4e2ad', box:'#bd8f18', box2:'#f7e9bd', pack:'hard' },
+    { name:'红塔山',   sub:'硬盒',   spec:'regular', paper:'#fdfaf2', filter:'#c62b2b', ring:'#e5d6b0', box:'#b21f24', box2:'#e9dcc0', pack:'hard' },
+    { name:'南京',     sub:'细支',   spec:'slim',    paper:'#fffaf2', filter:'#1d4f91', ring:'#e8d9b5', box:'#153d78', box2:'#e8dbc1', pack:'slim' },
+    { name:'贵烟',     sub:'硬盒',   spec:'regular', paper:'#fdfaf0', filter:'#7a4a2b', ring:'#e7d3a6', box:'#6d4022', box2:'#e6d5b3', pack:'hard' },
+    { name:'钻石',     sub:'硬盒',   spec:'regular', paper:'#fdfaf1', filter:'#3c6fa8', ring:'#dfe8f2', box:'#2b5a8c', box2:'#dfeaf5', pack:'hard' },
+    { name:'黄山',     sub:'软包',   spec:'regular', paper:'#fdfaf1', filter:'#3a7a53', ring:'#e6dfb6', box:'#2c6b47', box2:'#e7e0bd', pack:'soft' },
+    { name:'双喜',     sub:'硬盒',   spec:'regular', paper:'#fdfaf2', filter:'#c42630', ring:'#f1d9a0', box:'#b31d2a', box2:'#f2dfa9', pack:'hard' },
+    { name:'娇子',     sub:'细支',   spec:'slim',    paper:'#fffaf3', filter:'#9b2e6a', ring:'#f0d4e2', box:'#842655', box2:'#f0d8e5', pack:'slim' },
+    { name:'延安',     sub:'硬盒',   spec:'regular', paper:'#fdfaf1', filter:'#b52b2b', ring:'#e8d3a5', box:'#9d2020', box2:'#e8d7ae', pack:'hard' },
+    { name:'泰山',     sub:'细支',   spec:'slim',    paper:'#fffaf2', filter:'#2f6b8f', ring:'#dfe9ef', box:'#255677', box2:'#e1ebf1', pack:'slim' },
+    { name:'宽窄',     sub:'中支',   spec:'mid',     paper:'#fdfaf1', filter:'#6b4a2e', ring:'#e9dcc2', box:'#5a3d26', box2:'#ece0cb', pack:'hard' },
+    { name:'和天下',   sub:'软包',   spec:'regular', paper:'#fdfaf2', filter:'#3a3f46', ring:'#d9dde2', box:'#262b31', box2:'#dce1e7', pack:'soft' },
+    { name:'万宝路',   sub:'硬盒',   spec:'regular', paper:'#fdfaf2', filter:'#d42b2b', ring:'#f4e4c4', box:'#c21e24', box2:'#f6e9cf', pack:'hard' },
+    { name:'骆驼',     sub:'软包',   spec:'regular', paper:'#fdfaf2', filter:'#c9a86a', ring:'#eee1c7', box:'#b99a63', box2:'#f0e6d0', pack:'soft' },
+    { name:'柔和七星', sub:'硬盒',   spec:'regular', paper:'#fdfaf2', filter:'#2b8a8f', ring:'#d9ecee', box:'#1f767b', box2:'#dceef0', pack:'hard' },
+    { name:'555',      sub:'硬盒',   spec:'regular', paper:'#fdfaf2', filter:'#2b4c8f', ring:'#dbe3f2', box:'#1e3c78', box2:'#dee6f4', pack:'hard' },
+    { name:'肯特',     sub:'细支',   spec:'slim',    paper:'#fffaf3', filter:'#4a8a5c', ring:'#dff0e4', box:'#37754a', box2:'#e2f1e6', pack:'slim' },
+    { name:'登喜路',   sub:'硬盒',   spec:'regular', paper:'#fdfaf1', filter:'#8a6b3d', ring:'#e8dcc0', box:'#6f5530', box2:'#eae0c8', pack:'hard' },
+    { name:'大卫杜夫', sub:'细支',   spec:'slim',    paper:'#fffcf4', filter:'#2f4a5e', ring:'#e0e7ec', box:'#22384a', box2:'#e3eaf0', pack:'slim' }
+  ];
+
+  const SPEC = {
+    regular: { w:1,    f:1,    l:1    },
+    mid:     { w:0.90, f:0.96, l:0.97 },
+    slim:    { w:0.76, f:0.92, l:1.06 }
+  };
+
+  // hex 明暗调整：amt < 0 变暗，amt > 0 变白
+  function shade(hex, amt) {
+    const n = parseInt(hex.slice(1), 16);
+    let r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+    if (amt < 0) {
+      const k = 1 + amt;
+      r *= k; g *= k; b *= k;
+    } else {
+      r += (255 - r) * amt; g += (255 - g) * amt; b += (255 - b) * amt;
+    }
+    return 'rgb(' + Math.round(r) + ',' + Math.round(g) + ',' + Math.round(b) + ')';
+  }
+
+  // ============ 布局参数（随屏幕缩放）============
+  let W = 0, H = 0, DPR = 1, S = 1;
+  let bottomY = 0;      // 香烟底部 y
+  let cigW = 46;        // 香烟直径
+  let maxBody = 400;    // 纸+滤嘴最大长度
+  let filterLen = 96;   // 滤嘴长度
+  let ashMax = 132;     // 烟灰可堆积的最大长度
+
+  // ============ 香烟状态 ============
+  const st = {
+    body: 0,      // 纸+滤嘴长度（含滤嘴）
+    ash: 0,       // 烟灰长度
+    heat: 0.25,   // 燃烧热度 0..1
+    puff: 0,      // 抽吸强度（平滑值）0..1
+    held: false,  // 是否按住
+    spent: false, // 是否抽完
+    autoPending: false,
+    count: 1      // 第几根
+  };
+
+  // ============ 装备状态 ============
+  let brandIndex = 0;
+  let packType = null;      // null 表示跟随品牌，可设为 hard/soft/slim
+  let packColor = null;     // null 表示跟随品牌
+  let packText = '';        // 盒面自定义文字
+  let lighterType = 'flip'; // flip 砂轮 / press 按压 / electric 电子
+  let lighterColor = '#c9a24a';
+  let lighterFlame = 0;     // 点火火焰强度
+  let lighterLid = 0;       // 翻盖开合
+  let packBump = 0;         // 烟盒取烟动效
+
+  const brand = () => BRANDS[brandIndex];
+  const activePackType = () => packType || brand().pack;
+  const activePackColor = () => packColor || brand().box;
+
+  const particles = []; // 烟雾
+  const debris = [];    // 掉落的烟灰碎屑
+  const embers = [];    // 火星
+  const blocks = [];    // 脱落的整段烟灰
+
+  // ============ 资源缓存 ============
+  /* v212：不再自己铺一层粉色底 —— 现在它是站点里的一个工具页，底色跟站点一致
+     （深色玻璃 + 极光），这里只留一圈很淡的聚焦光，把烟身那一带托起来。 */
+  let spot = null;
+  let darkUI = true;
+  let noisePat = null;
+  let smokeSprite = null;
+  const paperLines = [0.09, 0.22, 0.36, 0.51, 0.66, 0.81, 0.93];
+  let inited = false;
+
+  // ============ 尺寸 / 布局 ============
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = cvs.clientWidth || window.innerWidth;
+    H = cvs.clientHeight || window.innerHeight;
+    cvs.width = Math.round(W * DPR);
+    cvs.height = Math.round(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    layout();
+  }
+
+  function layout() {
+    const spec = SPEC[brand().spec];
+    /* v212：电脑端原来放到 1.35 倍，1280 宽的窗口里烟身顶到画面最上沿，
+       一根细长条占满整屏，看着像截错了图。收到 1.10 倍封顶。 */
+    const wide = W > 620 ? Math.min(1.10, W / 1180) : 1;
+    S = clamp(H / 860, 0.66, 1.12) * wide;
+    cigW = 45 * S * spec.w;
+    filterLen = 100 * S * spec.f;
+    bottomY = H - 156;
+    // 桌面宽屏适度放大，同时保证烟身+烟灰不越出画面
+    const available = bottomY - 92;
+    ashMax = Math.min(238 * S * spec.w, available * 0.42);
+    maxBody = Math.min(430 * S * spec.l, available * 0.58);
+
+    if (!inited) {
+      // 初始状态：已抽掉小半根，烟灰堆得较高（贴近参考图）
+      st.body = Math.min(268 * S * spec.l, maxBody);
+      st.ash = 162 * S * spec.w;
+      inited = true;
+    } else {
+      st.body = clamp(st.body, filterLen + 14 * S, maxBody);
+      st.ash = clamp(st.ash, 0, ashMax);
+    }
+
+    spot = ctx.createRadialGradient(W * 0.5, H * 0.42, 10, W * 0.5, H * 0.48, Math.max(W, H) * 0.74);
+    if (darkUI) {
+      spot.addColorStop(0,   'rgba(124,156,255,.13)');
+      spot.addColorStop(0.5, 'rgba(180,124,255,.06)');
+      spot.addColorStop(1,   'rgba(5,6,11,0)');
+    } else {
+      spot.addColorStop(0,    'rgba(255,255,255,.78)');
+      spot.addColorStop(0.55, 'rgba(255,255,255,.34)');
+      spot.addColorStop(1,    'rgba(255,255,255,0)');
+    }
+  }
+
+  // ============ 纹理生成 ============
+  function makeNoisePattern() {
+    const size = 128;
+    const c = document.createElement('canvas');
+    c.width = c.height = size;
+    const g = c.getContext('2d');
+    g.fillStyle = '#8e8a87';
+    g.fillRect(0, 0, size, size);
+    for (let i = 0; i < 3000; i++) {
+      const x = Math.random() * size;
+      const y = Math.random() * size;
+      const r = Math.random() * 2.2 + 0.35;
+      const v = Math.random();
+      if (v < 0.34) g.fillStyle = 'rgba(38,35,33,' + (0.28 + Math.random() * 0.55).toFixed(2) + ')';
+      else if (v < 0.80) g.fillStyle = 'rgba(110,106,103,' + (0.22 + Math.random() * 0.40).toFixed(2) + ')';
+      else g.fillStyle = 'rgba(206,203,199,' + (0.08 + Math.random() * 0.16).toFixed(2) + ')';
+      g.beginPath();
+      g.arc(x, y, r, 0, TAU);
+      g.fill();
+    }
+    return ctx.createPattern(c, 'repeat');
+  }
+
+  function makeSmokeSprite() {
+    const s = 128;
+    const c = document.createElement('canvas');
+    c.width = c.height = s;
+    const g = c.getContext('2d');
+    const rg = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+    rg.addColorStop(0,    'rgba(170,164,174,0.40)');
+    rg.addColorStop(0.26, 'rgba(176,170,180,0.22)');
+    rg.addColorStop(0.56, 'rgba(184,178,188,0.08)');
+    rg.addColorStop(0.80, 'rgba(192,186,196,0.025)');
+    rg.addColorStop(1,    'rgba(198,192,202,0)');
+    g.fillStyle = rg;
+    g.fillRect(0, 0, s, s);
+    return c;
+  }
+
+  // ============ 几何计算 ============
+  function geo() {
+    const ashL = Math.min(st.ash, ashMax);
+    const bodyL = st.body;
+    const burnY = bottomY - bodyL;   // 燃烧点（纸的顶端）
+    const topY = burnY - ashL;       // 烟灰顶端
+    return { ashL, bodyL, burnY, topY };
+  }
+
+  // ============ 交互 ============
+  function startPuff() {
+    if (st.spent) return;
+    st.held = true;
+    hintEl.classList.add('fade');
+    ensureAudio();
+  }
+  function stopPuff() {
+    if (!st.held) return;
+    st.held = false;
+    // 松手吐一股浓烟
+    const g = geo();
+    for (let i = 0; i < 14; i++) {
+      particles.push(makeSmokeParticle(
+        W / 2 + rand(-cigW * 0.3, cigW * 0.3),
+        g.topY + rand(-4 * S, 14 * S),
+        1.7
+      ));
+    }
+  }
+
+  function hitRect(r, x, y) {
+    return x >= r.x - 8 * S && x <= r.x + r.w + 10 * S &&
+           y >= r.y - 18 * S && y <= r.y + r.h + 10 * S;
+  }
+
+  function takeFromPack() {
+    packBump = 1;
+    nextCigarette();
+  }
+
+  function lightUp() {
+    lighterFlame = 1;
+    lighterLid = 1;
+    ensureAudio();
+  }
+
+  window.addEventListener('pointerdown', function (e) {
+    if (e.target.closest('button') || e.target.closest('.sheet') || e.target.closest('.scrim')) return;
+    e.preventDefault();
+    const rects = gearRects();
+    if (hitRect(rects.pack, e.clientX, e.clientY)) { takeFromPack(); return; }
+    if (hitRect(rects.lighter, e.clientX, e.clientY)) { lightUp(); return; }
+    startPuff();
+  }, { passive: false });
+
+  window.addEventListener('pointerup', stopPuff);
+  window.addEventListener('pointercancel', stopPuff);
+  window.addEventListener('blur', stopPuff);
+
+  btnAsh.addEventListener('click', function (e) {
+    e.stopPropagation();
+    dropAsh();
+  });
+  btnReset.addEventListener('click', function (e) {
+    e.stopPropagation();
+    nextCigarette();
+  });
+  btnSound.addEventListener('click', function (e) {
+    e.stopPropagation();
+    soundOn = !soundOn;
+    btnSound.classList.toggle('on', soundOn);
+    btnSound.classList.toggle('muted', !soundOn);
+    if (soundOn) ensureAudio();
+    else if (gainNode && ac) gainNode.gain.setTargetAtTime(0, ac.currentTime, 0.05);
+    saveSmoke();
+  });
+
+  function resetCigarette() {
+    st.body = maxBody;
+    st.ash = 0;
+    st.spent = false;
+    st.heat = 0.22;
+    st.autoPending = false;
+    particles.length = 0;
+    debris.length = 0;
+    embers.length = 0;
+    blocks.length = 0;
+    hintEl.classList.remove('fade');
+    hintEl.textContent = '按住屏幕 · 抽一口';
+  }
+
+  function nextCigarette() {
+    st.count += 1;
+    resetCigarette();
+    updateBrandbar();
+  }
+
+  function updateBrandbar() {
+    brandbarEl.textContent = brand().name + ' · ' + activePackTypeLabel() + ' ';
+    const em = document.createElement('em');
+    em.textContent = '第 ' + st.count + ' 根';
+    brandbarEl.appendChild(em);
+    saveSmoke();
+  }
+
+  function activePackTypeLabel() {
+    const map = { hard:'硬盒', soft:'软包', slim:'细支盒' };
+    return map[activePackType()] || '硬盒';
+  }
+
+  // ============ 面板 ============
+  function openSheet(which) {
+    stopPuff();
+    scrim.classList.add('show');
+    (which === 'brand' ? sheetBrand : sheetGear).classList.add('show');
+  }
+  function closeSheets() {
+    scrim.classList.remove('show');
+    sheetBrand.classList.remove('show');
+    sheetGear.classList.remove('show');
+  }
+  btnBrand.addEventListener('click', function (e) {
+    e.stopPropagation();
+    renderBrandGrid();
+    openSheet('brand');
+  });
+  btnGear.addEventListener('click', function (e) {
+    e.stopPropagation();
+    renderGear();
+    openSheet('gear');
+  });
+  document.getElementById('closeBrand').addEventListener('click', closeSheets);
+  document.getElementById('closeGear').addEventListener('click', closeSheets);
+  scrim.addEventListener('click', closeSheets);
+
+  function makeGroup(label) {
+    const box = document.createElement('div');
+    box.className = 'gear-group';
+    const title = document.createElement('div');
+    title.className = 'gear-label';
+    title.textContent = label;
+    box.appendChild(title);
+    return box;
+  }
+
+  function makeChips(items, activeId, onPick) {
+    const row = document.createElement('div');
+    row.className = 'chips';
+    items.forEach(function (it) {
+      const b = document.createElement('button');
+      b.className = 'chip' + (it.id === activeId ? ' active' : '');
+      b.textContent = it.name;
+      b.addEventListener('click', function () {
+        onPick(it.id);
+        renderGear();
+        updateBrandbar();
+      });
+      row.appendChild(b);
+    });
+    return row;
+  }
+
+  function makeSwatches(colors, activeColor, onPick) {
+    const row = document.createElement('div');
+    row.className = 'swatches';
+    colors.forEach(function (c) {
+      const b = document.createElement('button');
+      b.className = 'swatch' + (c.toLowerCase() === String(activeColor).toLowerCase() ? ' active' : '');
+      b.style.background = c;
+      b.setAttribute('aria-label', c);
+      b.addEventListener('click', function () {
+        onPick(c);
+        renderGear();
+      });
+      row.appendChild(b);
+    });
+    const custom = document.createElement('input');
+    custom.type = 'color';
+    custom.value = /^#[0-9a-f]{6}$/i.test(activeColor) ? activeColor : '#c9a24a';
+    custom.addEventListener('input', function () {
+      onPick(custom.value);
+      gearBody.querySelectorAll('.swatch').forEach(function (s) { s.classList.remove('active'); });
+    });
+    row.appendChild(custom);
+    return row;
+  }
+
+  function makeText(value, onInput) {
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.maxLength = 8;
+    input.placeholder = '留空则显示品牌名';
+    input.value = value || '';
+    input.addEventListener('input', function () { onInput(input.value); saveSmoke(); });
+    return input;
+  }
+
+  let gearTab = 'pack';
+  const PACK_TYPES = [
+    { id:'hard', name:'硬盒' }, { id:'soft', name:'软包' }, { id:'slim', name:'细支盒' }
+  ];
+  const LIGHTER_TYPES = [
+    { id:'flip', name:'砂轮翻盖' }, { id:'press', name:'按压式' }, { id:'electric', name:'电子式' }
+  ];
+  const PACK_COLORS = ['#c41427','#167a4b','#1f5f96','#6d4022','#262b31','#842655','#b99a63','#f0e6d0'];
+  const LIGHTER_COLORS = ['#c9a24a','#2c2c2e','#b21f24','#1f5f96','#3c8c6a','#e8e2da','#8a6b3d','#842655'];
+
+  document.querySelectorAll('.tab').forEach(function (tab) {
+    tab.addEventListener('click', function () {
+      gearTab = tab.dataset.tab;
+      document.querySelectorAll('.tab').forEach(function (t) {
+        t.classList.toggle('active', t === tab);
+      });
+      renderGear();
+    });
+  });
+
+  function renderBrandGrid() {
+    brandGrid.textContent = '';
+    BRANDS.forEach(function (b, i) {
+      const card = document.createElement('button');
+      card.className = 'brand-card' + (i === brandIndex ? ' active' : '');
+      const mini = document.createElement('span');
+      mini.className = 'mini-cig';
+      mini.style.background = 'linear-gradient(to top, ' + shade(b.filter, -0.32) + ' 0 30%, ' +
+        b.filter + ' 30% 33%, ' + b.paper + ' 33% 100%)';
+      const nm = document.createElement('span');
+      nm.className = 'brand-name';
+      nm.textContent = b.name;
+      const sb = document.createElement('span');
+      sb.className = 'brand-sub';
+      sb.textContent = b.sub;
+      card.append(mini, nm, sb);
+      card.addEventListener('click', function () {
+        brandIndex = i;
+        packType = null;
+        packColor = null;
+        packText = '';
+        layout();
+        resetCigarette();
+        renderBrandGrid();
+        updateBrandbar();
+        closeSheets();
+      });
+      brandGrid.appendChild(card);
+    });
+  }
+
+  function renderGear() {
+    gearBody.textContent = '';
+    if (gearTab === 'pack') {
+      let g = makeGroup('包装盒型');
+      g.appendChild(makeChips(PACK_TYPES, activePackType(), function (id) { packType = id; }));
+      gearBody.appendChild(g);
+
+      g = makeGroup('盒身配色');
+      g.appendChild(makeSwatches(PACK_COLORS, activePackColor(), function (c) { packColor = c; }));
+      gearBody.appendChild(g);
+
+      g = makeGroup('盒面文字');
+      g.appendChild(makeText(packText, function (v) { packText = v; }));
+      gearBody.appendChild(g);
+
+      g = makeGroup('点击画面左下角的烟盒即可取新烟');
+      gearBody.appendChild(g);
+    } else {
+      let g = makeGroup('打火机类型');
+      g.appendChild(makeChips(LIGHTER_TYPES, lighterType, function (id) { lighterType = id; }));
+      gearBody.appendChild(g);
+
+      g = makeGroup('打火机颜色');
+      g.appendChild(makeSwatches(LIGHTER_COLORS, lighterColor, function (c) { lighterColor = c; }));
+      gearBody.appendChild(g);
+
+      g = makeGroup('点击画面右下角的打火机即可点火');
+      gearBody.appendChild(g);
+    }
+  }
+
+  // ============ 烟灰掉落 ============
+  function dropAsh() {
+    const g = geo();
+    if (g.ashL < 14 * S) return;
+
+    // 整段烟灰脱落成一块
+    blocks.push({
+      x: W / 2,
+      y: g.topY,
+      w: cigW,
+      len: g.ashL * 0.82,
+      vx: rand(-4, 4) * S,
+      vy: rand(4, 16) * S,
+      rot: 0,
+      vr: rand(-0.26, 0.26) * S,
+      t: 0,
+      life: 1.08
+    });
+
+    // 少量碎屑
+    const pieces = Math.round(g.ashL / 11);
+    for (let i = 0; i < pieces; i++) {
+      debris.push({
+        x: W / 2 + rand(-cigW * 0.5, cigW * 0.5),
+        y: g.topY + rand(0, g.ashL),
+        vx: rand(-18, 18) * S,
+        vy: rand(-12, 18) * S,
+        r: rand(0.9, 2.4) * S,
+        w: rand(2.5, 5) * S,
+        a: rand(0.25, 0.6),
+        t: 0,
+        life: rand(1.1, 2.0),
+        rot: rand(0, TAU),
+        vr: rand(-4, 4)
+      });
+    }
+    // 脱落时底部仍留一层薄灰
+    st.ash = g.ashL * 0.18;
+  }
+
+  // ============ 音频（白噪声燃烧声）============
+  let ac = null, gainNode = null, soundOn = true;
+  function ensureAudio() {
+    if (ac || !soundOn) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    try {
+      ac = new AC();
+      const len = Math.floor(ac.sampleRate * 2);
+      const buf = ac.createBuffer(1, len, ac.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * 0.6;
+      const src = ac.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      const bp = ac.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 1250;
+      bp.Q.value = 0.75;
+      gainNode = ac.createGain();
+      gainNode.gain.value = 0;
+      src.connect(bp);
+      bp.connect(gainNode);
+      gainNode.connect(ac.destination);
+      src.start();
+    } catch (err) { /* 忽略 */ }
+  }
+
+  // ============ 粒子 ============
+  function makeSmokeParticle(x, y, intensity) {
+    const k = intensity || 1;
+    return {
+      x: x,
+      y: y,
+      vx: rand(-16, 16) * S * k,
+      vy: -rand(18, 48) * S * k,
+      r: rand(3, 8) * S * k,
+      gr: rand(9, 22) * S,
+      a: rand(0.045, 0.10) * Math.min(1.4, k),
+      t: 0,
+      life: rand(1.9, 3.4),
+      ph: rand(0, TAU),
+      sp: rand(-0.6, 0.6)
+    };
+  }
+
+  let smokeAcc = 0;
+  function emitSmoke(dt) {
+    if (st.spent) return;
+    const g = geo();
+    const rate = st.held ? (120 + 90 * st.puff) : 4;   // 每秒粒子数
+    smokeAcc += rate * dt;
+    const n = Math.floor(smokeAcc);
+    smokeAcc -= n;
+    for (let i = 0; i < n; i++) {
+      const k = st.held ? 1.45 : 0.5;
+      particles.push(makeSmokeParticle(
+        W / 2 + rand(-cigW * 0.44, cigW * 0.44),
+        g.topY + rand(-6 * S, 22 * S),
+        k
+      ));
+    }
+    if (particles.length > 520) particles.splice(0, particles.length - 520);
+  }
+
+  function emitEmbers(dt) {
+    if (!st.held) return;
+    if (Math.random() < dt * (6 + 14 * st.puff)) {
+      const g = geo();
+      embers.push({
+        x: W / 2 + rand(-cigW * 0.42, cigW * 0.42),
+        y: g.burnY + rand(-3 * S, 3 * S),
+        vx: rand(-26, 26) * S,
+        vy: -rand(30, 80) * S,
+        r: rand(0.9, 2.2) * S,
+        t: 0,
+        life: rand(0.5, 1.1)
+      });
+    }
+  }
+
+  function updateParticles(dt) {
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.t += dt;
+      if (p.t >= p.life) { particles.splice(i, 1); continue; }
+      p.vy -= 5 * dt * S;
+      p.vx += Math.sin(p.t * 1.9 + p.ph) * 19 * dt * S + 6 * dt * S;
+      p.vx *= 1 - 0.55 * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.r += p.gr * dt;
+      p.ph += p.sp * dt;
+    }
+
+    for (let i = embers.length - 1; i >= 0; i--) {
+      const e = embers[i];
+      e.t += dt;
+      if (e.t >= e.life) { embers.splice(i, 1); continue; }
+      e.vy += 40 * dt * S;
+      e.vx *= 1 - 1.2 * dt;
+      e.x += e.vx * dt;
+      e.y += e.vy * dt;
+    }
+
+    for (let i = debris.length - 1; i >= 0; i--) {
+      const d = debris[i];
+      d.t += dt;
+      if (d.t >= d.life) { debris.splice(i, 1); continue; }
+      d.vy += 320 * dt * S;
+      d.x += d.vx * dt;
+      d.y += d.vy * dt;
+      d.rot += d.vr * dt;
+    }
+
+    for (let i = blocks.length - 1; i >= 0; i--) {
+      const b = blocks[i];
+      b.t += dt;
+      if (b.t >= b.life || b.y > H + 120) { blocks.splice(i, 1); continue; }
+      b.vy += 720 * dt * S;
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      b.rot += b.vr * dt;
+    }
+  }
+
+  // ============ 主逻辑 ============
+  const minBody = () => filterLen + 16 * S;
+
+  function update(dt) {
+    // 装备动效衰减
+    lighterFlame = Math.max(0, lighterFlame - dt * 0.72);
+    lighterLid = Math.max(0, lighterLid - dt * 0.30);
+    packBump = Math.max(0, packBump - dt * 3.6);
+
+    // 抽吸强度平滑
+    const target = (st.held && !st.spent) ? 1 : 0;
+    st.puff += (target - st.puff) * Math.min(1, dt * 9);
+
+    // 燃烧
+    if (st.held && !st.spent) {
+      const burn = (12 + 22 * st.puff) * S * dt;  // px/s
+      st.body -= burn;
+      st.ash += burn * 0.94;
+      if (st.body <= minBody()) {
+        st.body = minBody();
+        st.spent = true;
+        st.held = false;
+        hintEl.classList.remove('fade');
+        hintEl.textContent = '这根抽完了 · 马上来一根';
+        if (!st.autoPending) {
+          st.autoPending = true;
+          setTimeout(function () {
+            if (st.spent) nextCigarette();
+          }, 1700);
+        }
+      }
+      if (st.ash >= ashMax) dropAsh();
+    }
+
+    // 热度
+    const heatTarget = st.spent ? 0 : (st.held ? 1 : 0.45);
+    st.heat += (heatTarget - st.heat) * Math.min(1, dt * (st.spent ? 3.2 : 5.5));
+
+    // 声音
+    if (gainNode && ac && soundOn) {
+      gainNode.gain.setTargetAtTime(st.puff * 0.055, ac.currentTime, 0.09);
+    }
+
+    emitSmoke(dt);
+    emitEmbers(dt);
+    updateParticles(dt);
+  }
+
+  // ============ 渲染 ============
+  function render(now) {
+    const t = now * 0.001;
+    // 每帧重置变换，防止任何 save/restore 不配对造成累积偏移
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    const g = geo();
+    const cx = W / 2 + Math.sin(t * 1.1) * 0.5;  // 极轻微晃动
+
+    // 背景：清成透明，底色交给页面（跟站点同底），只补那圈聚焦光
+    ctx.clearRect(0, 0, W, H);
+    if (spot) { ctx.fillStyle = spot; ctx.fillRect(0, 0, W, H); }
+
+    drawPack(t);
+    drawLighter(t);
+    drawCigarette(cx, g, t);
+    drawBlocks();
+    drawFlame(cx, g, t);
+    drawCharTop(cx, g);
+    drawEmbers();
+    drawSmoke();
+    drawDebris();
+  }
+
+  // --- 香烟本体 ---
+  function drawCigarette(cx, g, t) {
+    const w = cigW;
+    const hw = w / 2;
+    const paperTop = g.burnY;
+    const filterTop = bottomY - filterLen;
+
+    // ---- 白纸卷 ----
+    ctx.save();
+    ctx.shadowColor = darkUI ? 'rgba(0,0,0,.62)' : 'rgba(150,118,132,.24)';
+    ctx.shadowBlur = 30 * S;
+    ctx.shadowOffsetY = 12 * S;
+    const paper = brand().paper;
+    const pg = ctx.createLinearGradient(cx - hw, 0, cx + hw, 0);
+    pg.addColorStop(0,    shade(paper, -0.24));
+    pg.addColorStop(0.06, shade(paper, -0.15));
+    pg.addColorStop(0.20, shade(paper, -0.05));
+    pg.addColorStop(0.42, shade(paper, 0.04));
+    pg.addColorStop(0.60, paper);
+    pg.addColorStop(0.82, shade(paper, -0.10));
+    pg.addColorStop(1,    shade(paper, -0.25));
+    ctx.fillStyle = pg;
+    ctx.fillRect(cx - hw, paperTop, w, filterTop - paperTop + 2 * S);
+    ctx.restore();
+
+    // 纸纹（竖向细线）
+    ctx.save();
+    ctx.globalAlpha = 0.045;
+    ctx.strokeStyle = '#8a7f76';
+    ctx.lineWidth = 0.8;
+    for (let i = 0; i < paperLines.length; i++) {
+      const x = cx - hw + w * paperLines[i];
+      ctx.beginPath();
+      ctx.moveTo(x, paperTop + 2 * S);
+      ctx.lineTo(x, filterTop);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // 靠近燃点的焦黄
+    const burnGrad = ctx.createLinearGradient(0, paperTop, 0, paperTop + 30 * S);
+    burnGrad.addColorStop(0, 'rgba(120,68,26,' + (0.62 + 0.24 * st.heat).toFixed(2) + ')');
+    burnGrad.addColorStop(0.28, 'rgba(178,118,56,0.22)');
+    burnGrad.addColorStop(1, 'rgba(178,118,56,0)');
+    ctx.fillStyle = burnGrad;
+    ctx.fillRect(cx - hw, paperTop, w, 30 * S);
+
+    // 灰很薄时，纸顶的燃烧面（焦黑）
+    if (g.ashL < 9 * S) {
+      const faceG = ctx.createLinearGradient(0, paperTop - 1 * S, 0, paperTop + 11 * S);
+      faceG.addColorStop(0, 'rgba(38,22,10,' + (0.78 * Math.max(0.25, 1 - g.ashL / (9 * S))).toFixed(2) + ')');
+      faceG.addColorStop(0.45, 'rgba(58,32,14,0.34)');
+      faceG.addColorStop(1, 'rgba(58,32,14,0)');
+      ctx.fillStyle = faceG;
+      ctx.fillRect(cx - hw, paperTop - 1 * S, w, 12 * S);
+      // 焦面小缺口
+      ctx.fillStyle = 'rgba(44,26,12,0.55)';
+      for (let i = 0; i < 5; i++) {
+        const u = (i + 0.5) / 5;
+        const px = cx - hw + w * u;
+        const rr = (1.4 + Math.abs(Math.sin(i * 2.9)) * 2.2) * S;
+        ctx.beginPath();
+        ctx.ellipse(px, paperTop + 0.5 * S, rr, rr * 0.5, 0, 0, TAU);
+        ctx.fill();
+      }
+    }
+
+    // 纸的燃烧断面（极细焦边）
+    const cutG = ctx.createLinearGradient(0, paperTop, 0, paperTop + 5 * S);
+    cutG.addColorStop(0, 'rgba(48,26,10,0.30)');
+    cutG.addColorStop(1, 'rgba(48,26,10,0)');
+    ctx.fillStyle = cutG;
+    ctx.fillRect(cx - hw, paperTop, w, 5 * S);
+
+    // ---- 滤嘴 ----
+    const filt = brand().filter;
+    const fg = ctx.createLinearGradient(cx - hw, 0, cx + hw, 0);
+    fg.addColorStop(0,    shade(filt, -0.44));
+    fg.addColorStop(0.12, shade(filt, -0.22));
+    fg.addColorStop(0.36, shade(filt, 0.05));
+    fg.addColorStop(0.54, shade(filt, 0.12));
+    fg.addColorStop(0.78, shade(filt, -0.14));
+    fg.addColorStop(1,    shade(filt, -0.46));
+    ctx.fillStyle = fg;
+    ctx.fillRect(cx - hw, filterTop, w, bottomY - filterTop);
+
+    // 滤嘴顶端接纸处的品牌色环
+    ctx.fillStyle = brand().ring;
+    ctx.fillRect(cx - hw, filterTop, w, 3.6 * S);
+    ctx.fillStyle = 'rgba(255,247,232,0.28)';
+    ctx.fillRect(cx - hw, filterTop, w, 3.2 * S);
+
+    // 滤嘴环纹
+    ctx.fillStyle = 'rgba(92,56,26,0.13)';
+    ctx.fillRect(cx - hw, filterTop + 7.5 * S, w, 1.6 * S);
+    ctx.fillStyle = 'rgba(255,238,210,0.22)';
+    ctx.fillRect(cx - hw, filterTop + 9.1 * S, w, 1.2 * S);
+
+    // 滤嘴底部收边
+    ctx.fillStyle = 'rgba(74,44,18,0.16)';
+    ctx.fillRect(cx - hw, bottomY - 2.4 * S, w, 2.4 * S);
+    ctx.fillStyle = 'rgba(255,242,220,0.18)';
+    ctx.fillRect(cx - hw, bottomY - 5.4 * S, w, 1.4 * S);
+
+    // ---- 烟灰 ----
+    if (g.ashL > 1) drawAsh(cx, g.topY, g.burnY, w, g.ashL);
+  }
+
+  // ============ 烟盒 / 打火机 ============
+  function roundRectPath(x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  }
+
+  function gearRects() {
+    const slim = activePackType() === 'slim';
+    const pw = (slim ? 58 : 74) * S;
+    const ph = (slim ? 112 : 96) * S;
+    return {
+      pack: { x: W / 2 - cigW / 2 - 18 * S - pw, y: bottomY - ph, w: pw, h: ph },
+      lighter: { x: W / 2 + cigW / 2 + 18 * S, y: bottomY - 58 * S, w: 34 * S, h: 58 * S }
+    };
+  }
+
+  function drawPack(t) {
+    const r = gearRects().pack;
+    const type = activePackType();
+    const base = activePackColor();
+    const bump = packBump * Math.sin(t * 26) * 3 * S;
+    const x = r.x, y = r.y + bump, w = r.w, h = r.h;
+    const round = type === 'soft' ? 13 * S : 5 * S;
+
+    // 右侧厚度
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(x + w - 1, y + round);
+    ctx.lineTo(x + w + 7 * S, y + round + 4 * S);
+    ctx.lineTo(x + w + 7 * S, y + h - round + 4 * S);
+    ctx.lineTo(x + w - 1, y + h - round);
+    ctx.closePath();
+    ctx.fillStyle = shade(base, -0.44);
+    ctx.fill();
+    ctx.restore();
+
+    // 正面
+    ctx.save();
+    ctx.shadowColor = darkUI ? 'rgba(0,0,0,.55)' : 'rgba(120,90,100,.18)';
+    ctx.shadowBlur = 18 * S;
+    ctx.shadowOffsetY = 8 * S;
+    roundRectPath(x, y, w, h, round);
+    const g = ctx.createLinearGradient(x, y, x + w, y + h);
+    g.addColorStop(0, shade(base, 0.16));
+    g.addColorStop(0.45, base);
+    g.addColorStop(1, shade(base, -0.30));
+    ctx.fillStyle = g;
+    ctx.fill();
+    ctx.restore();
+
+    // 硬盒翻盖线 / 软包褶皱
+    ctx.save();
+    roundRectPath(x, y, w, h, round);
+    ctx.clip();
+    if (type !== 'soft') {
+      ctx.fillStyle = 'rgba(255,255,255,.30)';
+      ctx.fillRect(x + 1.5 * S, y + h * 0.26, w - 3 * S, 1.6 * S);
+      ctx.fillStyle = 'rgba(0,0,0,.15)';
+      ctx.fillRect(x + 1.5 * S, y + h * 0.26 + 2 * S, w - 3 * S, 1.3 * S);
+    } else {
+      ctx.strokeStyle = 'rgba(255,255,255,.18)';
+      ctx.lineWidth = 1 * S;
+      for (let i = 0; i < 3; i++) {
+        ctx.beginPath();
+        ctx.moveTo(x + w * (0.15 + i * 0.25), y + 3 * S);
+        ctx.lineTo(x + w * (0.25 + i * 0.25), y + 11 * S);
+        ctx.stroke();
+      }
+    }
+    // 顶部高光
+    const hl = ctx.createLinearGradient(0, y, 0, y + h * 0.4);
+    hl.addColorStop(0, 'rgba(255,255,255,.20)');
+    hl.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = hl;
+    ctx.fillRect(x, y, w, h * 0.4);
+    ctx.restore();
+
+    // 盒面金色细框与文字
+    const accent = brand().box2;
+    ctx.save();
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 1.2 * S;
+    ctx.globalAlpha = 0.85;
+    roundRectPath(x + w * 0.11, y + h * 0.29, w * 0.78, h * 0.42, 3 * S);
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = accent;
+    ctx.globalAlpha = 1;
+    const mainSize = Math.min(w * 0.27, 16 * S);
+    ctx.font = '600 ' + mainSize.toFixed(1) + 'px -apple-system, "PingFang SC", sans-serif';
+    const label = packText || brand().name;
+    ctx.fillText(label, x + w / 2, y + h * 0.50, w * 0.74);
+    ctx.globalAlpha = 0.72;
+    ctx.font = (8.5 * S).toFixed(1) + 'px -apple-system, "PingFang SC", sans-serif';
+    ctx.fillText(brand().sub, x + w / 2, y + h * 0.63);
+    ctx.restore();
+  }
+
+  function drawLighter(t) {
+    const r = gearRects().lighter;
+    const type = lighterType;
+    const base = lighterColor;
+    let x = r.x, y = r.y, w = r.w, h = r.h;
+
+    if (type === 'press') { w = 27 * S; h = 64 * S; x = r.x + (r.w - w) / 2; }
+    if (type === 'electric') { w = 29 * S; h = 48 * S; x = r.x + (r.w - w) / 2; y = r.y + (r.h - h); }
+
+    // 机身
+    ctx.save();
+    ctx.shadowColor = darkUI ? 'rgba(0,0,0,.55)' : 'rgba(120,90,100,.20)';
+    ctx.shadowBlur = 16 * S;
+    ctx.shadowOffsetY = 7 * S;
+    roundRectPath(x, y, w, h, 4 * S);
+    const g = ctx.createLinearGradient(x, 0, x + w, 0);
+    g.addColorStop(0, shade(base, -0.46));
+    g.addColorStop(0.18, shade(base, 0.10));
+    g.addColorStop(0.34, shade(base, 0.30));
+    g.addColorStop(0.62, base);
+    g.addColorStop(1, shade(base, -0.50));
+    ctx.fillStyle = g;
+    ctx.fill();
+    ctx.restore();
+
+    // 腰线
+    ctx.fillStyle = 'rgba(60,52,48,.16)';
+    ctx.fillRect(x + 1.5 * S, y + h * 0.55, w - 3 * S, 1.2 * S);
+
+    if (type === 'flip') {
+      // 翻盖
+      ctx.save();
+      ctx.translate(x + w / 2, y);
+      ctx.rotate(-lighterLid * 0.85);
+      roundRectPath(-w / 2, -13 * S, w, 13 * S, 3 * S);
+      ctx.fillStyle = shade(base, -0.10);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.16)';
+      ctx.fillRect(-w / 2 + 2 * S, -12 * S, w - 4 * S, 1.4 * S);
+      ctx.restore();
+      // 砂轮与火石
+      ctx.fillStyle = 'rgba(58,54,50,.86)';
+      ctx.fillRect(x + w * 0.31, y - 3.5 * S, w * 0.38, 5.5 * S);
+      ctx.fillStyle = '#d8c8a6';
+      ctx.fillRect(x + w * 0.40, y + 2.5 * S, w * 0.20, 3.2 * S);
+    } else if (type === 'press') {
+      const py = y - 7 * S - lighterLid * 3 * S;
+      ctx.fillStyle = shade(base, 0.28);
+      roundRectPath(x + w * 0.18, py, w * 0.64, 9 * S, 2 * S);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(66,60,56,.82)';
+      ctx.fillRect(x + w * 0.32, y - 1.5 * S, w * 0.36, 3.4 * S);
+    } else {
+      ctx.fillStyle = '#57514e';
+      ctx.fillRect(x + w * 0.28, y - 5 * S, 3.2 * S, 8 * S);
+      ctx.fillRect(x + w * 0.72 - 3.2 * S, y - 5 * S, 3.2 * S, 8 * S);
+      if (lighterFlame > 0.12) {
+        ctx.strokeStyle = 'rgba(150,215,255,' + Math.min(1, 0.9 * lighterFlame + 0.2).toFixed(2) + ')';
+        ctx.lineWidth = 2.2 * S;
+        ctx.beginPath();
+        ctx.moveTo(x + w * 0.28 + 1.6 * S, y - 4 * S);
+        ctx.lineTo(x + w * 0.72 - 1.6 * S, y - 4 * S);
+        ctx.stroke();
+      }
+    }
+
+    // 火苗
+    if (lighterFlame > 0.02 && type !== 'electric') {
+      const fx = x + w / 2;
+      const fy = y - 4 * S;
+      const hh = (15 + 15 * lighterFlame) * S;
+      const fw = (6 + 3 * lighterFlame) * S;
+      const wob = Math.sin(t * 24) * 2.2 * S;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.beginPath();
+      ctx.moveTo(fx - fw, fy);
+      ctx.quadraticCurveTo(fx - fw + wob, fy - hh * 0.62, fx + wob, fy - hh);
+      ctx.quadraticCurveTo(fx + fw + wob, fy - hh * 0.55, fx + fw, fy);
+      ctx.closePath();
+      const fg2 = ctx.createLinearGradient(0, fy, 0, fy - hh);
+      fg2.addColorStop(0, 'rgba(255,146,38,' + (0.82 * lighterFlame).toFixed(2) + ')');
+      fg2.addColorStop(0.45, 'rgba(255,204,92,' + (0.74 * lighterFlame).toFixed(2) + ')');
+      fg2.addColorStop(1, 'rgba(255,248,205,0)');
+      ctx.fillStyle = fg2;
+      ctx.fill();
+      // 内焰
+      ctx.beginPath();
+      ctx.moveTo(fx - fw * 0.45, fy);
+      ctx.quadraticCurveTo(fx - fw * 0.4 + wob * 0.6, fy - hh * 0.5, fx + wob * 0.5, fy - hh * 0.72);
+      ctx.quadraticCurveTo(fx + fw * 0.45 + wob * 0.6, fy - hh * 0.45, fx + fw * 0.45, fy);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(120,190,255,' + (0.35 * lighterFlame).toFixed(2) + ')';
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  // --- 烟灰柱 ---
+  function drawAsh(cx, top, bottom, w, len, alphaIn) {
+    const A = (alphaIn === undefined ? 1 : alphaIn);
+    const hw = w / 2;
+    const n = Math.max(3, Math.round(len / (9 * S)));
+    const m = 11;
+
+    const pts = [];
+    // 左边缘：bottom → top
+    for (let i = 0; i <= n; i++) {
+      const u = i / n;
+      const wob = (Math.sin(i * 2.31 + 0.7) * 0.75 + Math.sin(i * 5.3) * 0.5) * S * 0.75;
+      pts.push([cx - hw + 1.5 * S + wob, bottom - len * u]);
+    }
+    // 顶边：left → right（深度参差）
+    for (let i = 1; i < m; i++) {
+      const u = i / m;
+      const dy = (Math.sin(i * 1.73 + 2.4) * 3.0 + Math.sin(i * 4.1) * 2.0 + Math.sin(i * 8.7) * 1.3) * S;
+      pts.push([cx - hw + w * u, top + dy]);
+    }
+    // 右边缘：top → bottom
+    for (let i = n; i >= 0; i--) {
+      const u = i / n;
+      const wob = (Math.sin(i * 1.93 + 2.2) * 0.75 + Math.sin(i * 4.7 + 1) * 0.5) * S * 0.75;
+      pts.push([cx + hw - 1.5 * S + wob, bottom - len * u]);
+    }
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+    ctx.closePath();
+
+    const ag = ctx.createLinearGradient(cx - hw, 0, cx + hw, 0);
+    ag.addColorStop(0,    '#565252');
+    ag.addColorStop(0.16, '#726e6d');
+    ag.addColorStop(0.40, '#8b8785');
+    ag.addColorStop(0.60, '#837f7d');
+    ag.addColorStop(0.84, '#66625f');
+    ag.addColorStop(1,    '#4f4c4c');
+    ctx.fillStyle = ag;
+    ctx.fill();
+
+    ctx.clip();
+
+    // 噪点纹理（密集黑斑）
+    if (noisePat) {
+      ctx.globalAlpha = 0.55 * A;
+      ctx.fillStyle = noisePat;
+      ctx.fillRect(cx - hw - 2, top - 8 * S, w + 4, len + 16 * S);
+      ctx.globalAlpha = A;
+    }
+
+    // 圆柱暗部
+    const sh = ctx.createLinearGradient(cx + hw * 0.15, 0, cx + hw, 0);
+    sh.addColorStop(0, 'rgba(32,30,29,0)');
+    sh.addColorStop(1, 'rgba(32,30,29,0.38)');
+    ctx.fillStyle = sh;
+    ctx.fillRect(cx, top - 8 * S, hw, len + 16 * S);
+
+    // 顶部焦黑
+    const charG = ctx.createLinearGradient(0, top - 2 * S, 0, top + len * 0.22);
+    charG.addColorStop(0, 'rgba(38,34,32,0.55)');
+    charG.addColorStop(1, 'rgba(38,34,32,0)');
+    ctx.fillStyle = charG;
+    ctx.fillRect(cx - hw, top - 4 * S, w, len * 0.24);
+
+    // 横向裂纹
+    ctx.strokeStyle = 'rgba(44,41,39,0.16)';
+    ctx.lineWidth = 0.9 * S;
+    for (let i = 0; i < 3; i++) {
+      const y = top + len * (0.22 + i * 0.24);
+      if (y > bottom - 4 * S) break;
+      const x1 = cx - hw + w * (0.08 + 0.14 * Math.abs(Math.sin(i * 2.3)));
+      const x2 = cx + hw - w * (0.06 + 0.13 * Math.abs(Math.cos(i * 1.7)));
+      ctx.beginPath();
+      ctx.moveTo(x1, y);
+      ctx.bezierCurveTo(cx - hw * 0.3, y + 2.2 * S, cx + hw * 0.3, y - 2.2 * S, x2, y);
+      ctx.stroke();
+    }
+
+    // 底部烧穿（暗红过渡）
+    const scorch = ctx.createLinearGradient(0, bottom - 18 * S, 0, bottom + 2 * S);
+    scorch.addColorStop(0, 'rgba(52,24,10,0)');
+    scorch.addColorStop(0.65, 'rgba(64,30,12,0.22)');
+    scorch.addColorStop(1, 'rgba(78,36,12,0.48)');
+    ctx.fillStyle = scorch;
+    ctx.fillRect(cx - hw, bottom - 18 * S, w, 20 * S);
+
+    ctx.restore();
+
+    // 顶部的碎灰块（不规则三角，营造脆感）
+    ctx.save();
+    ctx.fillStyle = '#66625f';
+    for (let i = 0; i < 7; i++) {
+      const u = (i + 0.45) / 7;
+      const px = cx - hw + w * u;
+      const ww = (2.2 + Math.abs(Math.sin(i * 2.1)) * 3.6) * S;
+      const hh = (1.4 + Math.abs(Math.sin(i * 3.3)) * 3.2) * S;
+      const dy = Math.abs(Math.sin(i * 1.7 + 0.5)) * 2.4 * S;
+      ctx.globalAlpha = 0.9 * A;
+      ctx.beginPath();
+      ctx.moveTo(px - ww, top - dy);
+      ctx.lineTo(px + ww * 0.35, top - dy - hh);
+      ctx.lineTo(px + ww, top - dy + hh * 0.45);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+    ctx.globalAlpha = 1;
+  }
+
+  // --- 燃烧点火光 ---
+  function drawFlame(cx, g, t) {
+    const k = 0.02 + 0.90 * st.heat;
+    const flicker = 0.93 + Math.sin(t * 9.1) * 0.05 + Math.sin(t * 3.3) * 0.03;
+    const hw = cigW / 2;
+    const gy = g.burnY;
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+
+    // 外围氛围光（小半径、快速衰减）
+    const R = cigW * (1.34 + 0.34 * st.heat);
+    ctx.save();
+    ctx.translate(cx, gy);
+    ctx.scale(1, 0.72);
+    const halo = ctx.createRadialGradient(0, 0, 0, 0, 0, R);
+    halo.addColorStop(0,    'rgba(255,168,72,' + (0.10 * k * flicker).toFixed(3) + ')');
+    halo.addColorStop(0.38, 'rgba(255,116,34,' + (0.17 * k).toFixed(3) + ')');
+    halo.addColorStop(0.72, 'rgba(255,96,16,' + (0.06 * k).toFixed(3) + ')');
+    halo.addColorStop(1,    'rgba(255,88,0,0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(0, 0, R, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+
+    // 燃烧光带（扁椭圆渐变 = 一条横向亮带）
+    ctx.save();
+    ctx.translate(cx, gy);
+    ctx.scale(1, 0.36);
+    const band = ctx.createRadialGradient(0, 0, 0, 0, 0, hw * 1.05);
+    band.addColorStop(0,    'rgba(255,246,216,' + (0.86 * k * flicker).toFixed(3) + ')');
+    band.addColorStop(0.40, 'rgba(255,182,86,' + (0.78 * k * flicker).toFixed(3) + ')');
+    band.addColorStop(0.72, 'rgba(255,132,38,' + (0.52 * k * flicker).toFixed(3) + ')');
+    band.addColorStop(1,    'rgba(255,104,16,0)');
+    ctx.fillStyle = band;
+    ctx.beginPath();
+    ctx.arc(0, 0, hw * 1.05, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+
+    // 火光向下渗透进纸身
+    const spill = ctx.createLinearGradient(0, gy, 0, gy + 30 * S);
+    spill.addColorStop(0, 'rgba(255,158,58,' + (0.16 * k * flicker).toFixed(3) + ')');
+    spill.addColorStop(0.4, 'rgba(255,140,44,' + (0.13 * k).toFixed(3) + ')');
+    spill.addColorStop(1, 'rgba(255,130,40,0)');
+    ctx.fillStyle = spill;
+    ctx.fillRect(cx - hw, gy, cigW, 30 * S);
+
+    // 燃点核心（更亮更小的点）
+    ctx.save();
+    ctx.translate(cx, gy);
+    ctx.scale(1, 0.34);
+    const core = ctx.createRadialGradient(0, 0, 0, 0, 0, hw * 0.5);
+    core.addColorStop(0, 'rgba(255,252,232,' + (0.60 * k * flicker).toFixed(3) + ')');
+    core.addColorStop(0.6, 'rgba(255,208,120,' + (0.28 * k).toFixed(3) + ')');
+    core.addColorStop(1, 'rgba(255,150,50,0)');
+    ctx.fillStyle = core;
+    ctx.beginPath();
+    ctx.arc(0, 0, hw * 0.5, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.restore();
+  }
+
+  // --- 无灰时的焦黑燃烧面 ---
+  function drawCharTop(cx, g) {
+    if (g.ashL > 10 * S) return;
+    const hw = cigW / 2;
+    const top = g.burnY;
+    const a = 1 - g.ashL / (10 * S);
+
+    ctx.save();
+    ctx.beginPath();
+    const n = 9;
+    ctx.moveTo(cx - hw, top - 2 * S);
+    for (let i = 1; i < n; i++) {
+      const u = i / n;
+      const dy = (Math.sin(i * 2.7) * 2.0 + Math.sin(i * 5.1) * 1.3) * S;
+      ctx.lineTo(cx - hw + cigW * u, top + dy);
+    }
+    ctx.lineTo(cx + hw, top - 2 * S);
+    ctx.lineTo(cx + hw, top + 10 * S);
+    ctx.lineTo(cx - hw, top + 10 * S);
+    ctx.closePath();
+    ctx.clip();
+
+    const grd = ctx.createLinearGradient(0, top - 2 * S, 0, top + 10 * S);
+    grd.addColorStop(0, 'rgba(36,21,10,' + (0.58 * a).toFixed(2) + ')');
+    grd.addColorStop(0.55, 'rgba(62,34,15,' + (0.30 * a).toFixed(2) + ')');
+    grd.addColorStop(1, 'rgba(62,34,15,0)');
+    ctx.fillStyle = grd;
+    ctx.fillRect(cx - hw, top - 2 * S, cigW, 14 * S);
+    ctx.restore();
+  }
+
+  // --- 掉落的整段烟灰 ---
+  function drawBlocks() {
+    if (!blocks.length) return;
+    for (let i = 0; i < blocks.length; i++) {
+      const b = blocks[i];
+      const over = Math.max(0, (b.y - (bottomY - 40)) / 130);
+      const a = Math.max(0, (1 - Math.pow(b.t / b.life, 1.6)) * (1 - over));
+      if (a <= 0.02) continue;
+      ctx.save();
+      ctx.translate(b.x, b.y);
+      ctx.rotate(b.rot);
+      ctx.translate(-b.x, -b.y);
+      drawAsh(b.x, b.y, b.y + b.len, b.w, b.len, a);
+      ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // --- 火星 ---
+  function drawEmbers() {
+    if (!embers.length) return;
+    ctx.save();
+    for (let i = 0; i < embers.length; i++) {
+      const e = embers[i];
+      const a = 1 - e.t / e.life;
+      ctx.globalAlpha = a * 0.85;
+      ctx.fillStyle = 'rgb(236,96,28)';
+      ctx.beginPath();
+      ctx.arc(e.x, e.y, e.r * (0.45 + a * 0.55), 0, TAU);
+      ctx.fill();
+    }
+    ctx.restore();
+    ctx.globalAlpha = 1;
+  }
+
+  // --- 烟雾 ---
+  function drawSmoke() {
+    if (!smokeSprite || !particles.length) return;
+    for (let i = 0; i < particles.length; i++) {
+      const p = particles[i];
+      const life = 1 - p.t / p.life;
+      const topFade = Math.min(1, Math.max(0, (p.y - 26) / 150));
+      const a = p.a * Math.pow(life, 1.25) * topFade;
+      if (a <= 0.004) continue;
+      ctx.globalAlpha = a;
+      ctx.drawImage(smokeSprite, p.x - p.r, p.y - p.r, p.r * 2, p.r * 2);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // --- 掉落烟灰 ---
+  function drawDebris() {
+    if (!debris.length) return;
+    for (let i = 0; i < debris.length; i++) {
+      const d = debris[i];
+      const a = d.a * (1 - Math.pow(d.t / d.life, 2));
+      if (a <= 0.01) continue;
+      ctx.globalAlpha = a;
+      ctx.fillStyle = '#8b8785';
+      ctx.save();
+      ctx.translate(d.x, d.y);
+      ctx.rotate(d.rot);
+      if (d.r > 2.4 * S) {
+        ctx.fillRect(-d.w / 2, -d.r / 2, d.w, d.r);
+      } else {
+        ctx.beginPath();
+        ctx.arc(0, 0, d.r, 0, TAU);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // ============ 循环 ============
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    update(dt);
+    render(now);
+    requestAnimationFrame(loop);
+  }
+
+  // ============ 记忆 / 主题（跟站点同一套）============
+  /* 站点是 localStorage 优先的：选过哪款烟、哪只火机、抽到第几根，
+     下次进来接着来，不用每次重挑。主题也写回站点那个 key。 */
+  var SKEY = 'xingyu.smoke.v1';
+
+  function saveSmoke() {
+    try {
+      localStorage.setItem(SKEY, JSON.stringify({
+        b: brandIndex, pt: packType, pc: packColor, px: packText,
+        lt: lighterType, lc: lighterColor, n: st.count, snd: soundOn
+      }));
+    } catch (e) {}
+  }
+
+  function restoreSmoke() {
+    var d = null;
+    try { d = JSON.parse(localStorage.getItem(SKEY) || 'null'); } catch (e) {}
+    if (!d || typeof d !== 'object') return;
+    if (typeof d.b === 'number' && BRANDS[d.b]) brandIndex = d.b;
+    if (d.pt) packType = d.pt;
+    if (d.pc) packColor = d.pc;
+    if (typeof d.px === 'string') packText = d.px;
+    if (d.lt) lighterType = d.lt;
+    if (d.lc) lighterColor = d.lc;
+    if (typeof d.n === 'number' && d.n >= 1) st.count = d.n;
+    if (d.snd === false) {
+      soundOn = false;
+      btnSound.classList.remove('on');
+      btnSound.classList.add('muted');
+    }
+  }
+
+  function syncTheme() {
+    darkUI = document.documentElement.getAttribute('data-xy-theme') !== 'light';
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', darkUI ? '#05060b' : '#e8ecf7');
+    layout();
+  }
+
+  var btnTheme = document.getElementById('btnTheme');
+  if (btnTheme) {
+    btnTheme.addEventListener('click', function () {
+      var next = darkUI ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', next);
+      document.documentElement.setAttribute('data-xy-theme', next);
+      try { localStorage.setItem('xingyu.theme.v1', next); } catch (e) {}
+      syncTheme();
+    });
+  }
+
+  // ============ 启动 ============
+  function boot() {
+    restoreSmoke();
+    resize();
+    updateBrandbar();
+    renderBrandGrid();
+    renderGear();
+    noisePat = makeNoisePattern();
+    smokeSprite = makeSmokeSprite();
+    window.addEventListener('resize', resize);
+    window.addEventListener('orientationchange', function () {
+      setTimeout(resize, 260);
+    });
+    syncTheme();
+    requestAnimationFrame(function (t) { last = t; loop(t); });
+  }
+
+  boot();
+})();
+
+</script>
+</body>
+</html>

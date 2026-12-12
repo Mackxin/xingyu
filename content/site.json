@@ -202,6 +202,11 @@
           "u": "assets/tools/dianchipaodan.html"
         },
         {
+          "n": "赛博抽烟",
+          "u": "assets/tools/smoke.html",
+          "d": "按住抽一口 · 24 款烟 / 烟盒 / 打火机"
+        },
+        {
           "n": "随手记",
           "u": "#/note"
         }
