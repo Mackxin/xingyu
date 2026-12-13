@@ -454,6 +454,12 @@ input[type=text]::placeholder{ color:var(--xy-mute); }
   let filterLen = 96;   // 滤嘴长度
   let ashMax = 132;     // 烟灰可堆积的最大长度
 
+  /* v213：拿法。真人抽烟是斜夹在指间（滤嘴在指间、燃点朝右上），不是竖着杵在屏幕中
+     间。hold 记滤嘴底端那个点 + 从竖直往右倒的角度 + 整根的屏显缩放。 */
+  const hold = { ang: 1.10, k: 1, tipX: 0, tipY: 0 };
+  const GEAR = 1.55;    // 烟盒 / 火机相对烟身的比例。原来 1:3.7 像玩具，按真包 85mm 往回调
+  let gearIdle = 9;     // 距离上次抽吸过去多久（秒），烟盒 / 火机靠它淡入淡出
+
   // ============ 香烟状态 ============
   const st = {
     body: 0,      // 纸+滤嘴长度（含滤嘴）
@@ -531,6 +537,22 @@ input[type=text]::placeholder{ color:var(--xy-mute); }
       st.ash = clamp(st.ash, 0, ashMax);
     }
 
+    /* 斜着拿：整根（纸 + 烟灰）按视口收敛，横着别顶到屏幕边。
+       锚点取「整根的外接框中点」落在画面中心偏上一点，滤嘴就在左下那一带。 */
+    const Lmax = maxBody + ashMax;
+    const fitW = Math.min(W * 0.78, 640 * S);
+    const fitH = H * 0.46;
+    hold.k = Math.min(
+      1.7,
+      fitW / (Math.sin(hold.ang) * Lmax),
+      fitH / (Math.cos(hold.ang) * Lmax)
+    );
+    /* 锚点不按「最长的整根」算 —— 那样刚点着时右下角会空一大块。
+       取 90% 左右当参考长度，既居中，抽短了也不至于跑出画面。 */
+    const Lh = Lmax * 0.9 * hold.k;
+    hold.tipX = W * 0.5 - Math.sin(hold.ang) * Lh * 0.5;
+    hold.tipY = H * 0.47 + Math.cos(hold.ang) * Lh * 0.5;
+
     spot = ctx.createRadialGradient(W * 0.5, H * 0.42, 10, W * 0.5, H * 0.48, Math.max(W, H) * 0.74);
     if (darkUI) {
       spot.addColorStop(0,   'rgba(124,156,255,.13)');
@@ -591,6 +613,15 @@ input[type=text]::placeholder{ color:var(--xy-mute); }
     return { ashL, bodyL, burnY, topY };
   }
 
+  /* 局部坐标（x 沿烟身横截面、y 用原来的 bottomY 当底）→ 屏幕坐标。
+     烟是斜的，所以烟雾 / 火星 / 掉灰的起点都要过这一层，不能直接拿 W/2 当 x。 */
+  const holdA = () => hold.ang + st.puff * 0.14;   // 抽的时候往嘴边抬一点
+  function rigPt(lx, ly) {
+    const a = holdA(), c = Math.cos(a), s = Math.sin(a);
+    const dx = lx * hold.k, dy = (ly - bottomY) * hold.k;
+    return { x: hold.tipX + dx * c - dy * s, y: hold.tipY + dx * s + dy * c };
+  }
+
   // ============ 交互 ============
   function startPuff() {
     if (st.spent) return;
@@ -601,14 +632,11 @@ input[type=text]::placeholder{ color:var(--xy-mute); }
   function stopPuff() {
     if (!st.held) return;
     st.held = false;
-    // 松手吐一股浓烟
+    // 松手吐一股浓烟（起点跟着斜拿的烟头走）
     const g = geo();
     for (let i = 0; i < 14; i++) {
-      particles.push(makeSmokeParticle(
-        W / 2 + rand(-cigW * 0.3, cigW * 0.3),
-        g.topY + rand(-4 * S, 14 * S),
-        1.7
-      ));
+      const p = rigPt(rand(-cigW * 0.3, cigW * 0.3), g.topY + rand(-4 * S, 14 * S));
+      particles.push(makeSmokeParticle(p.x, p.y, 1.7));
     }
   }
 
@@ -632,8 +660,10 @@ input[type=text]::placeholder{ color:var(--xy-mute); }
     if (e.target.closest('button') || e.target.closest('.sheet') || e.target.closest('.scrim')) return;
     e.preventDefault();
     const rects = gearRects();
-    if (hitRect(rects.pack, e.clientX, e.clientY)) { takeFromPack(); return; }
-    if (hitRect(rects.lighter, e.clientX, e.clientY)) { lightUp(); return; }
+    if (gearAlpha() > 0.55) {
+      if (hitRect(rects.pack, e.clientX, e.clientY)) { takeFromPack(); return; }
+      if (hitRect(rects.lighter, e.clientX, e.clientY)) { lightUp(); return; }
+    }
     startPuff();
   }, { passive: false });
 
@@ -866,16 +896,18 @@ input[type=text]::placeholder{ color:var(--xy-mute); }
     const g = geo();
     if (g.ashL < 14 * S) return;
 
-    // 整段烟灰脱落成一块
+    // 整段烟灰脱落成一块（从斜着的烟身掉下来，一开始还带着那个角度）
+    const alen = g.ashL * 0.82;
+    const mid = rigPt(0, g.topY + g.ashL * 0.5);
     blocks.push({
-      x: W / 2,
-      y: g.topY,
-      w: cigW,
-      len: g.ashL * 0.82,
+      x: mid.x,
+      y: mid.y - alen * 0.5,
+      w: cigW * hold.k,
+      len: alen,
       vx: rand(-4, 4) * S,
       vy: rand(4, 16) * S,
-      rot: 0,
-      vr: rand(-0.26, 0.26) * S,
+      rot: holdA(),
+      vr: rand(-0.5, 0.5) * S,
       t: 0,
       life: 1.08
     });
@@ -883,9 +915,10 @@ input[type=text]::placeholder{ color:var(--xy-mute); }
     // 少量碎屑
     const pieces = Math.round(g.ashL / 11);
     for (let i = 0; i < pieces; i++) {
+      const p = rigPt(rand(-cigW * 0.5, cigW * 0.5), g.topY + rand(0, g.ashL));
       debris.push({
-        x: W / 2 + rand(-cigW * 0.5, cigW * 0.5),
-        y: g.topY + rand(0, g.ashL),
+        x: p.x,
+        y: p.y,
         vx: rand(-18, 18) * S,
         vy: rand(-12, 18) * S,
         r: rand(0.9, 2.4) * S,
@@ -957,11 +990,8 @@ input[type=text]::placeholder{ color:var(--xy-mute); }
     smokeAcc -= n;
     for (let i = 0; i < n; i++) {
       const k = st.held ? 1.45 : 0.5;
-      particles.push(makeSmokeParticle(
-        W / 2 + rand(-cigW * 0.44, cigW * 0.44),
-        g.topY + rand(-6 * S, 22 * S),
-        k
-      ));
+      const p = rigPt(rand(-cigW * 0.44, cigW * 0.44), g.topY + rand(-6 * S, 22 * S));
+      particles.push(makeSmokeParticle(p.x, p.y, k));
     }
     if (particles.length > 520) particles.splice(0, particles.length - 520);
   }
@@ -970,9 +1000,10 @@ input[type=text]::placeholder{ color:var(--xy-mute); }
     if (!st.held) return;
     if (Math.random() < dt * (6 + 14 * st.puff)) {
       const g = geo();
+      const p = rigPt(rand(-cigW * 0.42, cigW * 0.42), g.burnY + rand(-3 * S, 3 * S));
       embers.push({
-        x: W / 2 + rand(-cigW * 0.42, cigW * 0.42),
-        y: g.burnY + rand(-3 * S, 3 * S),
+        x: p.x,
+        y: p.y,
         vx: rand(-26, 26) * S,
         vy: -rand(30, 80) * S,
         r: rand(0.9, 2.2) * S,
@@ -1031,6 +1062,9 @@ input[type=text]::placeholder{ color:var(--xy-mute); }
   const minBody = () => filterLen + 16 * S;
 
   function update(dt) {
+    // 手上夹着烟的时候，烟盒和火机是收起来的（停手约一秒再回来）
+    gearIdle = st.held ? 0 : gearIdle + dt;
+
     // 装备动效衰减
     lighterFlame = Math.max(0, lighterFlame - dt * 0.72);
     lighterLid = Math.max(0, lighterLid - dt * 0.30);
@@ -1075,24 +1109,40 @@ input[type=text]::placeholder{ color:var(--xy-mute); }
     updateParticles(dt);
   }
 
+  /* 整根烟（含烟灰、火点、焦面）都塞进同一个旋转里画 —— 这么写烟身是斜的，
+     烟灰和火点自然跟着斜，不用每个绘制函数各改一套坐标。 */
+  function drawCigaretteRig(g, t) {
+    ctx.save();
+    ctx.translate(hold.tipX, hold.tipY);
+    ctx.rotate(holdA());
+    ctx.scale(hold.k, hold.k);
+    ctx.translate(0, -bottomY);      // 让局部的 bottomY 落在「指间」那个点
+    drawCigarette(0, g, t);
+    drawFlame(0, g, t);
+    drawCharTop(0, g);
+    ctx.restore();
+  }
+
   // ============ 渲染 ============
   function render(now) {
     const t = now * 0.001;
     // 每帧重置变换，防止任何 save/restore 不配对造成累积偏移
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     const g = geo();
-    const cx = W / 2 + Math.sin(t * 1.1) * 0.5;  // 极轻微晃动
 
     // 背景：清成透明，底色交给页面（跟站点同底），只补那圈聚焦光
     ctx.clearRect(0, 0, W, H);
     if (spot) { ctx.fillStyle = spot; ctx.fillRect(0, 0, W, H); }
 
-    drawPack(t);
-    drawLighter(t);
-    drawCigarette(cx, g, t);
+    const ga = gearAlpha();
+    if (ga > 0.01) {
+      ctx.globalAlpha = ga;
+      drawPack(t);
+      drawLighter(t);
+      ctx.globalAlpha = 1;
+    }
+    drawCigaretteRig(g, t);
     drawBlocks();
-    drawFlame(cx, g, t);
-    drawCharTop(cx, g);
     drawEmbers();
     drawSmoke();
     drawDebris();
@@ -1222,14 +1272,22 @@ input[type=text]::placeholder{ color:var(--xy-mute); }
     ctx.closePath();
   }
 
+  /* 烟盒 / 火机是「放在桌上」的，所以贴底左右两角，别挤在烟身边上 */
   function gearRects() {
     const slim = activePackType() === 'slim';
-    const pw = (slim ? 58 : 74) * S;
-    const ph = (slim ? 112 : 96) * S;
+    const pw = (slim ? 58 : 74) * S * GEAR;
+    const ph = (slim ? 112 : 96) * S * GEAR;
+    const lw = 34 * S * GEAR;
+    const lh = 58 * S * GEAR;
+    const lift = 108;   // 底栏 + 底部注脚占的那一带，别压上去
     return {
-      pack: { x: W / 2 - cigW / 2 - 18 * S - pw, y: bottomY - ph, w: pw, h: ph },
-      lighter: { x: W / 2 + cigW / 2 + 18 * S, y: bottomY - 58 * S, w: 34 * S, h: 58 * S }
+      pack: { x: Math.max(16 * S, 14), y: H - ph - lift, w: pw, h: ph },
+      lighter: { x: W - 16 * S - lw - 2, y: H - lh - lift, w: lw, h: lh }
     };
+  }
+
+  function gearAlpha() {
+    return clamp((gearIdle - 0.85) / 0.55, 0, 1);
   }
 
   function drawPack(t) {
@@ -1322,8 +1380,8 @@ input[type=text]::placeholder{ color:var(--xy-mute); }
     const base = lighterColor;
     let x = r.x, y = r.y, w = r.w, h = r.h;
 
-    if (type === 'press') { w = 27 * S; h = 64 * S; x = r.x + (r.w - w) / 2; }
-    if (type === 'electric') { w = 29 * S; h = 48 * S; x = r.x + (r.w - w) / 2; y = r.y + (r.h - h); }
+    if (type === 'press') { w = r.w * 0.79; h = r.h * 1.10; x = r.x + (r.w - w) / 2; }
+    if (type === 'electric') { w = r.w * 0.85; h = r.h * 0.83; x = r.x + (r.w - w) / 2; y = r.y + (r.h - h); }
 
     // 机身
     ctx.save();
