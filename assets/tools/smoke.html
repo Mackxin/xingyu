@@ -370,6 +370,7 @@ input[type=text]::placeholder{ color:var(--xy-mute); }
   <div class="tabs">
     <button class="tab active" data-tab="pack" type="button">烟盒</button>
     <button class="tab" data-tab="lighter" type="button">打火机</button>
+    <button class="tab" data-tab="hand" type="button">手</button>
   </div>
   <div class="sheet-scroll" id="gearBody"></div>
 </div>
@@ -446,6 +447,15 @@ input[type=text]::placeholder{ color:var(--xy-mute); }
     return 'rgb(' + Math.round(r) + ',' + Math.round(g) + ',' + Math.round(b) + ')';
   }
 
+  function rgba(c, a) {
+    if (c.charAt(0) !== '#') {
+      const m = c.match(/\d+/g);
+      return 'rgba(' + m[0] + ',' + m[1] + ',' + m[2] + ',' + a + ')';
+    }
+    const n = parseInt(c.slice(1), 16);
+    return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
+  }
+
   // ============ 布局参数（随屏幕缩放）============
   let W = 0, H = 0, DPR = 1, S = 1;
   let bottomY = 0;      // 香烟底部 y
@@ -467,10 +477,21 @@ input[type=text]::placeholder{ color:var(--xy-mute); }
     heat: 0.25,   // 燃烧热度 0..1
     puff: 0,      // 抽吸强度（平滑值）0..1
     held: false,  // 是否按住
+    holdT: 0,     // 这一口按了多久（决定呼出多大一口）
     spent: false, // 是否抽完
     autoPending: false,
     count: 1      // 第几根
   };
+
+  // ============ 手 ============
+  /* 男的指节粗、肤色偏沉；女的指细、偏白，默认涂指甲。
+     fw = 手指粗细（相对烟身直径），fl = 手指长度，palm = 掌根宽度 */
+  const HANDS = {
+    m: { fw: 0.80, fl: 1.00, palm: 1.00, skin: '#d29a76', hi: '#eebc98', lo: '#a96f4c', nail: null },
+    f: { fw: 0.70, fl: 0.97, palm: 0.90, skin: '#e9bda4', hi: '#fadcc8', lo: '#bd8670', nail: null }
+  };
+  let handWho = 'm';        // m 男 / f 女
+  let nailColor = '#d8748c';
 
   // ============ 装备状态 ============
   let brandIndex = 0;
@@ -626,6 +647,7 @@ input[type=text]::placeholder{ color:var(--xy-mute); }
   function startPuff() {
     if (st.spent) return;
     st.held = true;
+    st.holdT = 0;
     hintEl.classList.add('fade');
     ensureAudio();
   }
@@ -637,6 +659,37 @@ input[type=text]::placeholder{ color:var(--xy-mute); }
     for (let i = 0; i < 14; i++) {
       const p = rigPt(rand(-cigW * 0.3, cigW * 0.3), g.topY + rand(-4 * S, 14 * S));
       particles.push(makeSmokeParticle(p.x, p.y, 1.7));
+    }
+    // 再从「嘴」那头呼出一口 —— 按得越久这口越大
+    exhale(clamp(st.holdT / 1.1, 0.45, 1.5));
+    st.holdT = 0;
+  }
+
+  /* 呼出一口：从滤嘴再往外（假想的嘴）喷出来，顺着烟身方向往前送，
+     带一点上扬和扩散。按得久就是一大口。 */
+  function exhale(strength) {
+    const s2 = clamp(strength, 0.4, 1.6);
+    const a = holdA(), c = Math.cos(a), sA = Math.sin(a);
+    /* 嘴在滤嘴再往前（左下）一点、而且偏出烟身一个烟粗，
+       不然一团烟从指头缝里冒出来，看不出是「呼」出来的。 */
+    const mouth = rigPt(-cigW * 1.55, bottomY + filterLen * 0.30);
+    const dx = sA, dy = -c;                       // 本地 (0,-1) 转到屏幕
+    const n = Math.round(12 + 19 * s2);
+    for (let i = 0; i < n; i++) {
+      const sp = (120 + 165 * s2) * S * rand(0.62, 1.35);
+      const j = rand(-0.26, 0.26);
+      const p = makeSmokeParticle(
+        mouth.x + rand(-cigW * 0.34, cigW * 0.34),
+        mouth.y + rand(-filterLen * 0.18, filterLen * 0.14),
+        1.3 + 0.45 * s2
+      );
+      p.vx = (dx * Math.cos(j) - dy * Math.sin(j)) * sp;
+      p.vy = (dx * Math.sin(j) + dy * Math.cos(j)) * sp - 12 * S;
+      p.r *= 1.85;
+      p.gr *= 2.05;
+      p.a *= 1.10;
+      p.life = rand(2.1, 3.9);
+      particles.push(p);
     }
   }
 
@@ -813,6 +866,11 @@ input[type=text]::placeholder{ color:var(--xy-mute); }
   const PACK_TYPES = [
     { id:'hard', name:'硬盒' }, { id:'soft', name:'软包' }, { id:'slim', name:'细支盒' }
   ];
+  const HAND_WHO = [
+    { id:'m', name:'男 · 指节粗' }, { id:'f', name:'女 · 指头细' }
+  ];
+  const NAIL_COLORS = ['#d8748c','#a5283f','#c9a24a','#e8e2da','#6b5aa8'];
+
   const LIGHTER_TYPES = [
     { id:'flip', name:'砂轮翻盖' }, { id:'press', name:'按压式' }, { id:'electric', name:'电子式' }
   ];
@@ -860,6 +918,24 @@ input[type=text]::placeholder{ color:var(--xy-mute); }
     });
   }
 
+  /* 选「女」时如果手上是常规粗细，顺手换成细支 —— 不换也只是手细、烟还粗 */
+  function slimify() {
+    if (SPEC[brand().spec].w < 0.95) return;
+    for (let i = 0; i < BRANDS.length; i++) {
+      if (BRANDS[i].spec === 'slim') {
+        brandIndex = i;
+        packType = null;
+        packColor = null;
+        packText = '';
+        layout();
+        resetCigarette();
+        renderBrandGrid();
+        updateBrandbar();
+        return;
+      }
+    }
+  }
+
   function renderGear() {
     gearBody.textContent = '';
     if (gearTab === 'pack') {
@@ -876,6 +952,26 @@ input[type=text]::placeholder{ color:var(--xy-mute); }
       gearBody.appendChild(g);
 
       g = makeGroup('点击画面左下角的烟盒即可取新烟');
+      gearBody.appendChild(g);
+    } else if (gearTab === 'hand') {
+      let g = makeGroup('手');
+      g.appendChild(makeChips(HAND_WHO, handWho, function (id) {
+        handWho = id;
+        if (id === 'f') slimify();
+        saveSmoke();
+      }));
+      gearBody.appendChild(g);
+
+      if (handWho === 'f') {
+        g = makeGroup('指甲');
+        g.appendChild(makeSwatches(NAIL_COLORS, nailColor, function (c) {
+          nailColor = c;
+          saveSmoke();
+        }));
+        gearBody.appendChild(g);
+      }
+
+      g = makeGroup(handWho === 'f' ? '女的默认换细支 —— 想抽粗支去「烟盒」页签换' : '按住画面抽一口，松手会带出一口烟');
       gearBody.appendChild(g);
     } else {
       let g = makeGroup('打火机类型');
@@ -1070,6 +1166,8 @@ input[type=text]::placeholder{ color:var(--xy-mute); }
     lighterLid = Math.max(0, lighterLid - dt * 0.30);
     packBump = Math.max(0, packBump - dt * 3.6);
 
+    if (st.held) st.holdT = Math.min(2.4, st.holdT + dt);
+
     // 抽吸强度平滑
     const target = (st.held && !st.spent) ? 1 : 0;
     st.puff += (target - st.puff) * Math.min(1, dt * 9);
@@ -1109,7 +1207,7 @@ input[type=text]::placeholder{ color:var(--xy-mute); }
     updateParticles(dt);
   }
 
-  /* 整根烟（含烟灰、火点、焦面）都塞进同一个旋转里画 —— 这么写烟身是斜的，
+  /* 整根烟（含烟灰、火点、焦面、夹烟的手）都塞进同一个旋转里画 —— 这么写烟身是斜的，
      烟灰和火点自然跟着斜，不用每个绘制函数各改一套坐标。 */
   function drawCigaretteRig(g, t) {
     ctx.save();
@@ -1117,10 +1215,242 @@ input[type=text]::placeholder{ color:var(--xy-mute); }
     ctx.rotate(holdA());
     ctx.scale(hold.k, hold.k);
     ctx.translate(0, -bottomY);      // 让局部的 bottomY 落在「指间」那个点
+    drawHandBack();                  // 掌根在烟后面
     drawCigarette(0, g, t);
     drawFlame(0, g, t);
     drawCharTop(0, g);
+    drawHandFront();                 // 手指压在滤嘴前面
     ctx.restore();
+  }
+
+  // ============ 手（画在 rig 坐标里）============
+  /* 这一整段都在 drawCigaretteRig 的旋转 / 缩放里画：本地坐标系里烟身竖直、
+     y 向下（朝滤嘴那头），所以手指只要贴着滤嘴摆，烟一斜手自动跟着斜。 */
+  const handPal = () => {
+    const b = HANDS[handWho] || HANDS.m;
+    if (darkUI) return b;
+    if (!b._light) {
+      b._light = {
+        fw: b.fw, fl: b.fl, palm: b.palm, nail: b.nail,
+        skin: shade(b.skin, -0.10), hi: shade(b.hi, -0.15), lo: shade(b.lo, -0.10)
+      };
+    }
+    return b._light;
+  };
+  const gripY = () => bottomY - filterLen * 0.63;   // 手指夹住的那个位置
+
+  /* 指头和手掌统一用「中心线 + 半宽」画：中心线是二次贝塞尔（带一点弯），
+     半宽从指根到指尖收细，两头补半圆 —— 这么画才不像香肠。 */
+  function bezOf(x1, y1, x2, y2, bend) {
+    const dx = x2 - x1, dy = y2 - y1;
+    const L = Math.hypot(dx, dy) || 1;
+    return { cx: (x1 + x2) / 2 + (-dy / L) * bend, cy: (y1 + y2) / 2 + (dx / L) * bend, L: L, ux: dx / L, uy: dy / L };
+  }
+
+  /* 建路径（不填充）；返回用来定渐变方向的「受光面 → 背光面」两个点 */
+  function pathLimb(x1, y1, x2, y2, bend, w0, w1) {
+    const b = bezOf(x1, y1, x2, y2, bend);
+    const N = 14, Lp = [], Rp = [];
+    let t2x = b.ux, t2y = b.uy;
+    for (let i = 0; i <= N; i++) {
+      const t = i / N, it = 1 - t;
+      const px = it * it * x1 + 2 * it * t * b.cx + t * t * x2;
+      const py = it * it * y1 + 2 * it * t * b.cy + t * t * y2;
+      let tx = 2 * it * (b.cx - x1) + 2 * t * (x2 - b.cx);
+      let ty = 2 * it * (b.cy - y1) + 2 * t * (y2 - b.cy);
+      const tl = Math.hypot(tx, ty) || 1;
+      tx /= tl; ty /= tl;
+      const wd = (w0 + (w1 - w0) * t) * 0.5;
+      Lp.push([px - ty * wd, py + tx * wd]);
+      Rp.push([px + ty * wd, py - tx * wd]);
+      if (i === 0) { var t0x = tx, t0y = ty; }
+      if (i === N) { t2x = tx; t2y = ty; }
+    }
+    const aT = Math.atan2(t2y, t2x), a0 = Math.atan2(t0y, t0x);
+    ctx.beginPath();
+    ctx.moveTo(Lp[0][0], Lp[0][1]);
+    for (let i = 1; i <= N; i++) ctx.lineTo(Lp[i][0], Lp[i][1]);
+    for (let i = 0; i <= 8; i++) {
+      const a = aT + Math.PI / 2 - Math.PI * i / 8;
+      ctx.lineTo(x2 + Math.cos(a) * w1 * 0.5, y2 + Math.sin(a) * w1 * 0.5);
+    }
+    for (let i = N; i >= 0; i--) ctx.lineTo(Rp[i][0], Rp[i][1]);
+    for (let i = 0; i <= 8; i++) {
+      const a = a0 - Math.PI / 2 - Math.PI * i / 8;
+      ctx.lineTo(x1 + Math.cos(a) * w0 * 0.5, y1 + Math.sin(a) * w0 * 0.5);
+    }
+    ctx.closePath();
+
+    let ux = -b.uy, uy = b.ux;                 // 光从「屏幕上侧」打
+    if (uy > 0) { ux = -ux; uy = -uy; }
+    return { x0: x1 - ux * w0 * 0.5, y0: y1 - uy * w0 * 0.5, x1: x1 + ux * w0 * 0.5, y1: y1 + uy * w0 * 0.5 };
+  }
+
+  function fillLimb(gp, pal) {
+    const g = ctx.createLinearGradient(gp.x0, gp.y0, gp.x1, gp.y1);
+    g.addColorStop(0, pal.lo);
+    g.addColorStop(0.32, pal.skin);
+    g.addColorStop(0.76, pal.hi);
+    g.addColorStop(1, shade(pal.hi, 0.12));
+    ctx.fillStyle = g;
+    ctx.fill();
+  }
+
+  /* 一根手指：落影 → 指身 → 一道窄窄的高光 */
+  function finger(x1, y1, x2, y2, bend, w, pal) {
+    ctx.save();
+    ctx.translate(2.0, 3.4);
+    ctx.fillStyle = darkUI ? 'rgba(0,0,0,.26)' : 'rgba(126,92,76,.13)';
+    pathLimb(x1, y1, x2, y2, bend, w, w * 0.82);
+    ctx.fill();
+    ctx.restore();
+
+    const gp = pathLimb(x1, y1, x2, y2, bend, w, w * 0.82);
+    fillLimb(gp, pal);
+
+    // 高光：一条更细的同形叠加，稍微往受光侧偏
+    ctx.save();
+    ctx.globalAlpha = darkUI ? 0.16 : 0.36;
+    const gp2 = pathLimb(x1, y1, x2, y2, bend, w * 0.42, w * 0.28);
+    const g2 = ctx.createLinearGradient(gp2.x0, gp2.y0, gp2.x1, gp2.y1);
+    g2.addColorStop(0, 'rgba(255,255,255,0)');
+    g2.addColorStop(0.7, 'rgba(255,255,255,.75)');
+    g2.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g2;
+    ctx.fill();
+    ctx.restore();
+  }
+
+  /* 指甲：女生涂色，男生只留一小块淡亮面 */
+  function nail(x1, y1, x2, y2, bend, w, pal) {
+    const col = handWho === 'f' ? nailColor : pal.nail;
+    if (!col) return;
+    const b = bezOf(x1, y1, x2, y2, bend);
+    const t = 0.76, it = 1 - t;
+    const px = it * it * x1 + 2 * it * t * b.cx + t * t * x2;
+    const py = it * it * y1 + 2 * it * t * b.cy + t * t * y2;
+    let tx = 2 * it * (b.cx - x1) + 2 * t * (x2 - b.cx);
+    let ty = 2 * it * (b.cy - y1) + 2 * t * (y2 - b.cy);
+    const tl = Math.hypot(tx, ty) || 1;
+    tx /= tl; ty /= tl;
+    let ux = -ty, uy = tx;
+    if (uy > 0) { ux = -ux; uy = -uy; }
+    const off = w * 0.20;
+    const nl = w * 0.32, nw = w * 0.23;
+    ctx.save();
+    ctx.translate(px + ux * off, py + uy * off);
+    ctx.rotate(Math.atan2(ty, tx));
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.strokeStyle = col;
+    ctx.lineWidth = nw;
+    ctx.moveTo(-nl * 0.45, 0);
+    ctx.lineTo(nl * 0.45, 0);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.strokeStyle = 'rgba(255,255,255,.30)';
+    ctx.lineWidth = nw * 0.34;
+    ctx.moveTo(-nl * 0.42, -nw * 0.20);
+    ctx.lineTo(nl * 0.22, -nw * 0.20);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /* 指节：横着的一道暗线，别让手指像根塑料管 */
+  function crease(x1, y1, x2, y2, bend, w, t, alpha) {
+    const b = bezOf(x1, y1, x2, y2, bend);
+    const it = 1 - t;
+    const px = it * it * x1 + 2 * it * t * b.cx + t * t * x2;
+    const py = it * it * y1 + 2 * it * t * b.cy + t * t * y2;
+    let tx = 2 * it * (b.cx - x1) + 2 * t * (x2 - b.cx);
+    let ty = 2 * it * (b.cy - y1) + 2 * t * (y2 - b.cy);
+    const tl = Math.hypot(tx, ty) || 1;
+    tx /= tl; ty /= tl;
+    const ux = -ty, uy = tx, hw = w * 0.34;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(92,48,30,' + alpha + ')';
+    ctx.lineCap = 'round';
+    ctx.lineWidth = w * 0.11;
+    ctx.beginPath();
+    ctx.moveTo(px - ux * hw, py - uy * hw);
+    ctx.quadraticCurveTo(px + tx * w * 0.10, py + ty * w * 0.10, px + ux * hw, py + uy * hw);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /* 一团没有边的暗部：手指压在掌背上那圈阴影、指节根部的转折 */
+  function softDark(cx, cy, rx, ry, rot, a) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(rot);
+    ctx.scale(rx, ry);
+    const g = ctx.createRadialGradient(0, 0, 0.08, 0, 0, 1);
+    g.addColorStop(0, 'rgba(74,34,18,' + a + ')');
+    g.addColorStop(0.6, 'rgba(74,34,18,' + a * 0.55 + ')');
+    g.addColorStop(1, 'rgba(74,34,18,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(0, 0, 1, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawHandBack() {
+    const pal = handPal();
+    const hw = cigW / 2;
+    const fy = gripY();
+    const fw = cigW * pal.fw;
+    const kx = hw + fw * 0.42;
+    const sep = hw + fw * 0.52;
+
+    /* 掌背 + 手腕：上沿压在中指底下（真手从正面看就是这么露出来的），
+       顺着「屏幕正下方」拖出去，越往下越淡 —— 留着一条硬边就像块板子。 */
+    const pw = (sep * 2 + fw * 0.74) * pal.palm;
+    const sa = Math.sin(holdA()), ca = Math.cos(holdA());
+    const L = cigW * 3.7;
+    const ax = kx, ay = fy;
+    const bx = ax + sa * L, by = ay + ca * L;
+
+    const bendP = pw * 0.22;      // 往虎口那侧弯一点，腕子才不是一根方柱
+    pathLimb(ax, ay, bx, by, bendP, pw, pw * 0.58);
+    const g = ctx.createLinearGradient(ax, ay, bx, by);
+    g.addColorStop(0, pal.skin);
+    g.addColorStop(0.10, pal.hi);
+    g.addColorStop(0.34, pal.skin);
+    g.addColorStop(0.40, rgba(pal.skin, 0.88));
+    g.addColorStop(0.66, rgba(pal.skin, 0.20));
+    g.addColorStop(1, rgba(pal.skin, 0));
+    ctx.fillStyle = g;
+    ctx.fill();
+
+    // 手指压出来的那圈暗部，让掌背和手指分开，不是一块平皮肤
+    softDark(kx + fw * 0.30, fy + sep * 0.15, fw * 0.95, sep * 1.15, -0.10, darkUI ? 0.26 : 0.13);
+
+    /* 拇指：从虎口绕到烟后面，只在滤嘴左下露出一点指节。
+       真手从手背这个角度看就是这个样子 —— 加了它，虎口那条边才有去处。 */
+    finger(kx - fw * 0.10, fy + sep * 1.50, kx - fw * 2.55, fy + sep * 0.80, -cigW * 0.30, fw * 0.94, pal);
+  }
+
+  function drawHandFront() {
+    const pal = handPal();
+    const hw = cigW / 2;
+    const fy = gripY();
+    const fw = cigW * pal.fw;
+    const fl = cigW * 1.55 * pal.fl;      // 只露出越过烟身的那一截指头
+    const kx = hw + fw * 0.42;
+    const sep = hw + fw * 0.52;           // 两根手指的中线距：烟正好卡在中间那道缝
+
+    // 中指（烟身下侧）
+    finger(kx, fy + sep, kx - fl, fy + sep - hw * 0.20, cigW * 0.10, fw, pal);
+    crease(kx, fy + sep, kx - fl, fy + sep - hw * 0.20, cigW * 0.10, fw, 0.58, darkUI ? 0.20 : 0.10);
+    crease(kx, fy + sep, kx - fl, fy + sep - hw * 0.20, cigW * 0.10, fw, 0.84, darkUI ? 0.16 : 0.08);
+    nail(kx, fy + sep, kx - fl, fy + sep - hw * 0.20, cigW * 0.10, fw, pal);
+
+    // 食指（烟身上侧）
+    finger(kx, fy - sep, kx - fl * 0.9, fy - sep + hw * 0.22, -cigW * 0.10, fw * 0.97, pal);
+    crease(kx, fy - sep, kx - fl * 0.9, fy - sep + hw * 0.22, -cigW * 0.10, fw * 0.97, 0.58, darkUI ? 0.20 : 0.10);
+    crease(kx, fy - sep, kx - fl * 0.9, fy - sep + hw * 0.22, -cigW * 0.10, fw * 0.97, 0.84, darkUI ? 0.16 : 0.08);
+    nail(kx, fy - sep, kx - fl * 0.9, fy - sep + hw * 0.22, -cigW * 0.10, fw * 0.97, pal);
   }
 
   // ============ 渲染 ============
@@ -1774,7 +2104,8 @@ input[type=text]::placeholder{ color:var(--xy-mute); }
     try {
       localStorage.setItem(SKEY, JSON.stringify({
         b: brandIndex, pt: packType, pc: packColor, px: packText,
-        lt: lighterType, lc: lighterColor, n: st.count, snd: soundOn
+        lt: lighterType, lc: lighterColor, n: st.count, snd: soundOn,
+        hw: handWho, nc: nailColor
       }));
     } catch (e) {}
   }
@@ -1790,6 +2121,8 @@ input[type=text]::placeholder{ color:var(--xy-mute); }
     if (d.lt) lighterType = d.lt;
     if (d.lc) lighterColor = d.lc;
     if (typeof d.n === 'number' && d.n >= 1) st.count = d.n;
+    if (d.hw === 'm' || d.hw === 'f') handWho = d.hw;
+    if (d.nc) nailColor = d.nc;
     if (d.snd === false) {
       soundOn = false;
       btnSound.classList.remove('on');
