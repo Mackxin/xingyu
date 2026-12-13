@@ -1364,12 +1364,12 @@ input[type=text]::placeholder{ color:var(--xy-mute); }
     ctx.textBaseline = 'middle';
     ctx.fillStyle = accent;
     ctx.globalAlpha = 1;
-    const mainSize = Math.min(w * 0.27, 16 * S);
+    const mainSize = Math.min(w * 0.22, 22 * S);
     ctx.font = '600 ' + mainSize.toFixed(1) + 'px -apple-system, "PingFang SC", sans-serif';
     const label = packText || brand().name;
     ctx.fillText(label, x + w / 2, y + h * 0.50, w * 0.74);
     ctx.globalAlpha = 0.72;
-    ctx.font = (8.5 * S).toFixed(1) + 'px -apple-system, "PingFang SC", sans-serif';
+    ctx.font = (10.5 * S).toFixed(1) + 'px -apple-system, "PingFang SC", sans-serif';
     ctx.fillText(brand().sub, x + w / 2, y + h * 0.63);
     ctx.restore();
   }
