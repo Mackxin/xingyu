@@ -288,6 +288,52 @@ body{
   background:currentColor; opacity:0;
 }
 .dface i.on{ opacity:1; }
+/* 1 点那颗单独放大 —— 真骰子的单点比别的点大一圈 */
+.dface.one i.on{ width:7.2px; height:7.2px; }
+/* 真骰子只有 1 点和 4 点是红的 —— 面板上的小骰子也跟着红 */
+.dface.red i.on{ background:#d21f2b; }
+.chip.on .dface.red i.on{ background:#3f0508; }
+
+/* ---------------- 点击反馈：涟漪 + 压深 + 回弹 ---------------- */
+:root{ --rip: rgba(255,255,255,.42); --rip-ink: rgba(255,255,255,.48); }
+html[data-xy-theme="light"]{ --rip: rgba(24,36,66,.14); --rip-ink: rgba(255,255,255,.52); }
+
+.btn, .mode, .chip, .stepper button, .veil__btn, .tbtn{
+  position:relative;
+  overflow:hidden;
+  -webkit-tap-highlight-color:transparent;
+}
+.rip{
+  position:absolute; border-radius:50%; pointer-events:none;
+  background:radial-gradient(circle at center, var(--rip) 0%, transparent 62%);
+  transform:scale(.10); opacity:.95;
+  animation:xyRip .58s var(--xy-ease) forwards;
+}
+.btn--main .rip, .chip.on .rip, .mode.on .rip, .veil__btn .rip{
+  background:radial-gradient(circle at center, var(--rip-ink) 0%, transparent 62%);
+}
+@keyframes xyRip{ 60%{ opacity:.45; } 100%{ transform:scale(1); opacity:0; } }
+
+.btn{ transition:transform .16s var(--xy-ease), background .2s var(--xy-ease),
+      opacity .2s var(--xy-ease), box-shadow .2s var(--xy-ease); }
+.btn:active{ transform:scale(.968) translateY(1px); box-shadow:inset 0 3px 9px -2px rgba(0,0,0,.38); }
+.btn--main:active{ box-shadow:inset 0 3px 11px -2px rgba(0,0,0,.30), 0 8px 18px -16px var(--xy-a1); }
+.mode:active{ transform:scale(.955); }
+.chip:active{ transform:scale(.945); }
+.stepper button:active{ transform:scale(.90); box-shadow:inset 0 2px 6px -1px rgba(0,0,0,.40); }
+.veil__btn{ transition:transform .16s var(--xy-ease), box-shadow .2s var(--xy-ease); }
+.veil__btn:active{ transform:scale(.965); box-shadow:inset 0 3px 11px -2px rgba(0,0,0,.30); }
+.tbtn:active{ transform:scale(.92); }
+
+/* 文案更新 / 选中时轻轻弹一下，别让数字「硬切」 */
+@keyframes xyPopIn{ 0%{ opacity:.25; transform:translateY(5px) scale(.975); } 100%{ opacity:1; transform:none; } }
+.bidline__v.pop{ animation:xyPopIn .28s var(--xy-ease); }
+@keyframes xyChipPop{ 0%{ transform:scale(.90); } 60%{ transform:scale(1.045); } 100%{ transform:scale(1); } }
+.chip.on{ animation:xyChipPop .26s var(--xy-ease); }
+
+/* 松手回弹：按下去的 3% 收回来时过冲一点，手感才不木 */
+@keyframes xyTap{ 0%{ transform:scale(.968); } 55%{ transform:scale(1.012); } 100%{ transform:scale(1); } }
+.tap{ animation:xyTap .26s var(--xy-ease); }
 
 .sheet__go{ margin-top:4px; width:100%; height:50px; flex:none; }
 
@@ -523,12 +569,15 @@ function freeSlots(dice) {
 
 const THEME = {
   dark: {
-    faceTop: '#f6f8fd', faceL: '#dee4f2', faceR: '#c6cfe4',
+    faceTop: '#f6f8fd', faceL: '#d8e0f0', faceR: '#bcc7de',
     edge: 'rgba(255,255,255,.55)',
     edgeSoft: 'rgba(255,255,255,.15)',
     faceShade: 'rgba(8,12,24,.11)',
-    pip0: '#454e66', pip1: '#0b0e16',
-    pipRing: 'rgba(255,255,255,.38)',
+    /* 点数：真骰子的 1 / 4 是红漆，其余是黑漆；都做「钻进去的圆坑」 */
+    pipLo: '#4f5a72', pipMid: '#1a2130', pipDeep: '#04060c',
+    pipRedLo: '#e23a34', pipRedMid: '#b8151f', pipRedDeep: '#5d060c',
+    pipBevelHi: 'rgba(255,255,255,.85)', pipAo: 'rgba(6,10,20,.42)',
+    accent: 'rgba(124,156,255,.58)', accentSoft: 'rgba(124,156,255,.16)',
     table: 'rgba(10,13,22,.72)',
     tableEdge: 'rgba(124,156,255,.14)',
     cup0: '#070a12', cup1: '#1c2334', cup2: '#2c3652', cup3: '#141a28',
@@ -537,12 +586,14 @@ const THEME = {
     label: 'rgba(167,176,196,.82)'
   },
   light: {
-    faceTop: '#ffffff', faceL: '#eef3fb', faceR: '#ccd6e8',
+    faceTop: '#ffffff', faceL: '#e2e9f8', faceR: '#b7c4dd',
     edge: 'rgba(108,130,178,.55)',
     edgeSoft: 'rgba(108,130,178,.26)',
-    faceShade: 'rgba(40,60,110,.10)',
-    pip0: '#5b6684', pip1: '#1a2030',
-    pipRing: 'rgba(255,255,255,.9)',
+    faceShade: 'rgba(40,60,110,.14)',
+    pipLo: '#4d586f', pipMid: '#1c2230', pipDeep: '#04060c',
+    pipRedLo: '#e23a34', pipRedMid: '#b8151f', pipRedDeep: '#5d060c',
+    pipBevelHi: 'rgba(255,255,255,.92)', pipAo: 'rgba(30,44,76,.40)',
+    accent: 'rgba(72,104,220,.46)', accentSoft: 'rgba(72,104,220,.14)',
     table: 'rgba(216,224,242,.78)',
     tableEdge: 'rgba(120,140,190,.30)',
     cup0: '#39445f', cup1: '#4a577a', cup2: '#63739b', cup3: '#414d6b',
@@ -850,11 +901,95 @@ function facePath(p, which) {
   g.closePath();
 }
 
+/* 一个点：真骰子的点是「钻」进去的圆坑。
+   做法是「整块压深 + 底下内壁一条柔亮带 + 下坑沿一道细亮边 + 坑口上沿一点淡影」，
+   千万别做成中心发亮的球 —— 那样看着是凸出来的。
+   ky 负责等距压扁（顶面是菱形，圆点得跟着扁）。 */
+function drawPip(x, y, r, ky, red, alpha) {
+  const lo = red ? T.pipRedLo : T.pipLo;
+  const mid = red ? T.pipRedMid : T.pipMid;
+  const deep = red ? T.pipRedDeep : T.pipDeep;
+
+  g.save();
+  g.globalAlpha = alpha;
+  g.translate(x, y);
+  g.scale(1, ky);
+
+  /* 坑底：几乎是一层匀漆 —— 一旦让中心亮起来，点就变成「凸起的珠子」了。
+     只让最上面四成压深，表示坑沿下方的内壁照不到光。 */
+  const pg = g.createLinearGradient(0, -r, 0, r);
+  pg.addColorStop(0, deep);
+  pg.addColorStop(0.44, mid);
+  pg.addColorStop(1, mid);
+  g.beginPath();
+  g.arc(0, 0, r, 0, Math.PI * 2);
+  g.fillStyle = pg;
+  g.fill();
+
+  /* 收边：整圈一道很细的深色 —— 坑口锐利，3px 的点全靠这一笔立住 */
+  g.beginPath();
+  g.arc(0, 0, r, 0, Math.PI * 2);
+  g.strokeStyle = deep;
+  g.lineWidth = Math.max(0.55, r * 0.12);
+  g.stroke();
+
+  /* 下内壁受光：靠下一条细亮带 */
+  g.beginPath();
+  g.arc(0, 0, r * 0.76, Math.PI * 0.30, Math.PI * 0.70);
+  g.strokeStyle = lo;
+  g.globalAlpha = alpha * 0.68;
+  g.lineWidth = Math.max(0.5, r * 0.30);
+  g.lineCap = 'round';
+  g.stroke();
+
+  /* 上内壁：被坑沿挡住的暗 */
+  g.beginPath();
+  g.arc(0, 0, r * 0.86, Math.PI * 1.12, Math.PI * 1.88);
+  g.strokeStyle = deep;
+  g.globalAlpha = alpha * 0.40;
+  g.lineWidth = Math.max(0.6, r * 0.26);
+  g.stroke();
+
+  /* 下坑沿受光：很细的一道亮边（白瓷的边） */
+  g.beginPath();
+  g.arc(0, 0, r * 1.00, Math.PI * 0.22, Math.PI * 0.78);
+  g.strokeStyle = T.pipBevelHi;
+  g.globalAlpha = alpha * 0.50;
+  g.lineWidth = Math.max(0.55, r * 0.15);
+  g.stroke();
+
+  /* 坑口上沿：外面一点接触阴影 —— 小尺寸下这一笔最能让点看着是凹的 */
+  g.beginPath();
+  g.arc(0, 0, r * 1.10, Math.PI * 1.22, Math.PI * 1.78);
+  g.strokeStyle = T.pipAo;
+  g.globalAlpha = alpha * 0.30;
+  g.lineWidth = Math.max(0.5, r * 0.26);
+  g.stroke();
+
+  g.restore();
+}
+
 /* 绘制一颗骰子。o = [top,left,right]，alpha 透明度，s 边长 */
-function drawDie(cx, cy, s, o, alpha) {
+function drawDie(cx, cy, s, o, alpha, glow) {
   alpha = alpha === undefined ? 1 : alpha;
   if (alpha <= 0.004) return;
   const p = dieFacePoints(cx, cy, s);
+
+  /* 开盅后「算进这口叫点」的骰子，底下垫一圈强调光 */
+  if (glow) {
+    const gy = cy + p.Hd * 0.55;
+    const hg = g.createRadialGradient(cx, gy, s * 0.06, cx, gy, s * 1.78);
+    hg.addColorStop(0, T.accent);
+    hg.addColorStop(0.52, T.accentSoft);
+    hg.addColorStop(1, 'rgba(0,0,0,0)');
+    g.save();
+    g.globalAlpha = alpha;
+    g.beginPath();
+    g.ellipse(cx, gy, s * 1.70, s * 1.48, 0, 0, Math.PI * 2);
+    g.fillStyle = hg;
+    g.fill();
+    g.restore();
+  }
 
   g.save();
   g.globalAlpha = alpha;
@@ -917,31 +1052,19 @@ function drawDie(cx, cy, s, o, alpha) {
 
   /* 三个面的点数 */
   const faceOf = [['top', o[0]], ['left', o[1]], ['right', o[2]]];
-  const pipR = Math.max(1.0, s * 0.072);
+  const pipR = Math.max(1.2, s * 0.086);
   for (let fi = 0; fi < 3; fi++) {
     const which = faceOf[fi][0], val = faceOf[fi][1];
     const list = PIPS[val];
     if (!list) continue;
+    /* 真骰子只有 1 点和 4 点是红漆，其余黑漆 */
+    const red = (val === 1 || val === 4);
+    /* 顶面在等距投影下是压扁的菱形，圆点也得跟着扁一点才贴面 */
+    const ky = (which === 'top') ? 0.62 : 1;
     for (let k = 0; k < list.length; k++) {
       const u = list[k][0] * 0.52, v = list[k][1] * 0.52;
       const pt = facePoint(p, which, u, v);
-      const x = pt[0], y = pt[1];
-      /* 凹坑边缘的一圈亮 */
-      g.beginPath();
-      g.arc(x, y, pipR * 1.30, 0, Math.PI * 2);
-      g.fillStyle = T.pipRing;
-      g.globalAlpha = alpha * 0.42;
-      g.fill();
-      g.globalAlpha = alpha;
-      /* 坑底 */
-      const pg = g.createRadialGradient(x, y - pipR * 0.38, pipR * 0.06, x, y, pipR * 1.15);
-      pg.addColorStop(0, T.pip0);
-      pg.addColorStop(0.7, T.pip1);
-      pg.addColorStop(1, T.pip1);
-      g.beginPath();
-      g.arc(x, y, pipR, 0, Math.PI * 2);
-      g.fillStyle = pg;
-      g.fill();
+      drawPip(pt[0], pt[1], pipR, ky, red, alpha);
     }
   }
 
@@ -1080,14 +1203,15 @@ const G = {
     { name: '玩家 A', dice: [], score: 0, orient: [] },
     { name: '玩家 B', dice: [], score: 0, orient: [] }
   ],
-  bid: null,           /* { n, v, by } */
+  bid: null,           /* { n, v, by, zhai } —— zhai 存的是「这一口叫点算不算斋」，别事后读全局 */
   zhai: false,         /* 叫过 1 点后转斋：1 不再万能 */
   lift: [0, 0],        /* 盅抬起的当前值 0~1 */
   shakeT: 0,
   shakeWhich: -1,
   clackAt: 0,
   bounce: [0, 0],
-  result: null,        /* { ok, total, who, text } */
+  hop: {},             /* 被手指点到的骰子：key -> 0~1，弹一下 */
+  result: null,        /* { ok, total, break, text } */
   busy: false,
   shakeFirst: 0,
   free: { n: 5, dice: [], slot: [] }
@@ -1141,6 +1265,18 @@ function countFace(dice, v, zhai) {
     else if (!zhai && v !== 1 && d === 1) c++;  /* 非斋：1 是万能 */
   }
   return c;
+}
+
+/* 单颗：算不算这口叫点（画面上高亮用，口径和 countFace 必须一模一样） */
+function countsAs(d, v, zhai) {
+  return d === v || (d === 1 && v !== 1 && !zhai);
+}
+
+/* 开盅后：谁的骰子里哪些计入了这口叫点 */
+function litMask(dice) {
+  if (G.phase !== 'reveal' || !G.result || !G.result.bid) return null;
+  const b = G.result.bid;
+  return dice.map(function (d) { return countsAs(d, b.v, b.zhai); });
 }
 
 /* ------------------------------------------------------------ 大话骰 */
@@ -1250,7 +1386,8 @@ function snapLift() {
 /** 叫点（当前玩家） */
 function submitBid(n, v) {
   if (G.phase !== 'bid') return;
-  G.bid = { n: n, v: v, by: G.turn };
+  /* zhai 记在这一口叫点上：之后谁再叫都不影响这口怎么数 */
+  G.bid = { n: n, v: v, by: G.turn, zhai: (G.zhai || v === 1) };
   if (v === 1) G.zhai = true;
   needDraw = true;
   nextTurn();
@@ -1285,8 +1422,15 @@ function nextTurn() {
 function doOpen() {
   if (G.phase !== 'bid' || !G.bid) return;
   const bid = G.bid;
+  const zhai = !!bid.zhai;
   const all = G.players[0].dice.concat(G.players[1].dice);
-  const total = countFace(all, bid.v, G.zhai);
+  const total = countFace(all, bid.v, zhai);
+  const direct = all.filter(d => d === bid.v).length;
+  const wild = (bid.v === 1 || zhai) ? 0 : all.filter(d => d === 1).length;
+  const brk = (bid.v === 1)
+    ? (total + ' 个 1')
+    : (wild ? (direct + ' 个 ' + bid.v + ' + ' + wild + ' 个万能 = ' + total)
+            : (direct + ' 个 ' + bid.v));
   const ok = total >= bid.n;
   /* ok：叫的人赢；否则开的人赢 */
   const winner = ok ? bid.by : (1 - bid.by);
@@ -1296,6 +1440,10 @@ function doOpen() {
   G.result = {
     ok: ok,
     total: total,
+    direct: direct,
+    wild: wild,
+    brk: brk,
+    zhai: zhai,
     bid: bid,
     winner: winner,
     text: ok
@@ -1346,7 +1494,7 @@ function aiAct() {
     }
     let n = Math.max(2, bc + 1);
     while (n > 2 && aiProb(n, bv, true) < 0.52) n--;
-    G.bid = { n: n, v: bv, by: 1 };
+    G.bid = { n: n, v: bv, by: 1, zhai: !!G.zhai };
     needDraw = true;
     G.turn = 0;
     snapLift();
@@ -1387,7 +1535,7 @@ function aiAct() {
     if (higherBid(alt.n, alt.v) && alt.n <= maxN) best = alt;
   }
 
-  G.bid = { n: best.n, v: best.v, by: 1 };
+  G.bid = { n: best.n, v: best.v, by: 1, zhai: (G.zhai || best.v === 1) };
   if (best.v === 1) G.zhai = true;
   needDraw = true;
   G.turn = 0;
@@ -1504,10 +1652,12 @@ function freeSum() {
 
 /* 一排骰子：中心靠 cx，间距 step。
    整排带一点「往右下沉」的斜度（等距视角下，一条横排本来就会往右下退），
-   并且按从左到右画 —— 右边那颗更靠前，后画才不会被左边压住。 */
-function drawRow(dice, orient, cy, cx, step, size, alpha, jitter) {
+   并且按从左到右画 —— 右边那颗更靠前，后画才不会被左边压住。
+   opt: { key, hl } —— key 用来记命中框（点一下弹一下），hl 是「算不算这口叫点」 */
+function drawRow(dice, orient, cy, cx, step, size, alpha, jitter, opt) {
   const n = dice.length;
   if (!n) return;
+  opt = opt || {};
   const total = (n - 1) * step;
   const x0 = cx - total / 2;
   const mid = (n - 1) / 2;
@@ -1519,9 +1669,35 @@ function drawRow(dice, orient, cy, cx, step, size, alpha, jitter) {
       const j = shakeOffset(i, jitter.t, jitter.power);
       x += j.x; y += j.y;
     }
-    drawDie(x, y, size, orient[i], alpha);
+    const key = opt.key ? (opt.key + '-' + i) : null;
+    let sz = size, dy = 0, a = alpha;
+    const hp = key ? hopT(key) : 0;
+    if (hp > 0) {
+      const e = Math.sin((1 - hp) * Math.PI);
+      sz = size * (1 + 0.09 * e * hp);
+      dy = -size * 0.34 * e * hp;
+    }
+    let glow = false;
+    if (opt.hl) {
+      glow = !!opt.hl[i];
+      if (!glow) a = alpha * 0.78;
+    }
+    drawDie(x, y + dy, sz, orient[i], a, glow);
+    if (key) HITS.push({ key: key, x: x, y: y + dy, s: sz });
   }
 }
+
+/* 手指点过的骰子：0.3 秒的「弹一下」 */
+function hopT(key) { return G.hop[key] || 0; }
+
+function pokeDie(key) {
+  G.hop[key] = 1;
+  sfx.clack(0, 0.5, 1500);
+  needDraw = true;
+}
+
+/* 每帧重建的命中框（画布坐标系） */
+const HITS = [];
 
 /* 一轮骰子的「弹一下」：开盅后 0.22s 的缩放回弹 */
 function bounceScale(i) {
@@ -1542,12 +1718,14 @@ function drawLiar() {
   const gT = rowGeom(sizeT), gB = rowGeom(sizeB);
 
   /* ---- 上排（对手） ---- */
+  const litT = litMask(G.players[topIdx].dice);
   const liftT = G.lift[topIdx];
   if (liftT > 0.02 && G.players[topIdx].dice.length) {
     const j = (G.shakeWhich === topIdx) ? shakeOffset(0, now, shakePow) : { x: 0, y: 0 };
     const sc = 0.90 + 0.10 * liftT;
     drawRow(G.players[topIdx].dice, G.players[topIdx].orient,
-      LAY.rowA + j.y, W / 2 + j.x, gT.step * sc, sizeT * sc, Math.min(1, liftT * 1.4), null);
+      LAY.rowA + j.y, W / 2 + j.x, gT.step * sc, sizeT * sc, Math.min(1, liftT * 1.4), null,
+      { key: 'p' + topIdx, hl: litT });
   }
   drawCup(W / 2, LAY.rowA + sizeT * 1.52, gT.r, gT.h, liftT);
 
@@ -1562,6 +1740,7 @@ function drawLiar() {
     W / 2, LAY.rowA + sizeT * 1.52 + gT.r * 0.32 + 15, 1);
 
   /* ---- 下排（当前玩家） ---- */
+  const litB = litMask(G.players[bottom].dice);
   const liftB = G.lift[bottom];
   if (liftB > 0.02 && G.players[bottom].dice.length) {
     const j = (G.shakeWhich === bottom) ? shakeOffset(0, now, shakePow) : { x: 0, y: 0 };
@@ -1569,7 +1748,7 @@ function drawLiar() {
     const sc = (0.90 + 0.10 * liftB) * bs;
     drawRow(G.players[bottom].dice, G.players[bottom].orient,
       LAY.rowB + j.y - (bs - 1) * 12, W / 2 + j.x, gB.step * sc, sizeB * sc,
-      Math.min(1, liftB * 1.4), null);
+      Math.min(1, liftB * 1.4), null, { key: 'p' + bottom, hl: litB });
   }
   drawCup(W / 2, LAY.rowB + sizeB * 1.52, gB.r, gB.h, liftB);
 }
@@ -1587,7 +1766,7 @@ function drawPoker() {
   if (liftT > 0.02 && G.players[topIdx].dice.length) {
     const j = (G.shakeWhich === topIdx) ? shakeOffset(0, now, shakePow) : { x: 0, y: 0 };
     drawRow(G.players[topIdx].dice, G.players[topIdx].orient, LAY.rowA + j.y, W / 2 + j.x,
-      gT.step, sizeT, Math.min(1, liftT * 1.4), null);
+      gT.step, sizeT, Math.min(1, liftT * 1.4), null, { key: 'p' + topIdx });
   }
   drawCup(W / 2, LAY.rowA + sizeT * 1.52, gT.r, gT.h, liftT);
 
@@ -1605,7 +1784,7 @@ function drawPoker() {
     const j = (G.shakeWhich === bottom) ? shakeOffset(0, now, shakePow) : { x: 0, y: 0 };
     const bs = bounceScale(bottom);
     drawRow(G.players[bottom].dice, G.players[bottom].orient, LAY.rowB + j.y, W / 2 + j.x,
-      gB.step * bs, sizeB * bs, Math.min(1, liftB * 1.4), null);
+      gB.step * bs, sizeB * bs, Math.min(1, liftB * 1.4), null, { key: 'p' + bottom });
   }
   drawCup(W / 2, LAY.rowB + sizeB * 1.52, gB.r, gB.h, liftB);
 }
@@ -1639,11 +1818,21 @@ function drawFree() {
   for (let k = 0; k < items.length; k++) {
     const it = items[k];
     const slot = G.free.slot[it.i];
-    drawDie(it.x, it.y, S * 1.05 * bs, slot ? slot.or : BY_TOP[G.free.dice[it.i]][0], 1);
+    const key = 'f-' + it.i;
+    const hp = hopT(key);
+    let sz = S * 1.05 * bs, dy = 0;
+    if (hp > 0) {
+      const e = Math.sin((1 - hp) * Math.PI);
+      sz *= (1 + 0.09 * e * hp);
+      dy = -S * 0.34 * e * hp;
+    }
+    drawDie(it.x, it.y + dy, sz, slot ? slot.or : BY_TOP[G.free.dice[it.i]][0], 1);
+    HITS.push({ key: key, x: it.x, y: it.y + dy, s: sz });
   }
 }
 
 function draw() {
+  HITS.length = 0;
   g.clearRect(0, 0, W, H);
   drawTable();
   if (G.mode === 'liar') drawLiar();
@@ -1686,6 +1875,15 @@ function update(dt) {
       if (G.bounce[i] < 0) G.bounce[i] = 0;
       moving = true;
     }
+  }
+
+  /* 被点到的骰子：弹一下再落回去 */
+  const hopKeys = Object.keys(G.hop);
+  for (let h = 0; h < hopKeys.length; h++) {
+    const k = hopKeys[h];
+    G.hop[k] -= dt * 3.1;
+    if (G.hop[k] <= 0) delete G.hop[k];
+    moving = true;
   }
 
   if (moving) needDraw = true;
@@ -1741,12 +1939,20 @@ function refresh() {
   $('stepper').hidden = true;
 
   const k = $('bidK'), v = $('bidV');
+  const prevV = v.textContent;
   v.className = 'bidline__v';
   $('tag').classList.remove('on');
 
   if (G.mode === 'liar') refreshLiar(k, v);
   else if (G.mode === 'poker') refreshPoker(k, v);
   else refreshFree(k, v);
+
+  /* 大字变了就轻轻弹一下 —— 叫点这种「数字必须对上」的地方，得让人看见它变了 */
+  if (v.textContent !== prevV) {
+    v.classList.remove('pop');
+    void v.offsetWidth;
+    v.classList.add('pop');
+  }
 
   needDraw = true;
 }
@@ -1841,7 +2047,7 @@ function refreshLiar(k, v) {
     v.className = 'bidline__v ' + ((G.vs === 'ai' && r.winner !== 0) ? 'lose' : 'win');
     $('btnNew').hidden = false;
     $('btnNew').textContent = '下一局';
-    setTag('总共 ' + r.total + ' 个 ' + r.bid.v + (G.zhai ? '（斋）' : ''));
+    setTag(r.brk + (r.zhai ? ' · 斋' : ''));
   }
 }
 
@@ -2073,7 +2279,7 @@ function openBidSheet() {
 /* 骰子点数用 DOM 画（9 宫格点阵），不依赖字体里的 ⚀⚁ —— 安卓上那些字符常常是豆腐块 */
 function dieFaceEl(v) {
   const d = document.createElement('span');
-  d.className = 'dface';
+  d.className = 'dface' + ((v === 1 || v === 4) ? ' red' : '') + (v === 1 ? ' one' : '');
   const on = {};
   const list = PIPS[v] || [];
   for (let i = 0; i < list.length; i++) {
@@ -2231,6 +2437,36 @@ function bindUI() {
   $('sheetScrim').onclick = closeSheet;
   $('btnRules').onclick = openRules;
 
+  /* 点哪儿都有涟漪：一次事件委托，省得给每个按钮挂一遍 */
+  document.addEventListener('pointerdown', function (e) {
+    const t = e.target;
+    const el = (t && t.closest) ? t.closest('.btn,.mode,.chip,.stepper button,.veil__btn,.tbtn') : null;
+    if (!el || el.disabled) return;
+    el.classList.remove('tap');
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    /* 涟漪按「短边」算直径 —— 按长边算的话，宽按钮会整块发白，看着像闪屏不像点 */
+    const size = Math.max(96, Math.min(r.width, r.height) * 2.8);
+    const sp = document.createElement('span');
+    sp.className = 'rip';
+    sp.style.width = sp.style.height = size + 'px';
+    sp.style.left = (e.clientX - r.left - size / 2) + 'px';
+    sp.style.top = (e.clientY - r.top - size / 2) + 'px';
+    el.appendChild(sp);
+    setTimeout(function () { if (sp.parentNode) sp.parentNode.removeChild(sp); }, 700);
+  }, { passive: true });
+
+  /* 松手：过冲一小下再归位 */
+  document.addEventListener('pointerup', function (e) {
+    const t = e.target;
+    const el = (t && t.closest) ? t.closest('.btn,.mode,.chip,.stepper button,.veil__btn,.tbtn') : null;
+    if (!el || el.disabled) return;
+    el.classList.remove('tap');
+    void el.offsetWidth;
+    el.classList.add('tap');
+    setTimeout(function () { el.classList.remove('tap'); }, 300);
+  }, { passive: true });
+
   /* 随手摇：颗数 */
   $('stMinus').onclick = function () {
     G.free.n = clamp(G.free.n - 1, 1, 6);
@@ -2253,8 +2489,19 @@ function bindUI() {
     }
   });
 
-  /* 点一下画面也能摇 */
+  /* 点一下画面也能摇；开盅后点哪颗骰子，哪颗弹一下 */
   cvs.addEventListener('pointerdown', function (e) {
+    const rect = cvs.getBoundingClientRect();
+    const px = (e.clientX - rect.left) * (W / Math.max(1, rect.width));
+    const py = (e.clientY - rect.top) * (H / Math.max(1, rect.height));
+    for (let i = HITS.length - 1; i >= 0; i--) {
+      const h = HITS[i];
+      if (Math.abs(px - h.x) <= h.s * 0.92 &&
+          py >= h.y - h.s * 0.68 && py <= h.y + h.s * 1.42) {
+        pokeDie(h.key);
+        return;
+      }
+    }
     if (G.shakeT > 0 || G.phase === 'reveal') return;
     const b = $('btnShake');
     if (b.hidden || b.disabled) return;
