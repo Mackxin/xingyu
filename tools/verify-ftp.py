@@ -147,7 +147,7 @@ if __name__ == '__main__':
                 break
     except Exception:
         pass
-    base = (base_url or 'http://yihaozhan.xyz/')
+    base = (base_url or 'http://yihaozhan.bond/')
     if '--base' in sys.argv:
         base = sys.argv[sys.argv.index('--base') + 1]
     base = base.rstrip('/') + '/'

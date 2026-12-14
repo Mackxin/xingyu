@@ -39,7 +39,7 @@ const BASE = process.env.XY_BASE || 'http://127.0.0.1:8321/index.html';
 const SITE_URL = 'https://mackxin.github.io/xingyu/';
 /* 纯静态图（收款码这类）单独走主域：主域有 CDN，比 GitHub Pages 在国内容易打开得多。
    其它字段仍用 SITE_URL，别整体替换 —— 换掉会把站内链接、订阅源全指到主域。 */
-const ASSET_BASE = 'http://yihaozhan.xyz/';
+const ASSET_BASE = 'http://yihaozhan.bond/';
 const checkOnly = process.argv.indexOf('--check') > -1;
 const force = process.argv.indexOf('--force') > -1;
 const forcePlain = process.argv.indexOf('--plain') > -1 || process.argv.indexOf('--no-browser') > -1;

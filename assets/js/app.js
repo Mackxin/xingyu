@@ -603,6 +603,8 @@
     if (!m) return true;                       /* 没有域名 = 站内相对路径 */
     var host = m[1].toLowerCase();
     var path = m[2] || '/';
+    if (host === 'yihaozhan.bond' || host === 'www.yihaozhan.bond') return true;
+    /* 老域名 2026-12-14 起 DNS 已撤，但老访客 localStorage 里存的还是它，得继续认 */
     if (host === 'yihaozhan.xyz' || host === 'www.yihaozhan.xyz') return true;
     if (host === '127.0.0.1' || host === 'localhost') return true;
     if (host === 'mackxin.github.io') return path.indexOf('/xingyu/') === 0;

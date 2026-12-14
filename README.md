@@ -200,7 +200,7 @@ git checkout -- . # 放弃还没提交的改动
 | 1 | 校验 `content/site.json` → 构建 `assets/js/site-data.js` | 写错会**报第几行第几列并停下**，这次不发布 |
 | 2 | 重烘 `api/app.json` + `feed.xml` + `app.json.gz` | App 的数据源、RSS 订阅 |
 | 3 | git 提交并推送 | 仓库、GitHub Pages 网页 |
-| 4 | 增量传国内虚拟主机 | `http://yihaozhan.xyz/` |
+| 4 | 增量传国内虚拟主机 | `http://yihaozhan.bond/` |
 | 5 | 清 jsDelivr 缓存 | App 的兜底源 |
 | 6 | 核对镜像 / Pages 的版本号 | 直接告诉你同步上没有 |
 
@@ -546,7 +546,7 @@ node tools/gen-feed.js https://your-domain.com/
 纯静态站点，任何静态托管都能放（不需要 Node、不需要构建）。
 
 **当前状态：同时挂在两个地方** —— GitHub Pages（`mackxin.github.io/xingyu/`）
-和香港虚拟主机 `http://yihaozhan.xyz/`，App 优先读镜像。
+和香港虚拟主机 `http://yihaozhan.bond/`，App 优先读镜像。
 
 所以日常更新**不要**只 `git push` —— 那样镜像和 App 还是旧的。走
 [「发一次内容」](#发一次内容两步管到全部端) 那两步就行，它会一起摆平。
@@ -581,7 +581,7 @@ gh api -X POST repos/<用户名>/xingyu/pages \
 
 ### 换虚拟主机 / 换域名怎么对接
 
-站点的**国内镜像**（`http://yihaozhan.xyz/`，香港 Freehost 那台 IIS）靠 FTP 推，
+站点的**国内镜像**（`http://yihaozhan.bond/`，香港 Freehost 那台 IIS）靠 FTP 推，
 所有凭据和地址都放在一个文件里：`~/.xy-ftp`（权限 600，不进仓库）。
 
 ```
@@ -589,7 +589,7 @@ host=<FTP 主机>
 user=<账号>
 pass=<密码>
 root=/wwwroot        ← 站点在这个 FTP 账号下的根目录
-url=http://yihaozhan.xyz/   ← 对外访问地址，脚本拿它做核对
+url=http://yihaozhan.bond/   ← 对外访问地址，脚本拿它做核对
 ```
 
 `tools/sync.py` 的 `MIRROR`、`tools/verify-ftp.py` 的默认核对地址都从这里读，

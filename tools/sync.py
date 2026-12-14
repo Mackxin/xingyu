@@ -54,7 +54,7 @@ def _conf_value(key):
     return ''
 
 
-MIRROR = (_conf_value('url') or 'http://yihaozhan.xyz').rstrip('/')
+MIRROR = (_conf_value('url') or 'http://yihaozhan.bond').rstrip('/')
 PAGES = 'https://mackxin.github.io/xingyu'
 
 # 这些是本机才用得上的东西，传上去只会占地方

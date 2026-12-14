@@ -3,7 +3,7 @@
 
 为什么需要它：GitHub Pages 在国内又慢又抖，App 和网页端都该有个国内出口。
 这个脚本把整站（或只把 api/）推到虚拟主机的 /wwwroot（域名根），让
-`http://yihaozhan.xyz/` 成为一条不依赖 GitHub 的路。
+`http://yihaozhan.bond/` 成为一条不依赖 GitHub 的路。
 （2026-11-24 之前是放在 /wwwroot/xingyu 子目录，那份已删除。）
 
 用法：
@@ -148,7 +148,7 @@ def main():
 
     conf = load_conf()
     # --root /wwwroot —— 临时换个落点，不改 ~/.xy-ftp 里的默认值。
-    # 2026-11-24 起整站也从域名根目录提供（http://yihaozhan.xyz/），用它推那一份。
+    # 2026-11-24 起整站也从域名根目录提供（http://yihaozhan.bond/），用它推那一份。
     if '--root' in sys.argv:
         root = sys.argv[sys.argv.index('--root') + 1].rstrip('/')
     else:

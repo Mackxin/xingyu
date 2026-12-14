@@ -4239,7 +4239,7 @@
             '<thead><tr><th>碰到的样子</th><th>意思 / 怎么办</th></tr></thead><tbody>' +
             '<tr><td><b>✗ content/site.json 里有 N 处写得不对</b></td><td>同步的第一步就会指出第几行第几列（少见，多半是手改过那个文件）。改完重跑。<b>这次一个字都没发出去，线上没事。</b></td></tr>' +
             '<tr><td><b>✗ 推送还是失败</b></td><td>网络没通，开代理再跑一次。这一步失败时镜像会整段跳过，必须补跑一次，否则手机上还是旧内容。</td></tr>' +
-            '<tr><td>App 还是旧内容</td><td>设置里镜像地址要写 <code>http://yihaozhan.xyz/</code>（<b>带 http://</b>），然后切后台再回来。</td></tr>' +
+            '<tr><td>App 还是旧内容</td><td>设置里镜像地址要写 <code>http://yihaozhan.bond/</code>（<b>带 http://</b>），然后切后台再回来。</td></tr>' +
             '<tr><td>只想让网页变、不动镜像</td><td>终端跑 <code>python3 tools/sync.py --no-ftp</code>。</td></tr>' +
             '<tr><td>手机 / 别的电脑上发一条分享</td><td>GitHub 网页打开 <code>content/site.json</code> 改 <code>feed</code> 里那几条，保存后 Action 会自动烘好并发布（几分钟）。</td></tr>' +
             '<tr><td>本机看着还是旧的</td><td>先看是不是<b>只覆盖了 content/site.json 却没烘</b> —— 覆盖源文件不等于上线，站点读的是烘出来的那份。拖到桌面「本地预览」看一眼最省事。</td></tr>' +

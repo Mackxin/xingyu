@@ -286,7 +286,7 @@
           <tr><td>后台改了，前台没变</td><td>正常。草稿还没发。走第 2 节那三步 —— 本机预览里点「🚀 确认内容，直接发布到线上」。</td></tr>
           <tr><td class="bad">✗ 内容有问题（指出第几行第几列）</td><td>一键发布也会当场停手，并把 <code>content/site.json</code> 还原成上一版。<b>线上一个字都没动，产物也没变。</b>草稿还在浏览器里，改好再发一次。</td></tr>
           <tr><td class="bad">覆盖了 site.json，网站还是旧的</td><td>少烘了一步。站点读的是 <code>assets/js/site-data.js</code>，不是 <code>site.json</code>。拖到桌面「壹号栈 · 本地预览」（或双击它）就会烘好；也可以直接拖到「拖文件上传」，那一步会连烘带传一起做完。</td></tr>
-          <tr><td>App 还是旧内容</td><td>设置里镜像地址要写 <code>http://yihaozhan.xyz/</code>（<b>带 http://</b>），然后切后台再回来。</td></tr>
+          <tr><td>App 还是旧内容</td><td>设置里镜像地址要写 <code>http://yihaozhan.bond/</code>（<b>带 http://</b>），然后切后台再回来。</td></tr>
           <tr><td>只想让网页变、不动镜像</td><td>终端跑 <code>python3 tools/sync.py --no-ftp</code>。</td></tr>
           <tr><td>手机 / 别的电脑上加一条分享</td><td>GitHub 网页打开 <code>content/site.json</code>，改 <code>feed</code> 里那几条并提交，Action 会自动烘好并发布（几分钟）。</td></tr>
           <tr><td>整站白屏 / 没样式</td><td>先跑 <code>python3 tools/verify-ftp.py</code> 看镜像有没有掉文件 —— 镜像偶尔会自己丢几个，跑它一眼看出来。</td></tr>

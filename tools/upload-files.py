@@ -129,7 +129,7 @@ def resolve(path):
 
 
 def url_for(rel):
-    base = read_conf().get('url') or 'http://yihaozhan.xyz/'
+    base = read_conf().get('url') or 'http://yihaozhan.bond/'
     return base.rstrip('/') + '/' + rel
 
 
