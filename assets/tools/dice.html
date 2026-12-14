@@ -58,6 +58,8 @@ body{
   color:var(--xy-dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
   opacity:.92;
 }
+/* 右上角两颗键（改名字 + 换主题）并成一组，顶栏还是三列 */
+.top__acts{ display:flex; align-items:center; gap:8px; justify-self:end; }
 .tbtn{
   width:38px; height:38px; flex:none;
   display:grid; place-items:center;
@@ -125,6 +127,8 @@ body{
 .stage__score{
   position:absolute; right:14px; top:0; z-index:3;
   display:flex; align-items:center; gap:5px;
+  max-width:56%; min-width:0;
+  overflow:hidden;
   font-size:11.5px; font-weight:600; letter-spacing:.02em;
   color:var(--xy-mute);
   font-variant-numeric:tabular-nums;
@@ -134,6 +138,9 @@ body{
   pointer-events:none;
 }
 .stage__score b{ color:var(--xy-text); font-weight:700; }
+.stage__score #scoreNA, .stage__score #scoreNB{
+  min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
 .stage__score i{ font-style:normal; opacity:.6; }
 .stage__score[hidden]{ display:none; }
 .stepper[hidden]{ display:none; }
@@ -236,27 +243,161 @@ body{
 .sheet__panel{
   position:relative;
   width:100%; max-width:540px;
+  max-height:min(86dvh, 720px);
+  overflow-y:auto; -webkit-overflow-scrolling:touch;
   margin:0 10px calc(env(safe-area-inset-bottom, 0px) + 10px);
-  border-radius:22px;
+  border-radius:24px;
   border:1px solid var(--xy-line);
   background:color-mix(in srgb, var(--xy-bg) 90%, transparent);
   -webkit-backdrop-filter:blur(24px) saturate(1.5); backdrop-filter:blur(24px) saturate(1.5);
-  padding:16px 16px 14px;
+  box-shadow:0 -1px 0 rgba(255,255,255,.06) inset, 0 40px 90px -50px rgba(0,0,0,.9);
+  padding:16px 16px calc(14px + env(safe-area-inset-bottom, 0px));
   animation:xyUp .3s var(--xy-ease) both;
+}
+/* 抽屉顶上那道小握把 —— 有个东西「可以往下拉」的感觉 */
+.sheet__panel::before{
+  content:''; position:absolute; left:50%; top:7px; transform:translateX(-50%);
+  width:34px; height:3px; border-radius:2px;
+  background:var(--xy-line);
+  opacity:.9;
 }
 .sheet__head{
   display:flex; align-items:center; justify-content:space-between;
-  margin-bottom:14px;
+  margin:6px 0 14px;
 }
-.sheet__title{ font-size:14px; font-weight:700; letter-spacing:.02em; }
+.sheet__title{
+  font-size:15px; font-weight:700; letter-spacing:.02em;
+  min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+.sheet__title span{ color:var(--xy-mute); font-weight:600; }
 .sheet__x{
-  width:30px; height:30px; flex:none; display:grid; place-items:center;
-  border-radius:10px; border:0; cursor:pointer;
+  width:32px; height:32px; flex:none; display:grid; place-items:center;
+  border-radius:11px; border:1px solid var(--xy-line); cursor:pointer;
   background:var(--xy-panel); color:var(--xy-dim);
 }
 .sheet__x svg{ width:14px; height:14px; stroke:currentColor; stroke-width:2; fill:none; stroke-linecap:round; }
-.sheet__label{ font-size:11px; color:var(--xy-mute); letter-spacing:.06em; margin:0 0 8px 2px; }
-.sheet__label + .chips{ margin-bottom:14px; }
+.sheet__label{
+  display:flex; align-items:center; gap:6px;
+  font-size:11px; font-weight:600; color:var(--xy-mute); letter-spacing:.08em;
+  margin:0 0 8px 2px;
+}
+.sheet__label i{ font-style:normal; font-weight:600; letter-spacing:0; color:var(--xy-mute); opacity:.62; }
+
+/* ---- 上一口：面板顶上那张现状条 ---- */
+.bidsum{
+  display:flex; align-items:center; gap:9px;
+  padding:9px 11px; border-radius:14px;
+  border:1px solid var(--xy-line);
+  background:var(--xy-panel);
+  margin-bottom:16px;
+  min-height:44px;
+}
+.bidsum__tag{
+  flex:none;
+  font-size:9.5px; font-weight:700; letter-spacing:.10em;
+  color:var(--xy-dim);
+  padding:3px 7px; border-radius:7px;
+  border:1px solid var(--xy-line);
+  background:var(--xy-panel-2);
+}
+.bidsum__txt{
+  min-width:0; font-size:12.5px; color:var(--xy-mute);
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+.bidsum__txt b{ color:var(--xy-text); font-weight:700; }
+.bidsum.zhai{ border-color:rgba(226,58,52,.34); }
+.bidsum.zhai .bidsum__tag{ color:#e23a34; border-color:rgba(226,58,52,.42); background:rgba(226,58,52,.10); }
+
+/* ---- 选数：5 列 × 2 行 ---- */
+.pickgrid{ display:grid; grid-template-columns:repeat(5, 1fr); gap:8px; margin-bottom:16px; }
+.pickgrid .chip{
+  min-width:0; width:100%; height:44px; padding:0;
+  font-size:15px; border-radius:13px;
+  background:linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,0) 60%), var(--xy-panel);
+}
+/* 浅色下这几块是「白卡片」：底色本来就浅，再加半透明白会糊成一片 */
+html[data-xy-theme="light"] .pickgrid .chip:not(.on),
+html[data-xy-theme="light"] .facechip:not(.on){
+  background:linear-gradient(180deg, #ffffff, #f2f6ff);
+  border-color:rgba(120,140,190,.28);
+  box-shadow:0 1px 0 rgba(255,255,255,.95) inset, 0 2px 7px -5px rgba(20,40,90,.35);
+}
+.pickgrid .chip.on{ box-shadow:0 10px 22px -14px var(--xy-a1), inset 0 1px 0 rgba(255,255,255,.35); }
+
+/* ---- 选面：6 张骰面卡 ---- */
+.facerow{ display:grid; grid-template-columns:repeat(6, 1fr); gap:8px; margin-bottom:14px; }
+.facechip{
+  appearance:none; -webkit-appearance:none;
+  height:56px; min-width:0; padding:0;
+  display:grid; place-items:center;
+  border-radius:15px; cursor:pointer;
+  border:1px solid var(--xy-line);
+  background:linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,0) 60%), var(--xy-panel);
+  color:var(--xy-text);
+  transition:transform .16s var(--xy-ease), background .22s var(--xy-ease),
+             border-color .22s var(--xy-ease), box-shadow .22s var(--xy-ease),
+             color .22s var(--xy-ease);
+}
+
+.facechip:active{ transform:scale(.94); }
+.facechip .dface{ width:25px; height:25px; gap:1.5px; }
+.facechip .dface i{ width:5.7px; height:5.7px; }
+.facechip .dface.one i.on{ width:8.4px; height:8.4px; }
+/* 选中的骰面卡不铺满渐变 —— 让它一直是一颗「白骰子」，外面套一圈渐变光圈：
+   这样黑点 / 红点都还是真骰子的颜色，选没选中看那圈光就够了 */
+.facechip.on{
+  background:linear-gradient(180deg,#ffffff,#eef3ff);
+  border-color:transparent;
+  color:#151a26;
+  box-shadow:0 0 0 2px #86a2ff,
+             0 0 0 3px rgba(180,124,255,.42),
+             0 10px 24px -14px rgba(124,156,255,.9),
+             0 1px 0 rgba(255,255,255,.9) inset;
+  transform:translateY(-1px);
+}
+.facechip.on .dface i.on{ background:#151a26; }
+.facechip.on .dface.red i.on{ background:#c81824; }
+.facechip:disabled{ opacity:.4; pointer-events:none; }
+
+/* ---- 实时预览：这一口叫出来是什么样 ---- */
+.bidprev{
+  display:flex; align-items:center; gap:12px;
+  padding:12px 14px; border-radius:16px;
+  border:1px solid var(--xy-line);
+  background:
+    radial-gradient(120% 130% at 0% 0%, rgba(124,156,255,.16), rgba(124,156,255,0) 62%),
+    var(--xy-panel);
+  min-height:66px;
+}
+.bidprev__big{ display:flex; align-items:baseline; gap:5px; flex:none; }
+.bidprev__big b{
+  font-size:30px; font-weight:800; line-height:1; letter-spacing:-.01em;
+  background:var(--xy-grad); -webkit-background-clip:text; background-clip:text; color:transparent;
+  font-variant-numeric:tabular-nums;
+}
+.bidprev__big span{ font-size:13px; font-weight:700; color:var(--xy-dim); }
+.bidprev__big .dface{ align-self:center; margin-left:2px; width:22px; height:22px; color:var(--xy-text); }
+.bidprev__face{ display:inline-flex; align-items:center; align-self:center; margin-left:5px; }
+/* 预览里那颗小骰子：做成一颗真的白骰子，跟桌上的骰子呼应 */
+.minidie{
+  width:32px; height:32px; border-radius:10px;
+  display:grid; place-items:center;
+  border:1px solid rgba(120,140,190,.28);
+  background:linear-gradient(180deg,#f8faff,#dfe6f4);
+  color:#151a26;
+  box-shadow:0 1px 0 rgba(255,255,255,.9) inset, 0 6px 12px -9px rgba(0,0,0,.55);
+}
+.minidie .dface{ width:20px; height:20px; }
+.minidie .dface i{ width:4.4px; height:4.4px; }
+.minidie .dface i.on{ background:#151a26; }
+.minidie .dface.red i.on{ background:#c81824; }
+.bidprev__hint{
+  margin-left:auto; text-align:right;
+  font-size:10.5px; line-height:1.55; color:var(--xy-mute);
+  max-width:54%;
+}
+.bidprev__hint.warn{ color:#e0912f; }
+.bidprev__hint.ok{ color:var(--xy-a3); }
 
 .chips{ display:flex; flex-wrap:wrap; gap:7px; }
 .chip{
@@ -292,13 +433,45 @@ body{
 .dface.one i.on{ width:7.2px; height:7.2px; }
 /* 真骰子只有 1 点和 4 点是红的 —— 面板上的小骰子也跟着红 */
 .dface.red i.on{ background:#d21f2b; }
-.chip.on .dface.red i.on{ background:#3f0508; }
+
+/* ---- 改名字 ---- */
+.nrow{ display:flex; align-items:center; gap:10px; margin-bottom:10px; }
+.nrow__k{
+  flex:none; width:48px;
+  font-size:12.5px; font-weight:600; color:var(--xy-dim);
+}
+.nrow__k b{ display:block; font-size:9.5px; font-weight:600; letter-spacing:.08em; opacity:.6; margin-top:2px; }
+.ninput{
+  appearance:none; -webkit-appearance:none;
+  flex:1; min-width:0; height:46px; padding:0 14px;
+  border-radius:14px;
+  border:1px solid var(--xy-line);
+  background:var(--xy-panel); color:var(--xy-text);
+  font:inherit; font-size:15px; font-weight:600;
+  outline:none;
+  transition:border-color .2s var(--xy-ease), background .2s var(--xy-ease), box-shadow .2s var(--xy-ease);
+}
+.ninput:focus{
+  border-color:var(--xy-a1);
+  background:var(--xy-panel-2);
+  box-shadow:0 0 0 3px rgba(124,156,255,.16);
+}
+.ninput::placeholder{ color:var(--xy-mute); font-weight:400; }
+.names__note{
+  font-size:10.5px; line-height:1.6; color:var(--xy-mute);
+  margin:2px 0 14px 2px; opacity:.86;
+}
+.names__reset{
+  appearance:none; border:0; background:none; padding:0; cursor:pointer;
+  font:inherit; font-size:11px; color:var(--xy-dim);
+  text-decoration:underline; text-underline-offset:2px; text-decoration-color:var(--xy-line);
+}
 
 /* ---------------- 点击反馈：涟漪 + 压深 + 回弹 ---------------- */
 :root{ --rip: rgba(255,255,255,.42); --rip-ink: rgba(255,255,255,.48); }
 html[data-xy-theme="light"]{ --rip: rgba(24,36,66,.14); --rip-ink: rgba(255,255,255,.52); }
 
-.btn, .mode, .chip, .stepper button, .veil__btn, .tbtn{
+.btn, .mode, .chip, .facechip, .stepper button, .veil__btn, .tbtn{
   position:relative;
   overflow:hidden;
   -webkit-tap-highlight-color:transparent;
@@ -309,7 +482,7 @@ html[data-xy-theme="light"]{ --rip: rgba(24,36,66,.14); --rip-ink: rgba(255,255,
   transform:scale(.10); opacity:.95;
   animation:xyRip .58s var(--xy-ease) forwards;
 }
-.btn--main .rip, .chip.on .rip, .mode.on .rip, .veil__btn .rip{
+.btn--main .rip, .chip.on .rip, .facechip.on .rip, .mode.on .rip, .veil__btn .rip{
   background:radial-gradient(circle at center, var(--rip-ink) 0%, transparent 62%);
 }
 @keyframes xyRip{ 60%{ opacity:.45; } 100%{ transform:scale(1); opacity:0; } }
@@ -329,7 +502,7 @@ html[data-xy-theme="light"]{ --rip: rgba(24,36,66,.14); --rip-ink: rgba(255,255,
 @keyframes xyPopIn{ 0%{ opacity:.25; transform:translateY(5px) scale(.975); } 100%{ opacity:1; transform:none; } }
 .bidline__v.pop{ animation:xyPopIn .28s var(--xy-ease); }
 @keyframes xyChipPop{ 0%{ transform:scale(.90); } 60%{ transform:scale(1.045); } 100%{ transform:scale(1); } }
-.chip.on{ animation:xyChipPop .26s var(--xy-ease); }
+.chip.on, .facechip.on{ animation:xyChipPop .26s var(--xy-ease); }
 
 /* 松手回弹：按下去的 3% 收回来时过冲一点，手感才不木 */
 @keyframes xyTap{ 0%{ transform:scale(.968); } 55%{ transform:scale(1.012); } 100%{ transform:scale(1); } }
@@ -432,12 +605,22 @@ html[data-xy-theme="light"]{ --rip: rgba(24,36,66,.14); --rip-ink: rgba(255,255,
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>壹号栈
     </a>
     <span class="top__title">摇骰子</span>
-    <button class="tbtn" id="btnTheme" type="button" aria-label="切换深浅色">
-      <svg viewBox="0 0 24 24">
-        <circle cx="12" cy="12" r="3.7"/>
-        <path d="M12 3.4v2.1M12 18.5v2.1M3.4 12h2.1M18.5 12h2.1M5.9 5.9l1.5 1.5M16.6 16.6l1.5 1.5M18.1 5.9l-1.5 1.5M7.4 16.6l-1.5 1.5"/>
-      </svg>
-    </button>
+    <div class="top__acts">
+      <button class="tbtn" id="btnNames" type="button" aria-label="改名字">
+        <svg viewBox="0 0 24 24">
+          <circle cx="9" cy="8.4" r="3.1"/>
+          <path d="M3.4 19.2c0-3.1 2.5-5.2 5.6-5.2s5.6 2.1 5.6 5.2"/>
+          <path d="M16.2 6.2a3 3 0 0 1 0 5.1"/>
+          <path d="M17.6 14.4c1.9.6 3.2 2.2 3.2 4.4"/>
+        </svg>
+      </button>
+      <button class="tbtn" id="btnTheme" type="button" aria-label="切换深浅色">
+        <svg viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="3.7"/>
+          <path d="M12 3.4v2.1M12 18.5v2.1M3.4 12h2.1M18.5 12h2.1M5.9 5.9l1.5 1.5M16.6 16.6l1.5 1.5M18.1 5.9l-1.5 1.5M7.4 16.6l-1.5 1.5"/>
+        </svg>
+      </button>
+    </div>
   </header>
 
   <nav class="modes" id="modes">
@@ -583,7 +766,9 @@ const THEME = {
     cup0: '#070a12', cup1: '#1c2334', cup2: '#2c3652', cup3: '#141a28',
     cupTop: '#101725', cupLine: 'rgba(124,156,255,.22)',
     shadow: 'rgba(0,0,0,.55)',
-    label: 'rgba(167,176,196,.82)'
+    label: 'rgba(203,211,228,.96)',
+    labelBg: 'rgba(9,12,20,.70)', labelLine: 'rgba(255,255,255,.13)',
+    labelOn: '#9fb4ff'
   },
   light: {
     faceTop: '#ffffff', faceL: '#e2e9f8', faceR: '#b7c4dd',
@@ -599,7 +784,9 @@ const THEME = {
     cup0: '#39445f', cup1: '#4a577a', cup2: '#63739b', cup3: '#414d6b',
     cupTop: '#53638a', cupLine: 'rgba(255,255,255,.55)',
     shadow: 'rgba(30,44,80,.24)',
-    label: 'rgba(78,88,120,.92)'
+    label: 'rgba(78,88,120,.92)',
+    labelBg: 'rgba(250,252,255,.82)', labelLine: 'rgba(120,140,190,.26)',
+    labelOn: '#3f63d8'
   }
 };
 
@@ -616,17 +803,29 @@ class Sfx {
     this.ctx = null;
     this.on = true;
     this.buf = null;
-    this.shakeSrc = null;
-    this.shakeGain = null;
+    this.master = null;
+    this.shake = null;
   }
   ensure() {
     if (!this.ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
       try { this.ctx = new AC(); } catch (e) { return; }
-      this.buf = this.makeNoise(0.5);
+      /* 总线上挂压缩器：骰子撞击是密集尖峰，不压一下会爆音、听感反而更小 */
+      const c = this.ctx.createDynamicsCompressor();
+      c.threshold.value = -15; c.knee.value = 22; c.ratio.value = 8;
+      c.attack.value = 0.003; c.release.value = 0.20;
+      const m = this.ctx.createGain();
+      m.gain.value = 1.4;
+      c.connect(m); m.connect(this.ctx.destination);
+      this.master = c;
+      this.buf = this.makeNoise(1.2);
     }
     if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+  }
+  out() {
+    if (this.master) return this.master;
+    return this.ctx ? this.ctx.destination : null;
   }
   makeNoise(sec) {
     const n = Math.floor(this.ctx.sampleRate * sec);
@@ -635,85 +834,160 @@ class Sfx {
     for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
     return b;
   }
-  /* 骰子撞桌：窄带噪声 + 极快衰减 —— 比振荡器更像硬塑料 */
+  /* 骰子撞桌：上层是塑料壳的「嗒」（窄带噪声），底下垫一层木桌的「笃」（低频） */
   clack(delay = 0, vol = 1, freq = 0) {
     if (!this.on) return;
     this.ensure();
     if (!this.ctx || !this.buf) return;
     const t0 = this.ctx.currentTime + delay;
+    const out = this.out();
+
     const src = this.ctx.createBufferSource();
     src.buffer = this.buf;
-    src.playbackRate.value = rnd(0.9, 1.15);
+    src.playbackRate.value = rnd(0.92, 1.18);
     const bp = this.ctx.createBiquadFilter();
     bp.type = 'bandpass';
-    bp.frequency.value = freq || rnd(1500, 3100);
-    bp.Q.value = rnd(1.6, 3.2);
+    bp.frequency.value = freq || rnd(1600, 3400);
+    bp.Q.value = rnd(1.4, 3.0);
     const hp = this.ctx.createBiquadFilter();
     hp.type = 'highpass';
-    hp.frequency.value = 600;
+    hp.frequency.value = 620;
     const g = this.ctx.createGain();
-    const v = 0.16 * vol;
+    const v = 0.52 * vol;
     g.gain.setValueAtTime(0.0001, t0);
-    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, v), t0 + 0.004);
-    g.gain.exponentialRampToValueAtTime(0.0001, t0 + rnd(0.055, 0.1));
-    src.connect(bp); bp.connect(hp); hp.connect(g); g.connect(this.ctx.destination);
-    src.start(t0, rnd(0, 0.3), 0.16);
-    src.stop(t0 + 0.18);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, v), t0 + 0.003);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + rnd(0.06, 0.11));
+    src.connect(bp); bp.connect(hp); hp.connect(g); g.connect(out);
+    src.start(t0, rnd(0, 0.8), 0.2);
+    src.stop(t0 + 0.2);
+
+    /* 低频那一下 —— 没有它，声音是「纸片」，有了才像硬家伙砸在桌上 */
+    const o = this.ctx.createOscillator();
+    o.type = 'sine';
+    const f0 = rnd(150, 215);
+    o.frequency.setValueAtTime(f0, t0);
+    o.frequency.exponentialRampToValueAtTime(f0 * 0.56, t0 + 0.07);
+    const og = this.ctx.createGain();
+    og.gain.setValueAtTime(0.0001, t0);
+    og.gain.exponentialRampToValueAtTime(Math.max(0.0002, 0.24 * vol), t0 + 0.004);
+    og.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.11);
+    o.connect(og); og.connect(out);
+    o.start(t0); o.stop(t0 + 0.14);
   }
-  /* 摇盅：低频摩擦底噪，整个摇的过程都响 */
+  /* 摇盅：闷滚 + 哗啦两层，哗啦的音量用 13Hz 的 LFO 搓起来 */
   shakeStart() {
     if (!this.on) return;
     this.ensure();
     if (!this.ctx || !this.buf) return;
     this.shakeStop();
-    const src = this.ctx.createBufferSource();
-    src.buffer = this.buf;
-    src.loop = true;
+    const t0 = this.ctx.currentTime;
+    const out = this.out();
+
+    const rum = this.ctx.createBufferSource();
+    rum.buffer = this.buf; rum.loop = true;
     const lp = this.ctx.createBiquadFilter();
-    lp.type = 'lowpass';
-    lp.frequency.value = 900;
-    const g = this.ctx.createGain();
-    g.gain.setValueAtTime(0.0001, this.ctx.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.05, this.ctx.currentTime + 0.06);
-    src.connect(lp); lp.connect(g); g.connect(this.ctx.destination);
-    src.start();
-    this.shakeSrc = src;
-    this.shakeGain = g;
+    lp.type = 'lowpass'; lp.frequency.value = 780; lp.Q.value = 0.7;
+    const rg = this.ctx.createGain();
+    rg.gain.setValueAtTime(0.0001, t0);
+    rg.gain.exponentialRampToValueAtTime(0.15, t0 + 0.05);
+    rum.connect(lp); lp.connect(rg); rg.connect(out);
+    rum.start(t0);
+
+    const rat = this.ctx.createBufferSource();
+    rat.buffer = this.buf; rat.loop = true;
+    rat.playbackRate.value = 1.25;
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass'; bp.frequency.value = 2300; bp.Q.value = 0.85;
+    const rg2 = this.ctx.createGain();
+    rg2.gain.setValueAtTime(0.0001, t0);
+    rg2.gain.exponentialRampToValueAtTime(0.11, t0 + 0.06);
+    rat.connect(bp); bp.connect(rg2); rg2.connect(out);
+    rat.start(t0);
+
+    const lfo = this.ctx.createOscillator();
+    lfo.type = 'triangle';
+    lfo.frequency.value = 13.5;
+    const lg = this.ctx.createGain();
+    lg.gain.value = 0.08;
+    lfo.connect(lg); lg.connect(rg2.gain);
+    lfo.start(t0);
+
+    this.shake = { srcs: [rum, rat, lfo], gains: [rg, rg2] };
   }
   shakeStop() {
-    if (!this.shakeSrc || !this.ctx) return;
-    const g = this.shakeGain, s = this.shakeSrc;
+    const s = this.shake;
+    if (!s || !this.ctx) return;
+    const t = this.ctx.currentTime;
     try {
-      g.gain.cancelScheduledValues(this.ctx.currentTime);
-      g.gain.setValueAtTime(g.gain.value || 0.0001, this.ctx.currentTime);
-      g.gain.exponentialRampToValueAtTime(0.0001, this.ctx.currentTime + 0.18);
-      s.stop(this.ctx.currentTime + 0.22);
+      s.gains.forEach(function (g) {
+        g.gain.cancelScheduledValues(t);
+        g.gain.setValueAtTime(Math.max(0.0001, g.gain.value), t);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+      });
+      s.srcs.forEach(function (x) { try { x.stop(t + 0.2); } catch (e) {} });
     } catch (e) {}
-    this.shakeSrc = null; this.shakeGain = null;
+    this.shake = null;
   }
-  /* 开盅：盅提起的一声闷响 + 骰子落定 */
+  /* 开盅：提盅的一口气 + 落桌闷响 + 几颗骰子先后砸下来 */
   open() {
     if (!this.on) return;
     this.ensure();
     if (!this.ctx) return;
     const t0 = this.ctx.currentTime;
+    const out = this.out();
+
+    const sw = this.ctx.createBufferSource();
+    sw.buffer = this.buf;
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass'; bp.Q.value = 1.1;
+    bp.frequency.setValueAtTime(420, t0);
+    bp.frequency.exponentialRampToValueAtTime(2600, t0 + 0.13);
+    const sg = this.ctx.createGain();
+    sg.gain.setValueAtTime(0.0001, t0);
+    sg.gain.exponentialRampToValueAtTime(0.20, t0 + 0.03);
+    sg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.18);
+    sw.connect(bp); bp.connect(sg); sg.connect(out);
+    sw.start(t0, 0.1, 0.22);
+    sw.stop(t0 + 0.24);
+
     const o = this.ctx.createOscillator();
     o.type = 'sine';
-    o.frequency.setValueAtTime(150, t0);
-    o.frequency.exponentialRampToValueAtTime(62, t0 + 0.16);
+    o.frequency.setValueAtTime(160, t0 + 0.02);
+    o.frequency.exponentialRampToValueAtTime(58, t0 + 0.22);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t0 + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.26, t0 + 0.034);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.26);
+    o.connect(g); g.connect(out);
+    o.start(t0); o.stop(t0 + 0.3);
+
+    for (let i = 0; i < 5; i++) {
+      this.clack(0.07 + i * 0.052, rnd(0.5, 0.95), rnd(1200, 2600));
+    }
+  }
+  /* 面板上点一下的小脆响 —— 有反馈，但不抢骰子的戏 */
+  click() {
+    if (!this.on) return;
+    this.ensure();
+    if (!this.ctx) return;
+    const t0 = this.ctx.currentTime;
+    const o = this.ctx.createOscillator();
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(1180, t0);
+    o.frequency.exponentialRampToValueAtTime(760, t0 + 0.045);
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(0.0001, t0);
-    g.gain.exponentialRampToValueAtTime(0.09, t0 + 0.012);
-    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.2);
-    o.connect(g); g.connect(this.ctx.destination);
-    o.start(t0); o.stop(t0 + 0.24);
-    for (let i = 0; i < 3; i++) this.clack(0.06 + i * 0.055, 0.6, rnd(1300, 2200));
+    g.gain.exponentialRampToValueAtTime(0.075, t0 + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.06);
+    o.connect(g); g.connect(this.out());
+    o.start(t0); o.stop(t0 + 0.08);
   }
   win(good = true) {
     if (!this.on) return;
     this.ensure();
     if (!this.ctx) return;
     const t0 = this.ctx.currentTime;
+    const out = this.out();
     const notes = good ? [523.25, 659.25, 783.99] : [392, 329.63];
     notes.forEach((f, i) => {
       const o = this.ctx.createOscillator();
@@ -722,10 +996,10 @@ class Sfx {
       const g = this.ctx.createGain();
       const t = t0 + i * 0.085;
       g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(0.055, t + 0.015);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.26);
-      o.connect(g); g.connect(this.ctx.destination);
-      o.start(t); o.stop(t + 0.3);
+      g.gain.exponentialRampToValueAtTime(0.10, t + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
+      o.connect(g); g.connect(out);
+      o.start(t); o.stop(t + 0.32);
     });
   }
 }
@@ -973,6 +1247,8 @@ function drawPip(x, y, r, ky, red, alpha) {
 function drawDie(cx, cy, s, o, alpha, glow) {
   alpha = alpha === undefined ? 1 : alpha;
   if (alpha <= 0.004) return;
+  /* 朝向万一缺了（存档 / 移植时对不齐），别每帧抛错把整张画布搞停 */
+  if (!o || o.length < 3) o = [1, 2, 3];
   const p = dieFacePoints(cx, cy, s);
 
   /* 开盅后「算进这口叫点」的骰子，底下垫一圈强调光 */
@@ -1071,16 +1347,79 @@ function drawDie(cx, cy, s, o, alpha, glow) {
   g.restore();
 }
 
-/* 画布上的小字：给上排的盅标个名字，顺便把「扣着 / 牌型」说清楚 */
-function labelText(text, x, y, alpha) {
-  g.save();
-  g.globalAlpha = alpha === undefined ? 1 : alpha;
-  g.font = '600 11.5px "PingFang SC","HarmonyOS Sans SC","Hiragino Sans GB","Microsoft YaHei",sans-serif';
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.fillStyle = T.label;
-  g.fillText(text, x, y);
-  g.restore();
+/* 画布上的名字牌。
+   以前是「画完上排的盅就顺手写名字」，下面那只大盅一铺上来就把字压掉一半 ——
+   现在所有名字先攒着，等骰盅全画完再统一画一遍，谁也盖不住谁。 */
+const LABELS = [];
+
+/* 名牌摆在哪：贴在盅的外面，别去挤两盅之间那条缝。
+   两排盅的椭圆一上一下几乎要碰上（上下各 0.32r 的椭圆边），缝里根本放不下两行字；
+   贴在「上盅顶上」和「下盅底下」这两处，永远没有东西压它。 */
+function topLabelY(cupBase, cupH, cupRy) {
+  return Math.max(15, cupBase - cupH - cupRy - 13);
+}
+
+function bottomLabelY(cupBase, cupRy) {
+  return cupBase + cupRy + 17;
+}
+
+function addLabel(text, x, y, opt) {
+  LABELS.push({ text: text, x: x, y: y, on: !!(opt && opt.on) });
+}
+
+function roundRect(x, y, w, h, r) {
+  const rr = Math.min(r, h / 2, w / 2);
+  g.beginPath();
+  g.moveTo(x + rr, y);
+  g.lineTo(x + w - rr, y);
+  g.arcTo(x + w, y, x + w, y + rr, rr);
+  g.lineTo(x + w, y + h - rr);
+  g.arcTo(x + w, y + h, x + w - rr, y + h, rr);
+  g.lineTo(x + rr, y + h);
+  g.arcTo(x, y + h, x, y + h - rr, rr);
+  g.lineTo(x, y + rr);
+  g.arcTo(x, y, x + rr, y, rr);
+  g.closePath();
+}
+
+function flushLabels() {
+  for (let i = 0; i < LABELS.length; i++) {
+    const l = LABELS[i];
+    g.save();
+    g.font = '600 11px "PingFang SC","HarmonyOS Sans SC","Hiragino Sans GB","Microsoft YaHei",sans-serif';
+    g.textAlign = 'left';
+    g.textBaseline = 'middle';
+    const maxW = Math.max(64, W * 0.86);
+    let text = l.text;
+    if (g.measureText(text).width > maxW) {
+      while (text.length > 1 && g.measureText(text + '…').width > maxW) text = text.slice(0, -1);
+      text += '…';
+    }
+    const tw = g.measureText(text).width;
+    const padX = 9, h = 21;
+    const dotW = l.on ? 11 : 0;
+    const w = tw + padX * 2 + dotW;
+    const x = l.x - w / 2, y = l.y - h / 2;
+    g.fillStyle = T.labelBg;
+    roundRect(x, y, w, h, h / 2);
+    g.fill();
+    g.strokeStyle = T.labelLine;
+    g.lineWidth = 1;
+    g.stroke();
+    if (l.on) {
+      g.beginPath();
+      g.arc(x + padX + 1, l.y, 3, 0, Math.PI * 2);
+      g.fillStyle = T.labelOn;
+      g.shadowColor = T.labelOn;
+      g.shadowBlur = 7;
+      g.fill();
+      g.shadowBlur = 0;
+    }
+    g.fillStyle = T.label;
+    g.fillText(text, x + padX + dotW, l.y + 0.5);
+    g.restore();
+  }
+  LABELS.length = 0;
 }
 
 /* ------------------------------------------------------------------ 绘制：骰盅 */
@@ -1203,6 +1542,7 @@ const G = {
     { name: '玩家 A', dice: [], score: 0, orient: [] },
     { name: '玩家 B', dice: [], score: 0, orient: [] }
   ],
+  names: { a: '玩家 A', b: '玩家 B', ai: 'AI' },   /* 自定义名字，存在 localStorage 里 */
   bid: null,           /* { n, v, by, zhai } —— zhai 存的是「这一口叫点算不算斋」，别事后读全局 */
   zhai: false,         /* 叫过 1 点后转斋：1 不再万能 */
   lift: [0, 0],        /* 盅抬起的当前值 0~1 */
@@ -1218,15 +1558,30 @@ const G = {
 };
 
 /* 人机模式里 B 位就是 AI —— 盅下面那行小字、交接提示都读 name，别让它写着「玩家 B」 */
+const NAME_MAX = 8;
+const NAME_DEF = { a: '玩家 A', b: '玩家 B', ai: 'AI' };
+
+/** 名字的清洗：去首尾空白、压掉换行、最多 8 个字（超了截断） */
+function cleanName(raw, fallback) {
+  let s = String(raw == null ? '' : raw).replace(/[\r\n\t]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!s) return fallback;
+  const chars = Array.from(s);
+  if (chars.length > NAME_MAX) s = chars.slice(0, NAME_MAX).join('');
+  return s;
+}
+
 function syncNames() {
-  G.players[0].name = '玩家 A';
-  G.players[1].name = (G.vs === 'ai') ? 'AI' : '玩家 B';
+  G.players[0].name = cleanName(G.names.a, NAME_DEF.a);
+  G.players[1].name = (G.vs === 'ai')
+    ? cleanName(G.names.ai, NAME_DEF.ai)
+    : cleanName(G.names.b, NAME_DEF.b);
 }
 
 function save() {
   try {
     localStorage.setItem(SKEY, JSON.stringify({
-      mode: G.mode, vs: G.vs, s0: G.players[0].score, s1: G.players[1].score
+      mode: G.mode, vs: G.vs, s0: G.players[0].score, s1: G.players[1].score,
+      names: { a: G.names.a, b: G.names.b, ai: G.names.ai }
     }));
   } catch (e) {}
 }
@@ -1240,6 +1595,11 @@ function load() {
     if (d.vs === 'ai' || d.vs === 'duo') G.vs = d.vs;
     if (typeof d.s0 === 'number') G.players[0].score = d.s0;
     if (typeof d.s1 === 'number') G.players[1].score = d.s1;
+    if (d.names && typeof d.names === 'object') {
+      if (typeof d.names.a === 'string') G.names.a = d.names.a;
+      if (typeof d.names.b === 'string') G.names.b = d.names.b;
+      if (typeof d.names.ai === 'string') G.names.ai = d.names.ai;
+    }
   } catch (e) {}
 }
 
@@ -1692,7 +2052,7 @@ function hopT(key) { return G.hop[key] || 0; }
 
 function pokeDie(key) {
   G.hop[key] = 1;
-  sfx.clack(0, 0.5, 1500);
+  sfx.clack(0, 0.7, 1500);
   needDraw = true;
 }
 
@@ -1736,8 +2096,9 @@ function drawLiar() {
   } else if (G.lift[topIdx] < 0.4) {
     sub = ' · 扣着';
   }
-  labelText(G.players[topIdx].name + sub,
-    W / 2, LAY.rowA + sizeT * 1.52 + gT.r * 0.32 + 15, 1);
+  addLabel(G.players[topIdx].name + sub, W / 2,
+    topLabelY(LAY.rowA + sizeT * 1.52, gT.h, gT.r * 0.32),
+    { on: G.phase === 'bid' && G.turn === topIdx });
 
   /* ---- 下排（当前玩家） ---- */
   const litB = litMask(G.players[bottom].dice);
@@ -1751,6 +2112,9 @@ function drawLiar() {
       Math.min(1, liftB * 1.4), null, { key: 'p' + bottom, hl: litB });
   }
   drawCup(W / 2, LAY.rowB + sizeB * 1.52, gB.r, gB.h, liftB);
+  addLabel(G.players[bottom].name + ((G.vs === 'ai' && bottom === 0) ? ' · 你' : ''),
+    W / 2, bottomLabelY(LAY.rowB + sizeB * 1.52, gB.r * 0.32),
+    { on: G.phase === 'bid' && G.turn === bottom });
 }
 
 function drawPoker() {
@@ -1776,8 +2140,8 @@ function drawPoker() {
   } else if (G.lift[topIdx] < 0.4) {
     subP = ' · 扣着';
   }
-  labelText(G.players[topIdx].name + subP,
-    W / 2, LAY.rowA + sizeT * 1.52 + gT.r * 0.32 + 15, 1);
+  addLabel(G.players[topIdx].name + subP, W / 2,
+    topLabelY(LAY.rowA + sizeT * 1.52, gT.h, gT.r * 0.32), { on: false });
 
   const liftB = G.lift[bottom];
   if (liftB > 0.02 && G.players[bottom].dice.length) {
@@ -1787,6 +2151,8 @@ function drawPoker() {
       gB.step * bs, sizeB * bs, Math.min(1, liftB * 1.4), null, { key: 'p' + bottom });
   }
   drawCup(W / 2, LAY.rowB + sizeB * 1.52, gB.r, gB.h, liftB);
+  addLabel(G.players[bottom].name + ((G.vs === 'ai' && bottom === 0) ? ' · 你' : ''),
+    W / 2, bottomLabelY(LAY.rowB + sizeB * 1.52, gB.r * 0.32), { on: false });
 }
 
 function drawFree() {
@@ -1833,11 +2199,13 @@ function drawFree() {
 
 function draw() {
   HITS.length = 0;
+  LABELS.length = 0;
   g.clearRect(0, 0, W, H);
   drawTable();
   if (G.mode === 'liar') drawLiar();
   else if (G.mode === 'poker') drawPoker();
   else drawFree();
+  flushLabels();
 }
 
 /* ------------------------------------------------------------ 动画循环 */
@@ -1854,8 +2222,8 @@ function update(dt) {
     G.clackAt -= dt;
     if (G.clackAt <= 0) {
       const p = clamp(G.shakeT / 1.02, 0, 1);
-      sfx.clack(0, rnd(0.35, 0.85) * (0.4 + p * 0.6), rnd(1100, 3200));
-      G.clackAt = rnd(0.045, 0.055) + (1 - p) * 0.075;
+      sfx.clack(0, rnd(0.5, 1.0) * (0.42 + p * 0.72), rnd(1100, 3200));
+      G.clackAt = rnd(0.040, 0.052) + (1 - p) * 0.070;
     }
     if (G.shakeT <= 0) {
       G.shakeT = 0;
@@ -1911,8 +2279,8 @@ function refresh() {
     sc.hidden = false;
     $('scoreA').textContent = G.players[0].score;
     $('scoreB').textContent = G.players[1].score;
-    $('scoreNA').textContent = (G.vs === 'ai') ? '你' : 'A';
-    $('scoreNB').textContent = (G.vs === 'ai') ? 'AI' : 'B';
+    $('scoreNA').textContent = scoreTag(G.players[0].name);
+    $('scoreNB').textContent = scoreTag(G.players[1].name);
   }
 
   /* 对手切换按钮 */
@@ -1974,7 +2342,7 @@ function refreshLiar(k, v) {
     v.textContent = '摇骰盅开局';
     $('btnShake').hidden = false;
     $('btnShake').textContent = '摇骰盅';
-    setTag(vsAI ? '你先摇，AI 会跟着叫' : '玩家 A 先摇');
+    setTag(vsAI ? ('你先摇，' + G.players[1].name + ' 会跟着叫') : (G.players[0].name + ' 先摇'));
     return;
   }
 
@@ -2187,58 +2555,135 @@ function toast(text) {
 function openBidSheet() {
   if (G.phase !== 'bid') return;
   const cur = G.bid;
-  let selN = cur ? cur.n : 1;
-  let selV = cur ? cur.v : 2;
+  const me = G.players[G.turn];
+  const topName = G.players[G.turn].name;
 
-  openSheet('叫点', function (body) {
+  /* 开局给一个「已经比上家大」的默认值：个数接上家，点数 +1；6 就进位到个数 +1 */
+  let selN = 1, selV = 2;
+  if (cur) {
+    selN = cur.n;
+    selV = cur.v;
+    if (cur.v < 6) selV = cur.v + 1;
+    else if (cur.n < 10) { selN = cur.n + 1; selV = 2; }
+  }
+
+  openSheet('叫点 · ' + topName, function (body) {
+
+    /* ---- ① 上一口 ---- */
+    const sum = document.createElement('div');
+    sum.className = 'bidsum' + (G.zhai ? ' zhai' : '');
+    const tag = document.createElement('span');
+    tag.className = 'bidsum__tag';
+    tag.textContent = G.zhai ? '斋' : '上一口';
+    const txt = document.createElement('span');
+    txt.className = 'bidsum__txt';
+    if (cur) {
+      const who = document.createElement('b');
+      who.textContent = G.players[cur.by].name;
+      txt.appendChild(who);
+      txt.appendChild(document.createTextNode(
+        ' 叫了 ' + cur.n + ' 个 ' + cur.v + (cur.zhai ? '（斋）' : '')));
+    } else {
+      txt.textContent = '还没人叫 · 你先开口';
+    }
+    sum.appendChild(tag);
+    sum.appendChild(txt);
+    body.appendChild(sum);
+
+    /* ---- ② 几个 ---- */
     const lbN = document.createElement('div');
     lbN.className = 'sheet__label';
-    lbN.textContent = '几个';
+    lbN.innerHTML = '几个<i>两人一共 10 颗</i>';
     body.appendChild(lbN);
 
     const rowN = document.createElement('div');
-    rowN.className = 'chips';
+    rowN.className = 'pickgrid';
     body.appendChild(rowN);
 
+    /* ---- ③ 什么点 ---- */
     const lbV = document.createElement('div');
     lbV.className = 'sheet__label';
-    lbV.textContent = '什么点';
+    lbV.innerHTML = '什么点<i id="bidFaceNote">' + (G.zhai ? '斋局，1 只算 1' : '1 点是万能') + '</i>';
     body.appendChild(lbV);
 
     const rowV = document.createElement('div');
-    rowV.className = 'chips';
+    rowV.className = 'facerow';
     body.appendChild(rowV);
 
-    const tip = document.createElement('div');
-    tip.className = 'sheet__label';
-    tip.style.marginTop = '12px';
-    tip.textContent = '';
-    body.appendChild(tip);
+    /* ---- ④ 实时预览 ---- */
+    const prev = document.createElement('div');
+    prev.className = 'bidprev';
+    const big = document.createElement('div');
+    big.className = 'bidprev__big';
+    const bn = document.createElement('b');
+    const ge = document.createElement('span');
+    ge.textContent = '个';
+    const faceSlot = document.createElement('span');
+    faceSlot.className = 'bidprev__face';
+    const hint = document.createElement('div');
+    hint.className = 'bidprev__hint';
+    big.appendChild(bn); big.appendChild(ge); big.appendChild(faceSlot);
+    prev.appendChild(big); prev.appendChild(hint);
+    body.appendChild(prev);
 
+    /* ---- ⑤ 叫 ---- */
     const go = document.createElement('button');
     go.className = 'btn btn--main sheet__go';
     go.type = 'button';
-    go.textContent = '叫 1 个 2';
     body.appendChild(go);
 
     const nBtns = [], vBtns = [];
 
+    /* 叫到顶了吗（比如 10 个 6）—— 那就只剩「开」 */
+    function canCall() {
+      for (let n = 1; n <= 10; n++) {
+        for (let v = 1; v <= 6; v++) if (higherBid(n, v)) return true;
+      }
+      return false;
+    }
+
     function refreshSheet() {
       const ok = higherBid(selN, selV);
-      let reason = '';
-      if (!ok && cur) reason = '得比「' + bidText(cur) + '」大：先加个数，个数一样就加点数';
-      else if (selV === 1 && !G.zhai) reason = '叫 1 点这一局就转斋：1 不再万能';
-      else reason = '1 点是万能，算在 ' + selV + ' 里';
 
-      tip.textContent = reason;
-      go.disabled = !ok;
-      go.textContent = '叫 ' + selN + ' 个 ' + selV;
+      bn.textContent = selN;
+      faceSlot.innerHTML = '';
+      const tile = document.createElement('span');
+      tile.className = 'minidie';
+      tile.appendChild(dieFaceEl(selV));
+      faceSlot.appendChild(tile);
+
+      /* 数字卡：比上家小的个数直接灰掉，省得点了才知道不行 */
       nBtns.forEach(function (b, i) {
-        b.classList.toggle('on', i + 1 === selN);
+        const n = i + 1;
+        b.classList.toggle('on', n === selN);
+        b.disabled = !!(cur && n < cur.n);
       });
+      /* 骰面卡：个数跟上一口一样时，点数必须更大 */
       vBtns.forEach(function (b, i) {
-        b.classList.toggle('on', i + 1 === selV);
+        const v = i + 1;
+        b.classList.toggle('on', v === selV);
+        b.disabled = !!(cur && selN === cur.n && v <= cur.v);
       });
+
+      if (!canCall()) {
+        hint.className = 'bidprev__hint warn';
+        hint.textContent = '已经叫到顶了，只能开';
+      } else if (!ok) {
+        hint.className = 'bidprev__hint warn';
+        hint.textContent = '得比「' + bidText(cur) + '」大';
+      } else if (selV === 1 && !G.zhai) {
+        hint.className = 'bidprev__hint warn';
+        hint.textContent = '叫 1 点 → 这局转斋' + '，1 不再万能';
+      } else if (G.zhai) {
+        hint.className = 'bidprev__hint';
+        hint.textContent = '斋局：1 只算 1';
+      } else {
+        hint.className = 'bidprev__hint ok';
+        hint.textContent = '1 点也算进 ' + selV + ' 里';
+      }
+
+      go.disabled = !ok;
+      go.textContent = '就叫 ' + selN + ' 个 ' + selV;
     }
 
     for (let n = 1; n <= 10; n++) {
@@ -2247,7 +2692,13 @@ function openBidSheet() {
         b.className = 'chip';
         b.type = 'button';
         b.textContent = n;
-        b.onclick = function () { selN = n; refreshSheet(); };
+        b.onclick = function () {
+          selN = n;
+          /* 换到和上一口一样的个数时，点数自动提到能叫的最小值 */
+          if (cur && n === cur.n && selV <= cur.v) selV = Math.min(6, cur.v + 1);
+          sfx.click();
+          refreshSheet();
+        };
         rowN.appendChild(b);
         nBtns.push(b);
       })(n);
@@ -2256,11 +2707,15 @@ function openBidSheet() {
     for (let v2 = 1; v2 <= 6; v2++) {
       (function (v2) {
         const b = document.createElement('button');
-        b.className = 'chip chip--die';
+        b.className = 'facechip';
         b.type = 'button';
         b.setAttribute('aria-label', v2 + ' 点');
         b.appendChild(dieFaceEl(v2));
-        b.onclick = function () { selV = v2; refreshSheet(); };
+        b.onclick = function () {
+          selV = v2;
+          sfx.click();
+          refreshSheet();
+        };
         rowV.appendChild(b);
         vBtns.push(b);
       })(v2);
@@ -2293,6 +2748,95 @@ function dieFaceEl(v) {
     }
   }
   return d;
+}
+
+/* ------------------------------------------------------------ 改名字 */
+
+function shortName(s, n) {
+  const c = Array.from(String(s || ''));
+  return c.length > n ? c.slice(0, n).join('') + '…' : c.join('');
+}
+
+/* 比分条那两颗名字只有几十像素 —— 超过 3 个字就硬切，别用省略号（省得整条抖） */
+function scoreTag(name) {
+  const c = Array.from(String(name || '').trim());
+  return (c.length > 3 ? c.slice(0, 3).join('') : c.join('')).trim();
+}
+
+function openNamesSheet() {
+  openSheet('改名字', function (body) {
+    const inA = nameRow(body, '你', '', G.names.a, NAME_DEF.a);
+    const otherKey = (G.vs === 'ai') ? '电脑' : '对手';
+    const inB = nameRow(body, otherKey, '',
+      (G.vs === 'ai') ? G.names.ai : G.names.b,
+      (G.vs === 'ai') ? NAME_DEF.ai : NAME_DEF.b);
+
+    const note = document.createElement('div');
+    note.className = 'names__note';
+    note.textContent = '最多 ' + NAME_MAX + ' 个字，记在这台设备上。名字会出现在骰盅下面、比分条和「把手机交给…」的提示里。';
+    body.appendChild(note);
+
+    const go = document.createElement('button');
+    go.className = 'btn btn--main sheet__go';
+    go.type = 'button';
+    go.textContent = '好了';
+    body.appendChild(go);
+
+    const reset = document.createElement('button');
+    reset.className = 'names__reset';
+    reset.type = 'button';
+    reset.textContent = '恢复默认名字';
+    reset.style.cssText = 'display:block;margin:10px auto 0;';
+    body.appendChild(reset);
+
+    reset.onclick = function () {
+      inA.value = NAME_DEF.a;
+      inB.value = (G.vs === 'ai') ? NAME_DEF.ai : NAME_DEF.b;
+      inA.focus();
+    };
+
+    go.onclick = function () {
+      G.names.a = cleanName(inA.value, NAME_DEF.a);
+      if (G.vs === 'ai') G.names.ai = cleanName(inB.value, NAME_DEF.ai);
+      else G.names.b = cleanName(inB.value, NAME_DEF.b);
+      syncNames();
+      save();
+      refresh();
+      closeSheet();
+    };
+
+    /* 回车直接存，别逼人去点按钮 */
+    [inA, inB].forEach(function (inp) {
+      inp.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); go.click(); }
+      });
+    });
+  });
+}
+
+function nameRow(body, key, sub, value, ph) {
+  const row = document.createElement('div');
+  row.className = 'nrow';
+  const k = document.createElement('div');
+  k.className = 'nrow__k';
+  k.textContent = key;
+  if (sub) {
+    const b = document.createElement('b');
+    b.textContent = sub;
+    k.appendChild(b);
+  }
+  const inp = document.createElement('input');
+  inp.className = 'ninput';
+  inp.type = 'text';
+  inp.maxLength = NAME_MAX;
+  inp.value = value || '';
+  inp.placeholder = ph;
+  inp.setAttribute('autocomplete', 'off');
+  inp.setAttribute('spellcheck', 'false');
+  row.appendChild(k);
+  row.appendChild(inp);
+  body.appendChild(row);
+  return inp;
 }
 
 /* ------------------------------------------------------------ 规则 */
@@ -2436,11 +2980,12 @@ function bindUI() {
   $('sheetX').onclick = closeSheet;
   $('sheetScrim').onclick = closeSheet;
   $('btnRules').onclick = openRules;
+  $('btnNames').onclick = openNamesSheet;
 
   /* 点哪儿都有涟漪：一次事件委托，省得给每个按钮挂一遍 */
   document.addEventListener('pointerdown', function (e) {
     const t = e.target;
-    const el = (t && t.closest) ? t.closest('.btn,.mode,.chip,.stepper button,.veil__btn,.tbtn') : null;
+    const el = (t && t.closest) ? t.closest('.btn,.mode,.chip,.facechip,.stepper button,.veil__btn,.tbtn') : null;
     if (!el || el.disabled) return;
     el.classList.remove('tap');
     const r = el.getBoundingClientRect();
@@ -2459,7 +3004,7 @@ function bindUI() {
   /* 松手：过冲一小下再归位 */
   document.addEventListener('pointerup', function (e) {
     const t = e.target;
-    const el = (t && t.closest) ? t.closest('.btn,.mode,.chip,.stepper button,.veil__btn,.tbtn') : null;
+    const el = (t && t.closest) ? t.closest('.btn,.mode,.chip,.facechip,.stepper button,.veil__btn,.tbtn') : null;
     if (!el || el.disabled) return;
     el.classList.remove('tap');
     void el.offsetWidth;
