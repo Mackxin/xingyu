@@ -1,8 +1,8 @@
 {
-  "versionCode": 67,
-  "versionName": "2.9.26",
+  "versionCode": 68,
+  "versionName": "2.9.27",
   "size": 3187129,
-  "sha256": "0fe64bad58995f4bd8b6ba0c97491480e8d85883994b88f4dec3efa0bf61b9dc",
-  "notes": "摇骰子支持自定义名字（顶栏人形按钮，本机记住）；名牌不再被骰盅压住；骰子音效加大、更结实；叫点面板重做，不合法的格子直接灰掉，并实时预览这口叫法",
+  "sha256": "379cf1906941eeea5030174fd4befb15fd7f5e274010c6dc343e530715eb792a",
+  "notes": "域名换绑 yihaozhan.bond：聊天室分享链接、阅闻官网、骑手下载、站内链接白名单全部走新域名",
   "updated": "2026-12-14"
 }
