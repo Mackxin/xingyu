@@ -116,9 +116,12 @@ def collect(base):
         # 只跳过「仓库根」下的 tools / docs（Python 脚本和坑记录），
         # 别按名字一刀切 —— assets/tools/ 是要发布的工具页，名字也叫 tools
         at_root = os.path.normpath(dirpath) == os.path.normpath(base)
+        # api/visits/ 是线上运行时数据（访客统计），本地那份上传会盖掉线上
+        in_api = os.path.normpath(dirpath) == os.path.join(os.path.normpath(base), 'api')
         dirnames[:] = sorted(
             d for d in dirnames
             if d not in SKIP_DIRS and not (at_root and d in SKIP_ROOT_DIRS)
+            and not (in_api and d == 'visits')
         )
         rel = os.path.relpath(dirpath, base)
         rel = '' if rel == '.' else rel

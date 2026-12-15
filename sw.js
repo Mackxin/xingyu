@@ -11,7 +11,7 @@
 
    ⚠️ 发布新版本时，把 VERSION 和 index.html 里的 ?v= 一起改。
    ========================================================================= */
-var VERSION = 'v218';
+var VERSION = 'v219';
 
 /* 本地预览（127.0.0.1 / localhost）不该有缓存。预览要的是「刚改完的那份」，
    可要是以前在同一个端口注册过 SW，刷新拿到的会是旧文件 —— 那就成了假的「没生效」。
@@ -100,6 +100,9 @@ self.addEventListener('fetch', function (e) {
 
   // 同域、但不是这个站的路径（daohang.html、img/ …）→ 完全不接管，原样交给网络
   if (!own(url.pathname)) return;
+
+  // 动态接口（访客统计 api/hit.php、api/stats.php）绝不缓存：每次都要真到服务器
+  if (/\.php$/i.test(url.pathname)) return;
 
   // 页面：网络优先，断网回落到缓存的 index.html
   if (req.mode === 'navigate') {

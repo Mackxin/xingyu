@@ -3526,6 +3526,27 @@
          : route === 'notfound' ? renderNotFound()
          : renderHome();
   }
+  /* ---------- 自建访客统计（v219） ----------
+     每次进入一个页面发一个 1×1 gif 请求：只带 hash 路径（到 #/post/xxx 那级）、
+     来源域名、屏宽档，不种 cookie、不带任何 ID。服务端 api/hit.php 落盘去重，
+     后台「📈 访问」页签读 api/stats.php 汇总。
+     本机预览 / file:// 不发；后台自己那个面不发；同一页 5 分钟内重复渲染不重发。 */
+  var visitLastPath = '', visitLastAt = 0;
+  function trackVisit() {
+    if (!/^https?:$/.test(location.protocol)) return;
+    if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return;
+    var p = location.hash ? location.hash.replace(/^#/, '') : '/';
+    if (/^\/?admin/.test(p)) return;
+    var now = Date.now();
+    if (p === visitLastPath && now - visitLastAt < 300000) return;
+    visitLastPath = p; visitLastAt = now;
+    var ref = '';
+    try { if (document.referrer) ref = new URL(document.referrer).hostname.replace(/^www\./, ''); } catch (e) {}
+    var img = new Image();
+    img.src = '/api/hit.php?p=' + encodeURIComponent(p) +
+              '&r=' + encodeURIComponent(ref) + '&s=' + (window.innerWidth || 0) + '&_=' + now;
+  }
+
   function render(opts) {
     opts = opts || {};
     var animate = opts.animate !== false;      // 是否播放页面入场动画
@@ -3552,6 +3573,7 @@
     if (prevRoute === 'chat' && state.route !== 'chat' && window.XYChat) window.XYChat.leave();
     // 供 CSS 用（比如只在导航页显示顶栏的分类按钮）
     document.documentElement.setAttribute('data-route', state.route);
+    try { trackVisit(); } catch (eT) {}
     var app = $('#app');
     var html = routeHtml(state.route);
     app.innerHTML = html;

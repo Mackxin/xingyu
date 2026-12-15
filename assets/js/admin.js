@@ -24,6 +24,8 @@
       hint: '把导航和分享里重复的条目找出来，你点头之后才删' },
     { id: 'backup',   label: '发布上线', icon: '💾',
       hint: '本机预览里点一下就能上线；别处用导出 site.json 再同步' },
+    { id: 'visit',    label: '访问',     icon: '📈',
+      hint: '自建访客统计：每日 PV/UV、热门页面、来源、设备档（数据在主机 api/visits/）' },
     { id: 'home',     label: '首页内容', icon: '🏠',
       hint: '标语、统计、入口卡、今日精选、关于页、赞助位' },
     { id: 'look',     label: '主题',     icon: '🎨',
@@ -42,7 +44,7 @@
   var TAB_GROUPS = [
     { name: '内容', ids: ['sites', 'feed', 'posts', 'dupes'] },
     { name: '外观', ids: ['home', 'look', 'site', 'links'] },
-    { name: '系统', ids: ['backup', 'security', 'guide'] }
+    { name: '系统', ids: ['backup', 'visit', 'security', 'guide'] }
   ];
   function tabMeta(id) {
     for (var i = 0; i < TABS.length; i++) if (TABS[i].id === id) return TABS[i];
@@ -365,6 +367,7 @@
     if (tab === 'feed') return feedPanel();
     if (tab === 'posts') return postsPanel();
     if (tab === 'dupes') return dupePanel();
+    if (tab === 'visit') return visitPanel();
     if (tab === 'links') return linksPanel();
     if (tab === 'site') return sitePanel();
     if (tab === 'backup') return backupPanel();
@@ -4432,6 +4435,132 @@
     return out;
   }
 
+  /* ======================= 访问统计（自建：api/hit.php → api/visits/ → api/stats.php） =======================
+     口令存 localStorage 'xingyu.visit.key'，默认 'xingyu'（跟后台口令一个）。
+     本地预览（127.0.0.1）没有 PHP，只提示去线上看。 */
+  function visitKey() {
+    var k = '';
+    try { k = localStorage.getItem('xingyu.visit.key') || ''; } catch (e) {}
+    return k || 'xingyu';
+  }
+  function saveVisitKey(v) {
+    v = String(v || '').trim();
+    if (!v) return;
+    try { localStorage.setItem('xingyu.visit.key', v); } catch (e) {}
+  }
+  function visitPanel() {
+    return '<div class="admin-card">' +
+        '<div class="admin-card__head">' +
+          '<div><h2>访问</h2>' +
+            '<p>自己数自己的：每进一个页面发一个像素到 <code>api/hit.php</code>，落在主机 ' +
+              '<code>api/visits/</code>。不种 cookie、不存 IP（只留加盐指纹前 12 位）+ 同人同页 30 分钟只计一次。</p></div>' +
+          '<span class="admin-count" id="visitMeta">—</span>' +
+        '</div>' +
+        '<div class="visit-bar">' +
+          '<input type="password" id="visitKey" class="visit-key" placeholder="统计口令（默认 xingyu）" autocomplete="off" aria-label="统计口令" />' +
+          '<button class="btn btn--primary" type="button" id="visitGo">最近 30 天</button>' +
+          '<button class="btn btn--ghost" type="button" id="visitGo7">最近 7 天</button>' +
+        '</div>' +
+        '<div id="visitOut" class="visit-out"><p class="admin-empty">载入中…</p></div>' +
+      '</div>';
+  }
+  function visitHtml(j) {
+    var t = j.totals || { pv: 0, uv: 0, window: 30, files: 0 };
+    var days = j.days || [];
+    var today = days.length ? days[days.length - 1] : { pv: 0, uv: 0 };
+    var maxPv = 1, i;
+    for (i = 0; i < days.length; i++) if (days[i].pv > maxPv) maxPv = days[i].pv;
+    var bars = days.map(function (d) {
+      var hp = d.pv ? Math.max(5, Math.round(d.pv / maxPv * 100)) : 0;
+      var hu = d.uv ? Math.max(5, Math.round(d.uv / maxPv * 100)) : 0;
+      return '<span class="vbar" title="' + esc(d.d + ' · PV ' + d.pv + ' · UV ' + d.uv) + '">' +
+          '<span class="vbar__col">' +
+            '<i class="vbar__p" style="height:' + hp + '%"></i>' +
+            '<i class="vbar__u" style="height:' + hu + '%"></i>' +
+          '</span>' +
+          '<em>' + esc(d.d.slice(5)) + '</em>' +
+        '</span>';
+    }).join('');
+    function list(title, arr, isPage) {
+      if (!arr || !arr.length) {
+        return '<div class="vlist"><h3>' + esc(title) + '</h3><p class="admin-empty">还没有数据。</p></div>';
+      }
+      var top = arr[0].v || 1;
+      return '<div class="vlist"><h3>' + esc(title) + '</h3><ul>' + arr.map(function (x) {
+        var pct = Math.max(4, Math.round(x.v / top * 100));
+        var label = (isPage && x.k === '/') ? '首页' : x.k;
+        return '<li><span class="vlist__k" title="' + esc(x.k) + '">' + esc(label) + '</span>' +
+            '<span class="vlist__t"><i style="width:' + pct + '%"></i></span>' +
+            '<b>' + x.v + '</b></li>';
+      }).join('') + '</ul></div>';
+    }
+    var dv = j.dev || { m: 0, t: 0, d: 0 };
+    var dvN = ((dv.m || 0) + (dv.t || 0) + (dv.d || 0)) || 1;
+    function pc(n) { return Math.round((n || 0) / dvN * 100); }
+    var dev = '<div class="vlist"><h3>设备档</h3><div class="vdev">' +
+        '<span title="手机"><i style="height:' + Math.max(4, pc(dv.m)) + '%"></i><b>手机 ' + pc(dv.m) + '%</b></span>' +
+        '<span title="平板"><i style="height:' + Math.max(4, pc(dv.t)) + '%"></i><b>平板 ' + pc(dv.t) + '%</b></span>' +
+        '<span title="桌面"><i style="height:' + Math.max(4, pc(dv.d)) + '%"></i><b>桌面 ' + pc(dv.d) + '%</b></span>' +
+      '</div></div>';
+    return '' +
+      '<div class="vstats">' +
+        '<div class="vstat"><em>近 ' + (t.window || 30) + ' 天</em><b>' + (t.pv || 0) + '</b><span>PV 浏览</span></div>' +
+        '<div class="vstat"><em>近 ' + (t.window || 30) + ' 天</em><b>' + (t.uv || 0) + '</b><span>UV 访客</span></div>' +
+        '<div class="vstat"><em>今天</em><b>' + (today.pv || 0) + '</b><span>PV</span></div>' +
+        '<div class="vstat"><em>今天</em><b>' + (today.uv || 0) + '</b><span>UV</span></div>' +
+      '</div>' +
+      '<div class="vchart">' + bars + '</div>' +
+      '<p class="vlegend"><i class="is-p"></i> PV <i class="is-u"></i> UV · 有记录 ' + (t.files || 0) + ' 天</p>' +
+      '<div class="vgrid">' + list('热门页面', j.pages, true) + list('来源域名', j.refs, false) + dev + '</div>';
+  }
+  function loadVisit(body, days) {
+    var out = body.querySelector('#visitOut');
+    var meta = body.querySelector('#visitMeta');
+    if (!out) return;
+    out.innerHTML = '<p class="admin-empty">载入中…</p>';
+    var x = new XMLHttpRequest();
+    x.open('GET', '/api/stats.php?days=' + days + '&key=' + encodeURIComponent(visitKey()) + '&t=' + Date.now(), true);
+    x.timeout = 15000;
+    x.onreadystatechange = function () {
+      if (x.readyState !== 4) return;
+      if (x.status === 200) {
+        try {
+          var j = JSON.parse(x.responseText);
+          out.innerHTML = visitHtml(j);
+          if (meta) meta.textContent = '口令 ✓ · 最近 ' + days + ' 天';
+          return;
+        } catch (e) {}
+      }
+      if (x.status === 403) {
+        out.innerHTML = '<p class="admin-empty">口令不对 —— 去 api/stats.php 的 V_KEY 看一眼，把同一个填到上面。</p>';
+        if (meta) meta.textContent = '口令 ✗';
+        return;
+      }
+      out.innerHTML = '<p class="admin-empty">没拿到数据（HTTP ' + (x.status || '超时') + '）。' +
+        (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? '本地预览没有 PHP —— 到线上 http://yihaozhan.bond/#/admin → 访问 看。' : '') + '</p>';
+      if (meta) meta.textContent = '—';
+    };
+    x.send();
+  }
+  function bindVisit(root, body) {
+    if (tab !== 'visit') return;
+    var box = body.querySelector('#visitOut');
+    if (!box || box.__bound) return;
+    box.__bound = true;
+    var inp = body.querySelector('#visitKey');
+    if (inp) {
+      inp.value = visitKey();
+      inp.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); saveVisitKey(inp.value); loadVisit(body, 30); }
+      });
+    }
+    var b30 = body.querySelector('#visitGo');
+    var b7 = body.querySelector('#visitGo7');
+    if (b30) b30.addEventListener('click', function () { saveVisitKey(inp && inp.value); loadVisit(body, 30); });
+    if (b7) b7.addEventListener('click', function () { saveVisitKey(inp && inp.value); loadVisit(body, 7); });
+    loadVisit(body, 30);
+  }
+
   function dupePanel() {
     var groups = scanDupes();
     var navN = 0;
@@ -5647,6 +5776,7 @@
     bindLook(root, body);
     bindGuide(body);
     bindDupes(root, body);
+    bindVisit(root, body);
 
     /* 一改就把那一格的红框和提示抹掉，别让人一边改一边被红着 */
     if (!body.__errBound) {

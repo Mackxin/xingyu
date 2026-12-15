@@ -59,7 +59,7 @@ PAGES = 'https://mackxin.github.io/xingyu'
 
 # 这些是本机才用得上的东西，传上去只会占地方
 SKIP_REL = {'README.md', '.gitignore', 'CNAME', 'web.config'}
-SKIP_DIRS = ('tools/', 'docs/', 'content/', 'node_modules/', '__pycache/')
+SKIP_DIRS = ('tools/', 'docs/', 'content/', 'node_modules/', '__pycache/', 'api/visits/')  # api/visits/ 是线上运行时数据，别传
 
 
 # ---------------------------------------------------------------- 小工具

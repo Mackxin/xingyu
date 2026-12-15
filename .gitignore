@@ -16,3 +16,6 @@ __pycache__/
 
 # 链接巡检的产物（tools/check-links.py 每次跑都会重写，别进仓库）
 tools/dead-links.txt
+
+# 访客统计的线上数据（api/hit.php 写主机，本地不留）
+api/visits/

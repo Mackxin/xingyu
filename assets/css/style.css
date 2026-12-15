@@ -5908,3 +5908,60 @@ body.has-chatdock.is-dock-zoom .to-top{ right:556px; }
   .header__inner{ padding:7px 6px 7px 10px; }
   .header__actions{ gap:4px; }
 }
+
+/* =========================================================
+   后台 · 访问统计（v219，自建 api/stats.php）
+   ========================================================= */
+.visit-bar{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:14px 0 2px; }
+.visit-key{
+  width:190px; max-width:100%; height:36px; padding:0 12px; border-radius:10px;
+  background:var(--glass-hi); color:var(--text); font:inherit; font-size:13px;
+  border:1px solid transparent; outline:none;
+}
+.visit-key:focus{ border-color:color-mix(in srgb, var(--a1) 55%, transparent); }
+.visit-out{ margin-top:12px; }
+.vstats{ display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; }
+.vstat{ background:var(--glass-hi); border-radius:12px; padding:10px 12px; display:flex; flex-direction:column; gap:1px; }
+.vstat em{ font-style:normal; font-size:11.5px; color:var(--text-dim); }
+.vstat b{ font-size:22px; font-weight:800; color:var(--text); line-height:1.2; font-variant-numeric:tabular-nums; }
+.vstat span{ font-size:11.5px; color:var(--text-dim); }
+
+.vchart{
+  display:flex; align-items:flex-end; gap:3px; height:120px; margin-top:12px;
+  padding:10px 12px 4px; border-radius:12px; background:var(--glass);
+}
+.vbar{ flex:1 1 0; min-width:0; height:100%; display:flex; flex-direction:column; gap:4px; }
+.vbar__col{ position:relative; flex:1; display:flex; align-items:flex-end; }
+.vbar__p{
+  position:absolute; left:0; right:0; bottom:0; border-radius:3px 3px 0 0;
+  background:color-mix(in srgb, var(--a1) 30%, transparent);
+}
+.vbar__u{
+  position:absolute; left:22%; right:22%; bottom:0; border-radius:3px 3px 0 0;
+  background:linear-gradient(var(--a1), var(--a2));
+}
+.vbar em{ font-style:normal; font-size:9.5px; line-height:1; color:var(--text-dim); text-align:center; overflow:hidden; white-space:nowrap; }
+.vlegend{ display:flex; align-items:center; gap:5px; margin-top:6px; font-size:11.5px; color:var(--text-dim); }
+.vlegend i{ display:inline-block; width:9px; height:9px; border-radius:2px; margin-left:6px; }
+.vlegend i.is-p{ background:color-mix(in srgb, var(--a1) 30%, transparent); margin-left:0; }
+.vlegend i.is-u{ background:linear-gradient(var(--a1), var(--a2)); }
+
+.vgrid{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; margin-top:14px; }
+.vlist h3{ margin:0 0 8px; font-size:13px; font-weight:700; color:var(--text); }
+.vlist ul{ list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px; }
+.vlist li{ display:flex; align-items:center; gap:8px; font-size:12px; }
+.vlist__k{ flex:0 1 42%; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--text); }
+.vlist__t{ flex:1 1 auto; height:6px; border-radius:3px; background:var(--glass); overflow:hidden; }
+.vlist__t i{ display:block; height:100%; border-radius:3px; background:linear-gradient(90deg, var(--a1), var(--a2)); }
+.vlist li b{ flex:0 0 auto; min-width:34px; text-align:right; font-variant-numeric:tabular-nums; color:var(--text-dim); font-weight:600; }
+
+.vdev{ display:flex; align-items:flex-end; gap:10px; height:86px; }
+.vdev span{ flex:1 1 0; height:100%; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; gap:5px; font-size:11px; color:var(--text-dim); }
+.vdev i{ display:block; width:100%; max-width:46px; border-radius:5px 5px 2px 2px; background:linear-gradient(var(--a1), var(--a2)); }
+.vdev b{ font-weight:600; white-space:nowrap; }
+
+@media (max-width:780px){
+  .vstats{ grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .vgrid{ grid-template-columns:1fr; }
+  .vbar em{ font-size:8px; }
+}
