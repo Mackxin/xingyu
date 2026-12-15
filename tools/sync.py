@@ -411,7 +411,12 @@ def mark_mirror_base():
 def push_mirror(changed, force_all, dry):
     step(4, '同步到国内虚拟主机（%s/）' % MIRROR)
     ship = [f for f in changed if shippable(f)]
-    full = force_all or len(ship) > 14
+    # 2026-12-15：以前 len(ship) > 14 就走整站全量传 —— 这台主机一全量就卡死在
+    # 「[4] 全量传」那一行，半小时没输出（而且 base 不推进，下次还全量，死循环）。
+    # 现在只有显式 --all 才整站全量；其余一律按「改了哪些就传哪些」分小批（≤3 个）传。
+    full = force_all
+    if not full and len(ship) > 14:
+        info('这次改了 %d 个文件：分小批传（不走全量，FTP 一次传整站会卡死）' % len(ship))
 
     if dry:
         if full:
@@ -423,21 +428,25 @@ def push_mirror(changed, force_all, dry):
         return
 
     if full:
-        info('全量传（改了代码 / 文件多的那一次，慢一点但最干净）')
-        cmd = [sys.executable, 'tools/deploy-ftp.py']
+        info('全量传（显式 --all 才会走：整站挨个传，很慢）')
+        good, out = sh([sys.executable, 'tools/deploy-ftp.py'])
+        if not good:
+            bad('传镜像失败。GitHub 那边已经是新的了，镜像还是旧的 —— 网络好了重跑一次即可。')
+            return
     elif ship:
-        info(f'只传这次变了的 {len(ship)} 个文件')
-        for f in ship:
-            print(f'      + {f}')
-        cmd = [sys.executable, 'tools/deploy-ftp.py', '--files', ','.join(ship)]
+        info(f'只传这次变了的 {len(ship)} 个文件（每批 ≤3 个）')
+        for i in range(0, len(ship), 3):
+            batch = ship[i:i + 3]
+            print('      + ' + '  '.join(batch))
+            good, out = sh([sys.executable, 'tools/deploy-ftp.py', '--files', ','.join(batch)])
+            if not good:
+                bad('传镜像失败。GitHub 那边已经是新的了，镜像还是旧的 —— 网络好了重跑一次即可。')
+                return
+            time.sleep(2)
     else:
         info('镜像那边没有要更新的文件')
         return
 
-    good, out = sh(cmd)
-    if not good:
-        bad('传镜像失败。GitHub 那边已经是新的了，镜像还是旧的 —— 网络好了重跑一次即可。')
-        return
     ok('镜像已更新')
     mark_mirror_base()
 
