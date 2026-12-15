@@ -35,6 +35,9 @@ def collect(base):
         for name in files:
             if name in SKIP_FILES or name.startswith('.') or name.endswith(SKIP_SUFFIX):
                 continue
+            # api/*.php 是动态接口（hit.php 回 gif、stats.php 回 JSON），按文件大小核没意义
+            if name.endswith('.php'):
+                continue
             p = os.path.join(root, name)
             out.append((os.path.relpath(p, base).replace(os.sep, '/'), os.path.getsize(p)))
     return sorted(out)
