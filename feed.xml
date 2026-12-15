@@ -5,9 +5,70 @@
     <link>https://mackxin.github.io/xingyu/</link>
     <description>壹号为栈，随处可归 —— 每天一小条，记录遇见的工具、灵感与小发现，也写点长一点的文章。</description>
     <language>zh-cn</language>
-    <lastBuildDate>Tue, 08 Dec 2026 09:00:00 GMT</lastBuildDate>
+    <lastBuildDate>Tue, 15 Dec 2026 09:00:00 GMT</lastBuildDate>
     <generator>YIHAOZHAN gen-feed</generator>
     <atom:link href="https://mackxin.github.io/xingyu/feed.xml" rel="self" type="application/rss+xml" />
+  <item>
+    <title>图盒 Tubox</title>
+    <link>https://tubox.top/</link>
+    <guid isPermaLink="true">https://tubox.top/</guid>
+    <pubDate>Tue, 15 Dec 2026 09:00:00 GMT</pubDate>
+    <description>在线图片处理工具箱，支持批量压缩、调整尺寸、添加水印、AI 抠图、高清放大、证件照换底、图片标注打码及 EXIF 隐私清除
+还可进行长图拼接、自由拼图、九宫格切图、小红书封面排版、GIF 制作、视频转 GIF 和二维码生成
+支持 JPG、PNG、WebP、AVIF 格式，所有处理均在浏览器本地进行，免费使用，无需注册</description>
+    <category>工具</category>
+  </item>
+  <item>
+    <title>西瓜影视</title>
+    <link>https://www.kanmovie.com.cn/</link>
+    <guid isPermaLink="true">https://www.kanmovie.com.cn/</guid>
+    <pubDate>Tue, 15 Dec 2026 09:00:00 GMT</pubDate>
+    <description>在线影视聚合站，覆盖电影、电视剧、动漫、综艺，以及美剧、日剧、韩剧、泰剧等内容
+支持按片名搜索，也可通过分类、地区、年份、规格、热度、好评等筛选浏览
+最棒的是内置了 30 条播放线路，且无需播放即可自动检测延迟，亲测速度快到飞起
+可以说是目前最棒的影视站之一了，免费使用，无需注册</description>
+    <category>影视</category>
+  </item>
+  <item>
+    <title>嘟嘟噜</title>
+    <link>https://dudulu.moe/</link>
+    <guid isPermaLink="true">https://dudulu.moe/</guid>
+    <pubDate>Tue, 15 Dec 2026 09:00:00 GMT</pubDate>
+    <description>二次元追番管理工具，支持与 bangumi 双向同步，可记录想看、在看、已完结、搁置和弃坑等状态
+可通过进度格子或滑块标记观看集数，并查看最新更新动态与每周放送日程
+内置综合番剧排行榜，结合 Bangumi、豆瓣、MAL 等多源评分与追番热度，免费使用，需要注册</description>
+    <category>二次元</category>
+  </item>
+  <item>
+    <title>GitHub 中文化</title>
+    <link>https://github.com/setube/github-chinese</link>
+    <guid isPermaLink="true">https://github.com/setube/github-chinese</guid>
+    <pubDate>Tue, 15 Dec 2026 09:00:00 GMT</pubDate>
+    <description>把 GitHub 界面翻译成简体中文、繁体中文的浏览器扩展，支持企业版站点
+附带下载加速、搜索净化、自动加载、图片预览、下载次数、新标签页打开、下载文件夹、中文自述文件、更新时间着色（Chrome、Edge、Firefox、Safari）</description>
+    <category>github</category>
+  </item>
+  <item>
+    <title>山·日语</title>
+    <link>https://gzh.tingtalk.online/</link>
+    <guid isPermaLink="true">https://gzh.tingtalk.online/</guid>
+    <pubDate>Tue, 15 Dec 2026 09:00:00 GMT</pubDate>
+    <description>面向日语学习者的在线学习网站，收录《大家的日语》和《新标日》教材文字内容
+涵盖会话、例句、语法和词汇，暂不包含练习题，还提供五十音图、日文输入教程、动词活用讲解及活用变形器
+可分步骤查看词形变化过程，具备音频后台播放、屏幕常亮和日文分词功能，完全免费，若要使用 AI 功能则需要注册</description>
+    <category>日语</category>
+    <category>学习</category>
+  </item>
+  <item>
+    <title>MyDouyin</title>
+    <link>https://mydouyin.pages.dev/</link>
+    <guid isPermaLink="true">https://mydouyin.pages.dev/</guid>
+    <pubDate>Tue, 15 Dec 2026 09:00:00 GMT</pubDate>
+    <description>基于 Go 与 MyGo 构建的开源原生七合一视频桌面端，支持 macOS 13 Ventura 及以上（Apple Silicon / Intel）与 Windows 10/11
+无需 Electron、安卓模拟器、FFmpeg、Node 或 yt-dlp，单窗硬解畅看六大平台
+以及你自己添加的 TVBox 订阅、网盘与直播源；国内平台直连，海外平台走代理</description>
+    <category>软件</category>
+  </item>
   <item>
     <title>重要更新</title>
     <link>http://yihaozhan.bond</link>
@@ -150,61 +211,6 @@ Mac 端零安装，开启自带共享即连
     <category>开源</category>
     <category>音乐</category>
     <category>github</category>
-  </item>
-  <item>
-    <title>洛雪TV</title>
-    <link>https://tv.lxyy.club/</link>
-    <guid isPermaLink="true">https://tv.lxyy.club/</guid>
-    <pubDate>Sat, 28 Nov 2026 09:00:00 GMT</pubDate>
-    <description>在线影视播放站，涵盖电影、剧集、动漫等内容，支持按推荐榜单和 TMDB 热度趋势发现影片
-并自动匹配播放线路，内置多个影视解析接口，支持 4K、HDR 等画质，还整合夸克、百度、迅雷、115 等网盘资源
-以及央视和卫视频道直播（需要安装浏览器扩展），免费观看，无需注册
-这个我强烈推荐，清晰度不少都是 4K 的，加载速度也特别快，体验非常非常棒</description>
-    <category>影视</category>
-  </item>
-  <item>
-    <title>最全API中转站导航</title>
-    <link>https://www.zuiquanapi.com/</link>
-    <guid isPermaLink="true">https://www.zuiquanapi.com/</guid>
-    <pubDate>Fri, 27 Nov 2026 09:00:00 GMT</pubDate>
-    <description>不求最专业，但求最全
-可以让你用上各种各样的模型，包括国外的顶尖模型</description>
-  </item>
-  <item>
-    <title>Filee</title>
-    <link>https://filee.sh/zh-cn/</link>
-    <guid isPermaLink="true">https://filee.sh/zh-cn/</guid>
-    <pubDate>Fri, 27 Nov 2026 09:00:00 GMT</pubDate>
-    <description>图片、PDF、Word/Excel/PowerPoint、视频、音乐、电子书、压缩包……都能直接在你的电脑上转换
-按住一个键拖动文件，放到想要的格式上即可
-适用于 Windows、macOS、Linux 的免费文件转换器
-无需上传、无需注册，免费开源</description>
-  </item>
-  <item>
-    <title>OpenDownloader</title>
-    <link>https://opendownloader.app/zh-Hans</link>
-    <guid isPermaLink="true">https://opendownloader.app/zh-Hans</guid>
-    <pubDate>Thu, 26 Nov 2026 09:00:00 GMT</pubDate>
-    <description>一款在浏览器里运行的免费、开源视频和音频下载工具
-Video DownloadHelper 和 4K Video Downloader 的开源替代品
-粘贴视频、音频文件或流的链接，它就会保存到你的电脑
-中断的下载会从停下的地方继续，每个完成的文件都会用从磁盘读回的 SHA-256 摘要做校验</description>
-  </item>
-  <item>
-    <title>史前动物博物馆</title>
-    <link>https://leon-made-this.work/museum/zh-CN/</link>
-    <guid isPermaLink="true">https://leon-made-this.work/museum/zh-CN/</guid>
-    <pubDate>Tue, 24 Nov 2026 09:00:00 GMT</pubDate>
-    <description>一个专为低幼儿童与家长打造的、零门槛且无广告的开源双语3D史前动物虚拟博物馆 · 自带“家长指南”手册，罗列了化石发现地、生存纪元、体型、食性与学术考据，孩子随口发问时家长不用手忙脚乱当场谷歌搜资料</description>
-    <category>开发</category>
-  </item>
-  <item>
-    <title>StitchCraft刺绣模拟</title>
-    <link>https://stitchcraft.wasmer.app/</link>
-    <guid isPermaLink="true">https://stitchcraft.wasmer.app/</guid>
-    <pubDate>Mon, 23 Nov 2026 09:00:00 GMT</pubDate>
-    <description>一个在浏览器里直接模拟刺绣/十字绣针法的画板工具 · 数字刺绣打样与图纸预演：动真针前先在网页上画一画，快速验证配色与线条走势 · 低保真像素/复古风创意绘制：不用打开笨重的设计软件，随手涂鸦制作具有织物缝线质感的视觉小元素 · 新手针法学习与认知：在屏幕上直观对比不同针迹的物理呈现效果</description>
-    <category>设计</category>
   </item>
   </channel>
 </rss>
