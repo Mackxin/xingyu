@@ -110,6 +110,8 @@ foreach ($files as $f) {
     if (count($c) < 5) continue;
     $ts = (int)$c[0];
     $p = $c[1];
+    /* 老数据里可能混着 /home 和 /（hit.php 现在会归一，这里再兜一层，榜单别拆成两条） */
+    if ($p === '/home' || $p === '/home/') $p = '/';
     $r = $c[2];
     $v = $c[3];
     $fp = $c[4];
