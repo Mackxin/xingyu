@@ -5,28 +5,36 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 
 <!-- ===== 主题必须在样式表之前定下来 =====
-     这里如果没有这段，浏览器会先按 <html> 上写死的 data-theme="dark" 画一帧，
-     等 body 末尾的 app.js 跑完 initTheme 才改成你存的主题 —— 存的是浅色就会看见
-     「先暗一下、然后整页变白」。放在 <head> 里同步执行，首帧就是对的颜色。
-     取值顺序跟 app.js 的 initTheme() 完全一致，改那边记得回来同步：
-       1. localStorage['xingyu.theme.v1']  —— 点过右上角切换按钮
+     v220：支持「跟随系统」——存在 xingyu.theme.v1 的偏好可以是 light | dark | auto；
+     真正写到 <html data-theme> 上的只有 light / dark（CSS 只认这两个），auto 在这里按
+     prefers-color-scheme 当场折算。别人的老值（light/dark）照旧认。
+     取值顺序（跟 app.js 的 themePref() 一致，改那边记得回来同步）：
+       1. localStorage['xingyu.theme.v1'] —— 点过右上角切换按钮（或长按/右键面板里选的）
        2. localStorage['xingyu.config.v1'].themeDefault —— 后台「站点信息 → 默认主题」
-       3. 'dark' —— config.js 里 DEFAULTS.themeDefault 的兜底值 -->
+       3. SITE_DEFAULT —— tools/build-content.js 按 content/site.json 的 themeDefault 改这行
+       4. 'dark'
+     以前第 3 步写死 'dark'，可站点默认是 light → 首帧先画暗、app.js 跑完才变亮，看着就是
+     「一打开先黑一下再变白」。现在这行会被烘焙脚本按后台「默认主题」改写，首帧就对。 -->
 <script>
 (function () {
-  var OK = function (v) { return v === 'light' || v === 'dark'; };
-  var t = null;
-  try { t = localStorage.getItem('xingyu.theme.v1'); } catch (e) {}
-  if (!OK(t)) {
-    t = null;
+  var PREF = function (v) { return v === 'light' || v === 'dark' || v === 'auto'; };
+  var SYS = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+  var resolve = function (v) { return v === 'auto' ? (SYS && SYS.matches ? 'dark' : 'light') : v; };
+  var SITE_DEFAULT = 'light'; /* @xy-theme-default 别手改值：build-content.js 会按后台默认主题自动写这一行 */
+  var p = null;
+  try { p = localStorage.getItem('xingyu.theme.v1'); } catch (e) {}
+  if (!PREF(p)) {
+    p = null;
     try {
       var c = JSON.parse(localStorage.getItem('xingyu.config.v1') || 'null');
-      if (c && OK(c.themeDefault)) t = c.themeDefault;
+      if (c && PREF(c.themeDefault)) p = c.themeDefault;
     } catch (e) {}
   }
-  if (!OK(t)) t = 'dark';
+  if (!PREF(p)) p = PREF(SITE_DEFAULT) ? SITE_DEFAULT : 'dark';
+  var t = resolve(p);
   var el = document.documentElement;
   el.setAttribute('data-theme', t);
+  el.setAttribute('data-theme-pref', p);
   /* 启动这段时间里所有颜色都是「一次设定」，不该出现 0.5s 的渐变（body 上带着
      transition:background .5s）。挂个标记先关掉过渡，app.js 初始化完就摘掉；
      万一 app.js 没跑起来，3 秒后自己摘，别让人一直没动效。 */
@@ -38,8 +46,7 @@
   st.textContent = 'html{background:' + bg + '}' +
     '.xy-no-anim *,.xy-no-anim *::before,.xy-no-anim *::after{transition:none !important}';
   (document.head || document.getElementsByTagName('head')[0]).appendChild(st);
-  /* 地址栏那条 meta 在下面，这时还没解析到，只能等 DOM 建好再补；
-     不补也不影响页面，只是地址栏会在 app.js 跑起来前用默认深色 */
+  /* 地址栏那条 meta 在下面，这时还没解析到，只能等 DOM 建好再补；不补也不影响页面 */
   window.addEventListener('DOMContentLoaded', function () {
     var m = document.querySelector('meta[name="theme-color"]');
     if (m) m.setAttribute('content', bg);
@@ -92,7 +99,7 @@
 <meta name="mobile-web-app-capable" content="yes" />
 <!-- 订阅源：分享页的更新 -->
 <link rel="alternate" type="application/rss+xml" title="壹号栈 · 灵感与文章" href="feed.xml" />
-<link rel="stylesheet" href="assets/css/style.css?v=219" />
+<link rel="stylesheet" href="assets/css/style.css?v=220" />
 </head>
 <body>
 
@@ -287,18 +294,18 @@
      别手改这个文件 —— 内容在后台改，导出 site.json 再同步（拖动桌面图标就一条链）。
      故意不带 ?v= 版本号 —— 换内容只换这一个文件，不想因为版本号没改被浏览器缓存住。 -->
 <script src="assets/js/site-data.js"></script>
-<script src="assets/js/config.js?v=219"></script>
+<script src="assets/js/config.js?v=220"></script>
 <!-- 以前这里还挂着 bookmarks.js(151KB) + feed-import.js(266KB) + data.js(25KB) 三份
      「site-data.js 为空才用」的出厂兜底。它们平时一次都用不上，却是每个人的首屏流量，
      v180 起改成「真出事才拉」：site-data.js 没到的时候 app.js 自己去取这三份再启动。
      别把这三行加回来 —— 加了就是白白多下载 443KB。 -->
-<script src="assets/js/md.js?v=219"></script>
+<script src="assets/js/md.js?v=220"></script>
 <!-- 本地音乐（#/music）、随手记（#/note）、待办清单（#/todo）三份脚本
      从 v195 起也不在这里加载了：跟后台一样，点进对应那一页时 app.js 才去拉
      （loadModule）。三份加起来 85 KB，大部分访客一次都用不上。
      ⚠️ 它们的调用点靠 window.XYMusic / XYNote / XYTodo 判断，别在模板里
         假定这几个全局一定存在。 -->
-<script src="assets/js/app.js?v=219"></script>
+<script src="assets/js/app.js?v=220"></script>
 <!-- 后台（admin.js，290 KB）不在这里加载：它由 app.js 在进入 #/admin 时才按需拉，
      省掉每个访客的这份流量。版本号它自己从 app.js 的 ?v= 里抄，不用在这里同步。 -->
 </body>

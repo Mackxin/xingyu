@@ -4554,27 +4554,55 @@
     else location.hash = url;
   }
 
-  /* ---------- 主题 ---------- */
-  /* 颜色值只在这里出现，index.html 里那段提前定主题的内联脚本用的是同一组
-     （#05060b / #e8ecf7），两处要一起改，否则首屏底色和地址栏会差一点点 */
+  /* ---------- 主题（v220：多了「跟随系统」auto） ----------
+     存在 xingyu.theme.v1 的偏好 = light | dark | auto；写到 <html data-theme> 的
+     永远只有 light / dark（CSS 只认这两个），auto 按系统 prefers-color-scheme 折算。
+     颜色值只在这里出现，index.html 里那段提前定主题的内联脚本用的是同一组
+     （#05060b / #e8ecf7），两处要一起改，否则首屏底色和地址栏会差一点点。 */
+  var THEME_OK = { light: 1, dark: 1, auto: 1 };
+  function themeSys() {
+    return (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+  }
+  function themeResolve(v) { return v === 'auto' ? themeSys() : (v === 'light' ? 'light' : 'dark'); }
+  /* 当前该用哪个偏好（跟 index.html <head> 的取值顺序一致，改那边回来同步）：
+     本机选过（theme.v1）→ 站点配置默认（themeDefault）→ 'dark' */
+  function themePref() {
+    var p = null;
+    try { p = localStorage.getItem(THEME_KEY); } catch (e) {}
+    if (p && THEME_OK[p]) return p;
+    var c = window.XYStore ? window.XYStore.get() : null;
+    return (c && THEME_OK[c.themeDefault]) ? c.themeDefault : 'dark';
+  }
+  function themeBtnLabel(pref, eff) {
+    var btn = document.getElementById('themeBtn');
+    if (!btn) return;
+    var desc = pref === 'auto' ? ('跟随系统（当前' + (eff === 'light' ? '明亮' : '暗色') + '）')
+      : (eff === 'light' ? '明亮' : '暗色');
+    btn.setAttribute('title', '主题：' + desc + ' · 点击切换');
+    btn.setAttribute('aria-label', '切换主题（当前' + desc + '）');
+  }
   function applyTheme(v, persist) {
-    var t = v === 'light' ? 'light' : 'dark';
-    document.documentElement.setAttribute('data-theme', t);
-    if (persist) { try { localStorage.setItem(THEME_KEY, t); } catch (e) {} }
+    var pref = THEME_OK[v] ? v : 'dark';
+    var t = themeResolve(pref);
+    var el = document.documentElement;
+    el.setAttribute('data-theme', t);
+    el.setAttribute('data-theme-pref', pref);
+    if (persist) { try { localStorage.setItem(THEME_KEY, pref); } catch (e) {} }
     var meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', t === 'light' ? '#e8ecf7' : '#05060b');
+    themeBtnLabel(pref, t);
   }
   /* 首帧的主题已经由 index.html 的 <head> 那段脚本定好了（读完 localStorage 才渲染，
-     所以不会先暗一下再变白）。这里只需要在数据到位后（site-data.js 里可能带着
-     默认主题）做一次校正，不一致时以这里为准。 */
+     所以不会先暗一下再变白）。这里按同样的取值做一次校正，并挂上「系统换深浅」的监听：
+     只有偏好是 auto 才跟着系统变（手动选过明亮/暗色的不被打扰）。 */
   function initTheme() {
-    var saved = null;
-    try { saved = localStorage.getItem(THEME_KEY); } catch (e) {}
-    if (!saved) {
-      var c = window.XYStore ? window.XYStore.get() : null;
-      saved = (c && c.themeDefault) || 'dark';
+    applyTheme(themePref(), false);
+    if (window.matchMedia) {
+      var mq = window.matchMedia('(prefers-color-scheme: dark)');
+      var onSys = function () { if (themePref() === 'auto') applyTheme('auto', false); };
+      if (mq.addEventListener) mq.addEventListener('change', onSys);
+      else if (mq.addListener) mq.addListener(onSys);
     }
-    applyTheme(saved, false);
   }
   /* ---------- 换配色（v195） ----------
      后台「主题」里一直有八套色板，可前台没有入口 —— 除了自己进后台，
@@ -4594,10 +4622,17 @@
     el.remove();
     return true;
   }
+  var LOOK_MODES = [['light', '☀️ 明亮'], ['dark', '🌙 暗色'], ['auto', '🕒 跟随系统']];
   function openLookSheet() {
     closeLookSheet();
     if (!window.XYStore) return;
     var cur = (window.XYStore.theme() || {}).accent || 'aurora';
+    var pref = themePref();
+    var modes = LOOK_MODES.map(function (m) {
+      var on = m[0] === pref;
+      return '<button class="look-mode' + (on ? ' is-active' : '') + '" type="button"' +
+          ' data-look-mode="' + m[0] + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + m[1] + '</button>';
+    }).join('');
     var ids = Object.keys(ACCENT_PRESETS);
     var sw = ids.map(function (id) {
       var trio = ACCENT_PRESETS[id];
@@ -4619,6 +4654,7 @@
           '<button class="rsheet__x" type="button" data-look-close aria-label="关闭">' +
             '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>' +
         '</div>' +
+        '<div class="look-modes" role="group" aria-label="明暗模式">' + modes + '</div>' +
         '<div class="look-grid">' + sw + '</div>' +
         '<div class="rsheet__foot"><button class="btn btn--ghost" type="button" data-look-close>好了</button></div>' +
       '</div>';
@@ -4627,6 +4663,20 @@
     if (el._lock) document.body.classList.add('no-scroll');
     el.addEventListener('click', function (e) {
       if (e.target.closest('[data-look-close]')) { closeLookSheet(); return; }
+      var mb = e.target.closest('[data-look-mode]');
+      if (mb) {
+        var mv = mb.getAttribute('data-look-mode');
+        if (!THEME_OK[mv]) return;
+        applyTheme(mv, true);
+        $$('.look-mode', el).forEach(function (b) {
+          var on = b === mb;
+          b.classList.toggle('is-active', on);
+          b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+        toast(mv === 'auto' ? ('🕒 已切换到跟随系统（当前' + (themeSys() === 'light' ? '☀️ 明亮' : '🌙 暗色') + '）')
+          : (mv === 'light' ? '☀️ 已切换到明亮模式' : '🌙 已切换到暗色模式'));
+        return;
+      }
       var btn = e.target.closest('[data-look-accent]');
       if (!btn) return;
       var id = btn.getAttribute('data-look-accent');
@@ -4648,10 +4698,14 @@
   var suppressThemeClick = false;
   function toggleTheme() {
     if (suppressThemeClick) { suppressThemeClick = false; return; }
-    var cur = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
-    var next = cur === 'light' ? 'dark' : 'light';
+    var cur = themePref();
+    var next = cur === 'light' ? 'dark' : (cur === 'dark' ? 'auto' : 'light');
     applyTheme(next, true);
-    toast(next === 'light' ? '☀️ 已切换到明亮模式' : '🌙 已切换到暗色模式');
+    if (next === 'auto') {
+      toast('🕒 已切换到跟随系统（当前' + (themeSys() === 'light' ? '☀️ 明亮' : '🌙 暗色') + '）');
+    } else {
+      toast(next === 'light' ? '☀️ 已切换到明亮模式' : '🌙 已切换到暗色模式');
+    }
   }
 
   /* ---------- 主题外观 / 阅读体验（后台「主题」页可改） ---------- */

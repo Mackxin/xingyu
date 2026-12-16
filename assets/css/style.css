@@ -3208,6 +3208,20 @@ html[data-toc="off"] .post-toc{ display:none; }
 }
 .look-swatch__name{ white-space:nowrap; }
 
+/* v220：外观面板顶部那行「明暗模式」三选（明亮 / 暗色 / 跟随系统） */
+.look-modes{ display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
+.look-mode{
+  flex:1 1 0; min-width:96px; height:36px; padding:0 12px; border-radius:11px;
+  border:1px solid transparent; background:var(--glass); color:var(--text-dim);
+  font:inherit; font-size:12.5px; cursor:pointer; white-space:nowrap;
+  transition:background .22s var(--ease), color .22s var(--ease), border-color .22s var(--ease);
+}
+.look-mode:hover{ color:var(--text); }
+.look-mode.is-active{
+  background:color-mix(in srgb, var(--a1) 14%, transparent);
+  color:var(--text); font-weight:600;
+}
+
 .look-color{
   display:flex; align-items:center; gap:12px; margin-top:14px; padding:11px 14px;
   border-radius:13px; background:var(--glass); border:1px solid transparent;

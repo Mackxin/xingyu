@@ -43,7 +43,7 @@
     siteName: '壹号栈',
     siteLatin: 'YIHAOZHAN',
     tagline: '壹号为栈，随处可归',
-    themeDefault: 'dark',      // dark | light
+    themeDefault: 'dark',      // dark | light | auto（auto = 跟随系统 prefers-color-scheme）
     showSearch: true,          // 顶栏是否显示搜索框
     /* ---- 顶栏各块的显示开关（后台「站点信息 → 顶栏显示」）。
        App 顶栏和网页顶栏读同一组开关，关掉两边一起消失。 ---- */
@@ -384,6 +384,8 @@
     target.about = normAbout(src && src.about !== undefined ? src.about : target.about);
     target.cardDensity = ['compact', 'normal', 'comfy'].indexOf(target.cardDensity) > -1
       ? target.cardDensity : DEFAULTS.cardDensity;
+    /* v220：默认主题多了 auto（跟随系统）；其它乱值一律回 dark */
+    if (target.themeDefault !== 'light' && target.themeDefault !== 'auto') target.themeDefault = DEFAULTS.themeDefault;
     if (!Array.isArray(target.customLinks)) target.customLinks = [];
     target.customLinks = target.customLinks.slice(0, MAX_LINKS).map(normLink);
     return target;

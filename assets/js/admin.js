@@ -1837,10 +1837,11 @@
             '</select></label>' +
         '</div>' +
         '<div class="admin-grid2">' +
-          '<label class="admin-field"><span class="admin-field__label">默认主题<em>新访客进站时用哪个</em></span>' +
+          '<label class="admin-field"><span class="admin-field__label">默认主题<em>没手动切过的新访客进站时用哪个</em></span>' +
             '<select data-site="themeDefault">' +
               '<option value="dark"' + (c.themeDefault === 'dark' ? ' selected' : '') + '>暗色</option>' +
               '<option value="light"' + (c.themeDefault === 'light' ? ' selected' : '') + '>明亮</option>' +
+              '<option value="auto"' + (c.themeDefault === 'auto' ? ' selected' : '') + '>跟随系统</option>' +
             '</select></label>' +
           '<label class="admin-field"><span class="admin-field__label">卡片密度<em>导航页一行放几个站点</em></span>' +
             '<select data-site="cardDensity">' +

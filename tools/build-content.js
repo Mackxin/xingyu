@@ -320,6 +320,20 @@ function main() {
     return true;
   }
 
+  /* 首屏主题默认值：index.html <head> 那段同步脚本要在样式表之前定好深浅，
+     没存过偏好的新访客靠写死在那行里的 SITE_DEFAULT 定第一帧。以前它写死 'dark'，
+     可站点默认是 light → 首帧先黑一下再变白。这里按 site.themeDefault 改成跟后台一致。 */
+  const INDEX_HTML = path.join(REPO, 'index.html');
+  const themeDef = ['light', 'dark', 'auto'].indexOf(site.themeDefault) > -1 ? site.themeDefault : 'dark';
+  if (fs.existsSync(INDEX_HTML)) {
+    const htmlOld = fs.readFileSync(INDEX_HTML, 'utf8');
+    const htmlNew = htmlOld.replace(/(var SITE_DEFAULT = ')[^']*(';)/, '$1' + themeDef + '$2');
+    if (htmlNew !== htmlOld) {
+      fs.writeFileSync(INDEX_HTML, htmlNew);
+      if (!quiet) console.log('✓ index.html 首屏默认主题 → ' + themeDef);
+    }
+  }
+
   const w1 = writeIfChanged(OUT, js, 'site-data.js');
   const w2 = writeIfChanged(OUT_NAV, navJs, 'site-nav.js');
   const w3 = writeIfChanged(OUT_FEED, feedJs, 'site-feed.js');
