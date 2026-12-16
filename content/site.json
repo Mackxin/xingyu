@@ -8548,6 +8548,34 @@
   ],
   "feed": [
     {
+      "date": "2026-12-16",
+      "title": "Wokwi",
+      "url": "https://wokwi.com/",
+      "desc": "世界上最先进的 ESP32 模拟器\n使用 Wokwi，你可以在浏览器中直接创建和模拟数字电路",
+      "tags": [
+        "ESP32"
+      ]
+    },
+    {
+      "date": "2026-12-16",
+      "title": "How Its Wired",
+      "url": "https://howitswired.org/zh-Hans",
+      "desc": "把家里的电箱拆开来玩\n需要收费的哦",
+      "tags": [
+        "电路"
+      ]
+    },
+    {
+      "date": "2026-12-16",
+      "title": "ESP32",
+      "url": "https://learn-esp32.vercel.app/",
+      "desc": "一款小巧而强大的微控制器，内置 Wi-Fi 和蓝牙\n这块 DevKit 把它装在一块带 USB-C 和两排引脚的开发板上，随时可以接进你的电路",
+      "tags": [
+        "电路",
+        "ESP32"
+      ]
+    },
+    {
       "date": "2026-12-15",
       "title": "图盒 Tubox",
       "url": "https://tubox.top/",

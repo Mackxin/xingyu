@@ -5,9 +5,37 @@
     <link>https://mackxin.github.io/xingyu/</link>
     <description>壹号为栈，随处可归 —— 每天一小条，记录遇见的工具、灵感与小发现，也写点长一点的文章。</description>
     <language>zh-cn</language>
-    <lastBuildDate>Tue, 15 Dec 2026 09:00:00 GMT</lastBuildDate>
+    <lastBuildDate>Wed, 16 Dec 2026 09:00:00 GMT</lastBuildDate>
     <generator>YIHAOZHAN gen-feed</generator>
     <atom:link href="https://mackxin.github.io/xingyu/feed.xml" rel="self" type="application/rss+xml" />
+  <item>
+    <title>Wokwi</title>
+    <link>https://wokwi.com/</link>
+    <guid isPermaLink="true">https://wokwi.com/</guid>
+    <pubDate>Wed, 16 Dec 2026 09:00:00 GMT</pubDate>
+    <description>世界上最先进的 ESP32 模拟器
+使用 Wokwi，你可以在浏览器中直接创建和模拟数字电路</description>
+    <category>ESP32</category>
+  </item>
+  <item>
+    <title>How Its Wired</title>
+    <link>https://howitswired.org/zh-Hans</link>
+    <guid isPermaLink="true">https://howitswired.org/zh-Hans</guid>
+    <pubDate>Wed, 16 Dec 2026 09:00:00 GMT</pubDate>
+    <description>把家里的电箱拆开来玩
+需要收费的哦</description>
+    <category>电路</category>
+  </item>
+  <item>
+    <title>ESP32</title>
+    <link>https://learn-esp32.vercel.app/</link>
+    <guid isPermaLink="true">https://learn-esp32.vercel.app/</guid>
+    <pubDate>Wed, 16 Dec 2026 09:00:00 GMT</pubDate>
+    <description>一款小巧而强大的微控制器，内置 Wi-Fi 和蓝牙
+这块 DevKit 把它装在一块带 USB-C 和两排引脚的开发板上，随时可以接进你的电路</description>
+    <category>电路</category>
+    <category>ESP32</category>
+  </item>
   <item>
     <title>图盒 Tubox</title>
     <link>https://tubox.top/</link>
@@ -182,35 +210,6 @@ Mac 端零安装，开启自带共享即连
 随屏生成专属桌面，无黑边，最高 60 帧</description>
     <category>mac</category>
     <category>软件</category>
-  </item>
-  <item>
-    <title>TelemetryCleaner</title>
-    <link>https://github.com/Eynnzerr/TelemetryCleaner</link>
-    <guid isPermaLink="true">https://github.com/Eynnzerr/TelemetryCleaner</guid>
-    <pubDate>Thu, 03 Dec 2026 09:00:00 GMT</pubDate>
-    <description>一款专门用来检测、卸载这些预装应用的免费开源工具，无需 Root
-支持多个主流国产手机品牌，卸载后还可以恢复</description>
-    <category>安卓</category>
-  </item>
-  <item>
-    <title>好片严选</title>
-    <link>https://haopianwang.com/</link>
-    <guid isPermaLink="true">https://haopianwang.com/</guid>
-    <pubDate>Thu, 03 Dec 2026 09:00:00 GMT</pubDate>
-    <description>在线影视聚合站，主打 1080P 高清播放，涵盖电影、电视剧、动漫、综艺和短剧等内容，支持按地区、类型、年份及题材筛选
-也可根据豆瓣、IMDb 评分寻找高分作品，内置多条播放线路，如遇卡顿问题可尝试切换，整体表现中规中矩，建议收藏备用，完全免费，无需注册</description>
-    <category>影视</category>
-  </item>
-  <item>
-    <title>CoCo Music</title>
-    <link>https://cocomusic.cn/</link>
-    <guid isPermaLink="true">https://cocomusic.cn/</guid>
-    <pubDate>Sat, 28 Nov 2026 09:00:00 GMT</pubDate>
-    <description>一个开源的多平台桌面音乐播放器
-网易云音乐、QQ 音乐、酷狗音乐与酷狗概念版，汇聚于一个安静、好看的窗口</description>
-    <category>开源</category>
-    <category>音乐</category>
-    <category>github</category>
   </item>
   </channel>
 </rss>
