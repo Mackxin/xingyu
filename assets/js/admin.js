@@ -4457,65 +4457,226 @@
           '<div><h2>访问</h2>' +
             '<p>自己数自己的：每进一个页面发一个像素到 <code>api/hit.php</code>，落在主机 ' +
               '<code>api/visits/</code>。不种 cookie、不存 IP（只留加盐指纹前 12 位）+ 同人同页 30 分钟只计一次。' +
-              '查看要填<b>访问密码</b>（跟公开的后台口令不是同一把；忘了用 <code>tools/set-visit-key.py</code> 重设）。</p></div>' +
+              '查看要填<b>访问密码</b>（跟公开的后台口令不是同一把；忘了用 <code>tools/set-visit-key.py</code> 重设）。' +
+              '下面从「今天」开始，再往下是近 7 / 30 天的趋势、页面、来源、设备和时段。</p></div>' +
           '<span class="admin-count" id="visitMeta">—</span>' +
         '</div>' +
         '<div class="visit-bar">' +
           '<input type="password" id="visitKey" class="visit-key" placeholder="访问密码（只有你知道）" autocomplete="off" aria-label="访问密码" />' +
-          '<button class="btn btn--primary" type="button" id="visitGo">最近 30 天</button>' +
-          '<button class="btn btn--ghost" type="button" id="visitGo7">最近 7 天</button>' +
+          '<button class="btn btn--primary" type="button" id="visitGo">看近 30 天</button>' +
+          '<button class="btn btn--ghost" type="button" id="visitGo7">看近 7 天</button>' +
         '</div>' +
         '<div id="visitOut" class="visit-out"><p class="admin-empty">载入中…</p></div>' +
       '</div>';
   }
+  /* 访问统计里给人看的名字（v222）：路径 → 中文页名 / 设备档 / 星期 */
+  var VISIT_PAGES = {
+    '/': '首页', '/home': '首页', '/nav': '导航', '/share': '分享', '/post': '文章列表',
+    '/idea': '灵感随记', '/about': '关于', '/later': '稍后读', '/insight': '足迹',
+    '/tag': '标签', '/music': '音乐', '/note': '随手记', '/todo': '待办', '/chat': '聊天室'
+  };
+  var VISIT_DEV = { m: '手机', t: '平板', d: '桌面' };
+  var VISIT_WD = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+  function visitPageName(p) {
+    if (!p) return '未知';
+    if (VISIT_PAGES[p]) return VISIT_PAGES[p];
+    if (p.indexOf('/post/') === 0) return '文章：' + p.slice(6);
+    if (p.indexOf('/tag/') === 0) return '标签：' + p.slice(5);
+    return p;
+  }
+  function visitRefName(r) { return (!r || r === '-') ? '直接打开 / 站内跳转' : r; }
+  function visitPct(a, b) { return b > 0 ? Math.round(a / b * 100) + '%' : '0%'; }
+  function visitWdName(ds) {
+    var p = String(ds || '').split('-');
+    if (p.length < 3) return '';
+    var x = new Date(+p[0], +p[1] - 1, +p[2]);
+    if (isNaN(x.getTime())) return '';
+    return VISIT_WD[(x.getDay() + 6) % 7];
+  }
+
   function visitHtml(j) {
-    var t = j.totals || { pv: 0, uv: 0, window: 30, files: 0 };
+    var t = j.totals || { pv: 0, uv: 0, nu: 0, ru: 0, window: 30, files: 0, depth: 0 };
     var days = j.days || [];
-    var today = days.length ? days[days.length - 1] : { pv: 0, uv: 0 };
-    var maxPv = 1, i;
-    for (i = 0; i < days.length; i++) if (days[i].pv > maxPv) maxPv = days[i].pv;
-    var bars = days.map(function (d) {
-      var hp = d.pv ? Math.max(5, Math.round(d.pv / maxPv * 100)) : 0;
-      var hu = d.uv ? Math.max(5, Math.round(d.uv / maxPv * 100)) : 0;
-      return '<span class="vbar" title="' + esc(d.d + ' · PV ' + d.pv + ' · UV ' + d.uv) + '">' +
-          '<span class="vbar__col">' +
-            '<i class="vbar__p" style="height:' + hp + '%"></i>' +
-            '<i class="vbar__u" style="height:' + hu + '%"></i>' +
-          '</span>' +
-          '<em>' + esc(d.d.slice(5)) + '</em>' +
-        '</span>';
-    }).join('');
-    function list(title, arr, isPage) {
-      if (!arr || !arr.length) {
-        return '<div class="vlist"><h3>' + esc(title) + '</h3><p class="admin-empty">还没有数据。</p></div>';
-      }
-      var top = arr[0].v || 1;
-      return '<div class="vlist"><h3>' + esc(title) + '</h3><ul>' + arr.map(function (x) {
-        var pct = Math.max(4, Math.round(x.v / top * 100));
-        var label = (isPage && x.k === '/') ? '首页' : x.k;
-        return '<li><span class="vlist__k" title="' + esc(x.k) + '">' + esc(label) + '</span>' +
-            '<span class="vlist__t"><i style="width:' + pct + '%"></i></span>' +
-            '<b>' + x.v + '</b></li>';
-      }).join('') + '</ul></div>';
+    var today = j.today || { d: '', pv: 0, uv: 0, hours: [] };
+    var yest = j.yesterday || { pv: 0, uv: 0 };
+    var hours = j.hours || [];
+    var wd = j.weekday || [];
+    var i;
+
+    /* ---------- 区块一：今天（固定看今天，跟你选 7/30 天无关） ---------- */
+    var diff = (today.pv || 0) - (yest.pv || 0);
+    var diffTxt, diffSub;
+    if (!yest.pv && !today.pv) { diffTxt = '0 次'; diffSub = '昨天也没有记录'; }
+    else if (!yest.pv) { diffTxt = '▲ +' + (today.pv || 0) + ' 次'; diffSub = '昨天没有记录'; }
+    else if (diff === 0) { diffTxt = '持平'; diffSub = '昨天也是 ' + yest.pv + ' 次打开'; }
+    else {
+      diffTxt = (diff > 0 ? '▲ +' : '▼ ') + diff + ' 次';
+      diffSub = '昨天 ' + yest.pv + ' 次 · ' + (diff > 0 ? '多 ' : '少 ') + Math.abs(Math.round(diff / yest.pv * 100)) + '%';
     }
-    var dv = j.dev || { m: 0, t: 0, d: 0 };
-    var dvN = ((dv.m || 0) + (dv.t || 0) + (dv.d || 0)) || 1;
-    function pc(n) { return Math.round((n || 0) / dvN * 100); }
-    var dev = '<div class="vlist"><h3>设备档</h3><div class="vdev">' +
-        '<span title="手机"><i style="height:' + Math.max(4, pc(dv.m)) + '%"></i><b>手机 ' + pc(dv.m) + '%</b></span>' +
-        '<span title="平板"><i style="height:' + Math.max(4, pc(dv.t)) + '%"></i><b>平板 ' + pc(dv.t) + '%</b></span>' +
-        '<span title="桌面"><i style="height:' + Math.max(4, pc(dv.d)) + '%"></i><b>桌面 ' + pc(dv.d) + '%</b></span>' +
-      '</div></div>';
-    return '' +
+    var depthToday = today.uv > 0 ? (today.pv / today.uv).toFixed(1) : '0';
+    var hToday = today.hours || [];
+    var maxHT = 1;
+    for (i = 0; i < 24; i++) if ((hToday[i] || 0) > maxHT) maxHT = hToday[i];
+    var barsToday = '';
+    for (i = 0; i < 24; i++) {
+      var hv0 = hToday[i] || 0;
+      barsToday += '<span class="vbar" title="今天 ' + i + ':00–' + (i + 1) + ':00 · ' + hv0 + ' 次打开">' +
+        '<span class="vbar__col"><i class="vbar__u" style="height:' + (hv0 ? Math.max(4, Math.round(hv0 / maxHT * 100)) : 0) + '%"></i></span>' +
+        '<em>' + (i % 3 === 0 ? i : '') + '</em></span>';
+    }
+    var todayBlock = '<div class="vblock">' +
+      '<div class="vblock__h"><h3>今天 · ' + esc((today.d || '').slice(5).replace('-', '/')) + ' ' + esc(visitWdName(today.d)) + '</h3>' +
+        '<span>数据更新到 ' + esc(j.now || '') + '</span></div>' +
       '<div class="vstats">' +
-        '<div class="vstat"><em>近 ' + (t.window || 30) + ' 天</em><b>' + (t.pv || 0) + '</b><span>PV 浏览</span></div>' +
-        '<div class="vstat"><em>近 ' + (t.window || 30) + ' 天</em><b>' + (t.uv || 0) + '</b><span>UV 访客</span></div>' +
-        '<div class="vstat"><em>今天</em><b>' + (today.pv || 0) + '</b><span>PV</span></div>' +
-        '<div class="vstat"><em>今天</em><b>' + (today.uv || 0) + '</b><span>UV</span></div>' +
+        '<div class="vstat"><em>今天被打开</em><b>' + (today.pv || 0) + '</b><span>PV · 每打开一页算 1 次</span></div>' +
+        '<div class="vstat"><em>今天来过</em><b>' + (today.uv || 0) + '</b><span>UV · 同一人一天只算 1 个</span></div>' +
+        '<div class="vstat"><em>跟昨天比</em><b class="vstat__diff">' + diffTxt + '</b><span>' + diffSub + '</span></div>' +
+        '<div class="vstat"><em>今天人均</em><b>' + depthToday + '</b><span>页 / 人 · 打开次数 ÷ 访客人数</span></div>' +
       '</div>' +
-      '<div class="vchart">' + bars + '</div>' +
-      '<p class="vlegend"><i class="is-p"></i> PV <i class="is-u"></i> UV · 有记录 ' + (t.files || 0) + ' 天</p>' +
-      '<div class="vgrid">' + list('热门页面', j.pages, true) + list('来源域名', j.refs, false) + dev + '</div>';
+      '<div class="vcard">' +
+        '<div class="vcard__h"><b>今天每个小时的人气</b><span>柱子越高 = 这个钟点被打开得越多；底下数字是钟点（0、3、6… 点）</span></div>' +
+        '<div class="vchart vchart--hours">' + barsToday + '</div>' +
+      '</div>' +
+    '</div>';
+
+    /* ---------- 区块二：所选范围（近 7 / 30 天） ---------- */
+    var win = t.window || days.length || 30;
+    var avgPv = win > 0 ? ((t.pv || 0) / win).toFixed(1) : '0';
+    var avgUv = win > 0 ? ((t.uv || 0) / win).toFixed(1) : '0';
+    var strToday = today.d || '';
+    var maxPv = 1;
+    for (i = 0; i < days.length; i++) if (days[i].pv > maxPv) maxPv = days[i].pv;
+    var step = days.length > 10 ? 5 : 1;
+    var bars = days.map(function (d, idx) {
+      var hp = d.pv ? Math.max(4, Math.round(d.pv / maxPv * 100)) : 0;
+      var hu = d.uv ? Math.max(4, Math.round(d.uv / maxPv * 100)) : 0;
+      var tip = d.d + ' · ' + d.pv + ' 次打开 · ' + d.uv + ' 人（当天第一次出现 ' + (d.nu || 0) + '，之前来过 ' + (d.ru || 0) + '）';
+      return '<span class="vbar" title="' + esc(tip) + '">' +
+        '<span class="vbar__col">' +
+          '<i class="vbar__p" style="height:' + hp + '%"></i>' +
+          '<i class="vbar__u" style="height:' + hu + '%"></i>' +
+        '</span>' +
+        '<em>' + ((idx % step === 0 || idx === days.length - 1) ? esc(d.d.slice(5).replace('-', '/')) : '') + '</em></span>';
+    }).join('');
+
+    function barList(title, note, rows) {
+      if (!rows || !rows.length) {
+        return '<div class="vlist"><h3>' + esc(title) + '</h3>' +
+          (note ? '<p class="vlist__note">' + note + '</p>' : '') +
+          '<p class="admin-empty">还没有数据。</p></div>';
+      }
+      var top = rows[0].v || 1;
+      return '<div class="vlist"><h3>' + esc(title) + '</h3>' +
+        (note ? '<p class="vlist__note">' + note + '</p>' : '') +
+        '<ul>' + rows.map(function (x) {
+          var pctBar = Math.max(4, Math.round(x.v / top * 100));
+          return '<li title="' + esc(x.tip || (x.name + ' · ' + x.v + ' 次')) + '">' +
+            '<span class="vlist__k">' + esc(x.name) + '</span>' +
+            '<span class="vlist__t"><i style="width:' + pctBar + '%"></i></span>' +
+            '<b>' + x.v + (x.pct ? '<small>' + x.pct + '</small>' : '') + '</b></li>';
+        }).join('') + '</ul></div>';
+    }
+
+    var totalPv = t.pv || 0;
+    var maxPv1 = 1;
+    for (i = 0; i < days.length; i++) if (days[i].pv > maxPv1) maxPv1 = days[i].pv;
+    var pageRows = (j.pages || []).slice(0, 12).map(function (x) {
+      var nm = visitPageName(x.k);
+      return { name: nm, v: x.v, pct: visitPct(x.v, totalPv), tip: nm + '（' + x.k + '）· ' + x.v + ' 次 · 占全部浏览 ' + visitPct(x.v, totalPv) };
+    });
+    var refRows = [];
+    if (totalPv > 0) {
+      refRows.push({ name: '直接打开 / 站内跳转', v: j.directPv || 0, pct: visitPct(j.directPv || 0, totalPv),
+        tip: '自己输网址、书签、或者在本站里点来点去 · ' + (j.directPv || 0) + ' 次' });
+    }
+    (j.refs || []).forEach(function (x) {
+      refRows.push({ name: x.k, v: x.v, pct: visitPct(x.v, totalPv), tip: '从 ' + x.k + ' 点进来的 · ' + x.v + ' 次' });
+    });
+    var dv = j.dev || { m: 0, t: 0, d: 0 };
+    var dvN = (dv.m || 0) + (dv.t || 0) + (dv.d || 0);
+    var devRows = ['m', 't', 'd'].map(function (k) {
+      var c = dv[k] || 0;
+      return { name: VISIT_DEV[k], v: c, pct: visitPct(c, dvN), tip: VISIT_DEV[k] + ' · ' + c + ' 次打开 · ' + visitPct(c, dvN) };
+    });
+
+    var maxH = 1;
+    for (i = 0; i < 24; i++) if ((hours[i] || 0) > maxH) maxH = hours[i];
+    var hSum = 0;
+    for (i = 0; i < 24; i++) hSum += (hours[i] || 0);
+    var hBars = '';
+    for (i = 0; i < 24; i++) {
+      var hv = hours[i] || 0;
+      hBars += '<span class="vbar" title="' + i + ':00–' + (i + 1) + ':00 · 近 ' + win + ' 天共 ' + hv + ' 次打开">' +
+        '<span class="vbar__col"><i class="vbar__u" style="height:' + (hv ? Math.max(4, Math.round(hv / maxH * 100)) : 0) + '%"></i></span>' +
+        '<em>' + (i % 3 === 0 ? i : '') + '</em></span>';
+    }
+    var maxWd = 1;
+    for (i = 0; i < 7; i++) if ((wd[i] || 0) > maxWd) maxWd = wd[i];
+    var wSum = 0;
+    for (i = 0; i < 7; i++) wSum += (wd[i] || 0);
+    var wdBars = '';
+    for (i = 0; i < 7; i++) {
+      var wv = wd[i] || 0;
+      wdBars += '<span class="vbar" title="' + VISIT_WD[i] + ' · 近 ' + win + ' 天共 ' + wv + ' 次打开">' +
+        '<span class="vbar__col"><i class="vbar__u" style="height:' + (wv ? Math.max(4, Math.round(wv / maxWd * 100)) : 0) + '%"></i></span>' +
+        '<em>' + VISIT_WD[i].slice(1) + '</em></span>';
+    }
+
+    var recent = j.recent || [];
+    var recentHtml;
+    if (!recent.length) {
+      recentHtml = '<p class="admin-empty">还没有访问记录。</p>';
+    } else {
+      recentHtml = '<ul class="vrecent">' + recent.map(function (x) {
+        var time = (x.dd && strToday && x.dd !== strToday) ? (x.d + ' ' + x.t) : x.t;
+        return '<li>' +
+          '<em>' + esc(time) + '</em>' +
+          '<b>' + esc(visitPageName(x.p)) + '</b>' +
+          '<span class="vtag">' + esc(VISIT_DEV[x.v] || x.v) + '</span>' +
+          '<i>' + esc(visitRefName(x.r)) + '</i></li>';
+      }).join('') + '</ul>';
+    }
+
+    var winBlock = '<div class="vblock">' +
+      '<div class="vblock__h"><h3>近 ' + win + ' 天 · 总览</h3>' +
+        '<span>有记录 ' + (t.files || 0) + ' 天 · 鼠标停在柱子或条目上能看具体数</span></div>' +
+      '<div class="vstats">' +
+        '<div class="vstat"><em>总浏览 PV</em><b>' + totalPv + '</b><span>这段时间一共被打开 ' + totalPv + ' 次</span></div>' +
+        '<div class="vstat"><em>总访客 UV</em><b>' + (t.uv || 0) + '</b><span>只来过 1 天 ' + (t.nu || 0) + ' 人 · 来过 ≥2 天 ' + (t.ru || 0) + ' 人</span></div>' +
+        '<div class="vstat"><em>人均看了几页</em><b>' + (t.depth || 0) + '</b><span>页 / 人 = 总浏览 ÷ 总访客</span></div>' +
+        '<div class="vstat"><em>平均每天</em><b>' + avgPv + '</b><span>次浏览 / 天 · 日均访客 ' + avgUv + ' 人</span></div>' +
+      '</div>' +
+      '<div class="vcard">' +
+        '<div class="vcard__h"><b>每天有多少人来看</b><span>浅色高柱 = 打开次数（PV）· 里面深色柱 = 访客人数（UV）· 鼠标停柱子上看当天明细</span></div>' +
+        '<div class="vchart' + (days.length > 10 ? ' vchart--sparse' : '') + '">' + bars + '</div>' +
+        '<div class="vlegend"><i class="is-p"></i> PV 打开次数 <i class="is-u"></i> UV 访客人数</div>' +
+      '</div>' +
+      '<div class="vgrid">' +
+        barList('热门页面 · 哪几页看得最多', '', pageRows) +
+        barList('从哪儿来的 · 来源', '', refRows) +
+        barList('用什么设备 · 按打开次数', '', devRows) +
+      '</div>' +
+      '<div class="vgrid vgrid--2">' +
+        '<div class="vlist"><h3>时段分布 · 一天里什么时候人多</h3>' +
+          '<p class="vlist__note">近 ' + win + ' 天累计 · 底下数字是钟点（0、3、6… 点）</p>' +
+          (hSum ? '<div class="vchart vchart--hours">' + hBars + '</div>' : '<p class="admin-empty">还没有记录。</p>') +
+        '</div>' +
+        '<div class="vlist"><h3>星期分布 · 一周里哪天人多</h3>' +
+          '<p class="vlist__note">近 ' + win + ' 天累计 · 横轴 一 二 三 四 五 六 日</p>' +
+          (wSum ? '<div class="vchart vchart--wd">' + wdBars + '</div>' : '<p class="admin-empty">还没有记录。</p>') +
+        '</div>' +
+      '</div>' +
+      '<div class="vcard">' +
+        '<div class="vcard__h"><b>最近 20 次打开</b><span>按时间倒序 · 只记 页面 / 设备档 / 来源，不记 IP、不记 cookie</span></div>' +
+        recentHtml +
+      '</div>' +
+    '</div>';
+
+    var foot = '<p class="vfoot"><b>怎么看：</b>PV = 页面被打开了多少次（同一个人反复打开都算）；' +
+      'UV = 访客人数（同一个浏览器一天只算 1 个）；「只来过 1 天 / 来过 ≥2 天」按这段时间里出现过几天来分；' +
+      '「时段 / 星期」是把这段时间的打开次数按钟点和星期几加起来。</p>';
+
+    return todayBlock + winBlock + foot;
   }
   function loadVisit(body, days) {
     var out = body.querySelector('#visitOut');
@@ -4538,7 +4699,7 @@
         try {
           var j = JSON.parse(x.responseText);
           out.innerHTML = visitHtml(j);
-          if (meta) meta.textContent = '已解锁 ✓ · 最近 ' + days + ' 天';
+          if (meta) meta.textContent = '已解锁 ✓ · 近 ' + days + ' 天 · 更新 ' + ((j.now || '').slice(11) || '—');
           return;
         } catch (e) {}
       }

@@ -1,12 +1,19 @@
 <?php
-/* 自建访客统计 · 汇总（v219；v221 加独立访问密码）
+/* 自建访客统计 · 汇总（v219；v221 加独立访问密码；v222 加详细维度）
  *
  * 读 api/visits/*.tsv（api/hit.php 写的），汇总成 JSON 给后台「📈 访问」页签。
  * 用法：GET api/stats.php?days=30，请求头 X-Visit-Key: <访问密码>（不放 URL，免得进日志）。
  * 密码是单独一道锁，不是后台口令 —— 后台口令是公开的，仓库也是公开的，所以
  * 密码哈希绝不放这里，只放服务器上的 api/visit-key.php（.gitignore 挡着，不进仓库）。
- * 只回聚合数：每日 PV/UV、热门页面、来源域名、设备档 —— 不回任何单条记录、不回 IP。
- * PHP 5.2 语法。
+ * 只回聚合数 + 最近 20 次的 时间/页面/来源/设备档：不回指纹、不回 IP、不回 UA。
+ * PHP 5.2 语法（没有闭包 / 短数组 / ??）。
+ *
+ * v222 多给的维度：
+ *   today（今天 PV/UV + 每小时）· yesterday（跟昨天比）
+ *   hours（窗口内 24 小时分布）· weekday（周一到周日）
+ *   recent（最近 20 次打开）· directPv（直接打开/站内跳转的次数）
+ *   days[] 每天多 nu（当天首次出现）/ ru（之前来过）
+ *   totals 多 nu（只来过 1 天）/ ru（来过 ≥2 天）/ depth（人均打开几页）
  */
 date_default_timezone_set('Asia/Shanghai');
 
@@ -54,57 +61,134 @@ $days = isset($_GET['days']) ? (int)$_GET['days'] : 30;
 if ($days < 1) $days = 1;
 if ($days > 90) $days = 90;
 
+$all = array();
 $files = array();
 if (is_dir(V_DIR)) {
-  $all = glob(V_DIR . '/*.tsv');
-  if (is_array($all)) {
-    sort($all);
-    $files = array_slice($all, -$days);
-  }
+  $g = glob(V_DIR . '/*.tsv');
+  if (is_array($g)) { sort($g); $all = $g; $files = array_slice($g, -$days); }
 }
 
-$daily = array();      /* date => array('pv'=>, 'uv'=>) */
+/* 单日只数 PV 和 UV（给「较昨天」用：窗口只选 1 天时昨天不在 files 里） */
+function v_quick_day($file) {
+  $pv = 0;
+  $seen = array();
+  $fh = @fopen($file, 'rb');
+  if (!$fh) return array('pv' => 0, 'uv' => 0);
+  while (($line = fgets($fh)) !== false) {
+    $c = explode("\t", rtrim($line, "\r\n"));
+    if (count($c) < 5) continue;
+    $pv++;
+    $seen[$c[4]] = 1;
+  }
+  fclose($fh);
+  return array('pv' => $pv, 'uv' => count($seen));
+}
+
+$daily = array();      /* d => row */
 $pages = array();      /* path => pv */
-$refs = array();       /* ref => pv */
+$refs = array();       /* ref => pv（只记外站） */
 $dev = array('m' => 0, 't' => 0, 'd' => 0);
-$uvAll = array();      /* fp => 1 跨天去重 */
+$fpDays = array();     /* fp => 在窗口里出现过几天（定「只来 1 天 / 来过 ≥2 天」） */
+$ever = array();       /* fp => 1 窗口内第一次出现（定每天 nu） */
+$hourAll = array();    /* 0..23 窗口内按小时累计 PV */
+$hourToday = array();  /* 0..23 今天按小时 */
+for ($i = 0; $i < 24; $i++) { $hourAll[$i] = 0; $hourToday[$i] = 0; }
+$wdAll = array(0, 0, 0, 0, 0, 0, 0);   /* 周一=0 … 周日=6 */
 $pvSum = 0;
+$todayStr = date('Y-m-d');
+$todayRow = array('d' => $todayStr, 'pv' => 0, 'uv' => 0, 'nu' => 0, 'ru' => 0);
 
 foreach ($files as $f) {
   $d = basename($f, '.tsv');
-  $seenToday = array();
+  $seenDay = array();
+  $nu = 0;
   $pv = 0;
   $fh = @fopen($f, 'rb');
   if (!$fh) continue;
   while (($line = fgets($fh)) !== false) {
     $c = explode("\t", rtrim($line, "\r\n"));
     if (count($c) < 5) continue;
-    $pv++;
+    $ts = (int)$c[0];
     $p = $c[1];
     $r = $c[2];
     $v = $c[3];
     $fp = $c[4];
+    $pv++;
     if (!isset($pages[$p])) $pages[$p] = 0;
     $pages[$p]++;
     if ($r !== '-') { if (!isset($refs[$r])) $refs[$r] = 0; $refs[$r]++; }
     if (isset($dev[$v])) $dev[$v]++;
-    $seenToday[$fp] = 1;
-    $uvAll[$fp] = 1;
+    $hh = (int)date('G', $ts);
+    if ($hh < 0 || $hh > 23) $hh = 0;
+    $hourAll[$hh]++;
+    $wd = (int)date('N', $ts);          /* 1=周一 … 7=周日 */
+    if ($wd >= 1 && $wd <= 7) $wdAll[$wd - 1]++;
+    if ($d === $todayStr) $hourToday[$hh]++;
+    if (!isset($seenDay[$fp])) {
+      $seenDay[$fp] = 1;
+      if (!isset($fpDays[$fp])) $fpDays[$fp] = 1;
+      else $fpDays[$fp]++;
+      if (!isset($ever[$fp])) { $ever[$fp] = 1; $nu++; }
+    }
   }
   fclose($fh);
-  $daily[] = array('d' => $d, 'pv' => $pv, 'uv' => count($seenToday));
+  $uvDay = count($seenDay);
+  $row = array('d' => $d, 'pv' => $pv, 'uv' => $uvDay, 'nu' => $nu, 'ru' => $uvDay - $nu);
+  $daily[$d] = $row;
+  if ($d === $todayStr) $todayRow = $row;
   $pvSum += $pv;
 }
 
+$totalUv = count($fpDays);
+$retUv = 0;
+foreach ($fpDays as $cnt) { if ($cnt >= 2) $retUv++; }
+$newUv = $totalUv - $retUv;
+
 /* 补全没有数据的日子：图表上「0」和「没这天」要分得清 */
 $filled = array();
-$today = strtotime(date('Y-m-d'));
+$todayTs = strtotime($todayStr);
 for ($i = $days - 1; $i >= 0; $i--) {
-  $key = date('Y-m-d', $today - $i * 86400);
-  $filled[$key] = array('d' => $key, 'pv' => 0, 'uv' => 0);
+  $key = date('Y-m-d', $todayTs - $i * 86400);
+  $filled[$key] = array('d' => $key, 'pv' => 0, 'uv' => 0, 'nu' => 0, 'ru' => 0);
 }
-foreach ($daily as $row) $filled[$row['d']] = $row;
+foreach ($daily as $dk => $row) $filled[$dk] = $row;
 $dailyOut = array_values($filled);
+
+/* 昨天（窗口只有 1 天时昨天不在 files 里，单独扫一下那个文件） */
+$yStr = date('Y-m-d', $todayTs - 86400);
+if (isset($daily[$yStr])) {
+  $yRow = $daily[$yStr];
+} else {
+  $yf = V_DIR . '/' . $yStr . '.tsv';
+  $yq = is_file($yf) ? v_quick_day($yf) : array('pv' => 0, 'uv' => 0);
+  $yRow = array('d' => $yStr, 'pv' => $yq['pv'], 'uv' => $yq['uv']);
+}
+
+/* 最近 20 次打开：拿最新那份文件，从最后一行往前读 */
+$recent = array();
+$lastFile = count($all) ? $all[count($all) - 1] : '';
+if ($lastFile !== '' && is_file($lastFile)) {
+  $lines = @file($lastFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+  if (is_array($lines)) {
+    for ($i = count($lines) - 1; $i >= 0 && count($recent) < 20; $i--) {
+      $c = explode("\t", $lines[$i]);
+      if (count($c) < 5) continue;
+      $ts = (int)$c[0];
+      $recent[] = array(
+        't'  => date('H:i', $ts),
+        'd'  => date('m/d', $ts),
+        'dd' => date('Y-m-d', $ts),
+        'p'  => $c[1],
+        'r'  => $c[2],
+        'v'  => $c[3],
+      );
+    }
+  }
+}
+
+/* 来源里的「直接打开 / 站内跳转」= 总 PV − 外站来源次数 */
+$directPv = $pvSum - array_sum($refs);
+if ($directPv < 0) $directPv = 0;
 
 function v_top($arr, $n) {
   arsort($arr);
@@ -118,17 +202,32 @@ function v_top($arr, $n) {
   return $out;
 }
 
-$totalUv = count($uvAll);
-
 v_json('200 OK', array(
-  'days'   => $dailyOut,
-  'pages'  => v_top($pages, 15),
-  'refs'   => v_top($refs, 10),
-  'dev'    => $dev,
-  'totals' => array(
-    'pv'      => $pvSum,
-    'uv'      => $totalUv,
-    'window'  => $days,
-    'files'   => count($files),
+  'days'      => $dailyOut,
+  'pages'     => v_top($pages, 20),
+  'refs'      => v_top($refs, 10),
+  'directPv'  => $directPv,
+  'dev'       => $dev,
+  'hours'     => $hourAll,
+  'weekday'   => $wdAll,
+  'recent'    => $recent,
+  'today'     => array(
+    'd'     => $todayStr,
+    'pv'    => $todayRow['pv'],
+    'uv'    => $todayRow['uv'],
+    'nu'    => $todayRow['nu'],
+    'ru'    => $todayRow['ru'],
+    'hours' => $hourToday,
   ),
+  'yesterday' => array('d' => $yStr, 'pv' => $yRow['pv'], 'uv' => $yRow['uv']),
+  'totals'    => array(
+    'pv'     => $pvSum,
+    'uv'     => $totalUv,
+    'nu'     => $newUv,
+    'ru'     => $retUv,
+    'window' => $days,
+    'files'  => count($files),
+    'depth'  => ($totalUv > 0 ? round($pvSum / $totalUv, 1) : 0),
+  ),
+  'now'       => date('Y-m-d H:i'),
 ));

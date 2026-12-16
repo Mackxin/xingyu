@@ -5979,3 +5979,50 @@ body.has-chatdock.is-dock-zoom .to-top{ right:556px; }
   .vgrid{ grid-template-columns:1fr; }
   .vbar em{ font-size:8px; }
 }
+
+/* =========================================================
+   后台 · 访问统计 v222：分块（今天 / 近 N 天）+ 更细的图
+   ========================================================= */
+.vblock + .vblock{ margin-top:18px; }
+.vblock__h{ display:flex; align-items:baseline; justify-content:space-between; gap:10px; flex-wrap:wrap; margin:0 0 8px; }
+.vblock__h h3{ margin:0; font-size:15px; font-weight:800; color:var(--text); letter-spacing:.01em; }
+.vblock__h span{ font-size:11.5px; color:var(--text-dim); }
+
+.vstat__diff{ font-size:18px !important; letter-spacing:.01em; }
+
+.vcard{ margin-top:12px; padding:11px 12px 10px; border-radius:12px; background:var(--glass); }
+.vcard__h{ display:flex; align-items:baseline; gap:8px; flex-wrap:wrap; margin-bottom:4px; }
+.vcard__h b{ font-size:13px; font-weight:700; color:var(--text); }
+.vcard__h span{ font-size:11px; line-height:1.45; color:var(--text-dim); }
+.vcard .vchart{ margin-top:8px; background:var(--glass-hi); }
+.vcard .vlegend{ margin-top:5px; }
+
+.vchart--hours{ height:104px; }
+.vchart--hours .vbar em{ font-size:9px; }
+.vchart--wd{ height:104px; }
+
+.vlist__note{ margin:-3px 0 8px; font-size:11px; line-height:1.45; color:var(--text-dim); }
+.vlist li b{ min-width:54px; display:inline-flex; align-items:baseline; justify-content:flex-end; gap:2px; }
+.vlist li b small{ font-size:9.5px; font-weight:500; color:var(--text-dim); }
+
+.vgrid--2{ grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; }
+.vgrid--2 .vlist{ padding:10px 12px; border-radius:12px; background:var(--glass); }
+
+.vrecent{ list-style:none; margin:6px 0 0; padding:0; display:flex; flex-direction:column; }
+.vrecent li{ display:flex; align-items:center; gap:8px; padding:5px 0; font-size:12px; border-top:1px solid color-mix(in srgb, var(--text-dim) 14%, transparent); }
+.vrecent li:first-child{ border-top:0; }
+.vrecent em{ flex:0 0 76px; font-style:normal; font-size:11px; color:var(--text-dim); font-variant-numeric:tabular-nums; white-space:nowrap; }
+.vrecent b{ flex:0 1 36%; min-width:0; font-weight:600; color:var(--text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.vtag{ flex:0 0 auto; font-size:10.5px; padding:1px 7px; border-radius:999px; background:var(--glass-hi); color:var(--text-dim); white-space:nowrap; }
+.vrecent i{ flex:1 1 auto; min-width:0; font-style:normal; font-size:11px; color:var(--text-dim); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+.vfoot{ margin:14px 0 0; font-size:11px; line-height:1.65; color:var(--text-dim); }
+.vfoot b{ color:var(--text); font-weight:600; }
+
+@media (max-width:780px){
+  .vgrid--2{ grid-template-columns:1fr; }
+  .vrecent em{ flex-basis:58px; }
+  .vrecent b{ flex-basis:32%; }
+  .vcard{ padding:10px; }
+  .vblock__h h3{ font-size:14px; }
+}
