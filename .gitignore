@@ -19,3 +19,6 @@ tools/dead-links.txt
 
 # 访客统计的线上数据（api/hit.php 写主机，本地不留）
 api/visits/
+
+# 访问统计的独立密码（v221）：哈希只放服务器，仓库是公开的，绝不进 git
+api/visit-key.php

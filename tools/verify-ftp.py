@@ -138,6 +138,36 @@ def check_app_json_gz(local, url):
     return False, f'解压后内容不同（build {ba} vs {bb}）'
 
 
+def check_visit_gate(base):
+    """访问统计的独立密码（v221）：api/visit-key.php 不进仓库（.gitignore 挡着），
+    只手工补传，主机会自己丢文件 —— 所以 verify 顺带核两件事：
+      1) api/visit-key.php 在（直接请求是 PHP 执行、200 空正文；缺了 404）
+      2) api/stats.php 不带密码要被拒 403 —— 回 503 说明服务器缺密码文件。
+    只回 [(项, 是否OK, 说明)]，不算进逐文件大小核对。"""
+    out = []
+    code, _ = head(base + 'api/visit-key.php')
+    ok1 = code in (200, 206)
+    out.append(('api/visit-key.php（访问密码文件，不在仓库）', ok1,
+                '在' if ok1 else f'HTTP {code} —— 跑 python3 tools/retry-put.py api/visit-key.php 补传'))
+    st = None
+    try:
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        req = urllib.request.Request(base + 'api/stats.php?days=1')
+        with opener.open(req, timeout=30) as r:
+            st = r.status
+    except urllib.error.HTTPError as e:
+        st = e.code
+    except Exception:
+        st = None
+    if st == 403:
+        out.append(('api/stats.php（无密码应 403）', True, '403 已锁'))
+    elif st == 503:
+        out.append(('api/stats.php（无密码应 403）', False, '503 —— 服务器缺 api/visit-key.php，补传它'))
+    else:
+        out.append(('api/stats.php（无密码应 403）', False, f'HTTP {st} —— 没锁住或接口异常！'))
+    return out
+
+
 if __name__ == '__main__':
     # 镜像域名跟 FTP 凭据一起放在 ~/.xy-ftp（url= 那行）：
     # 换主机 / 换域名只改那一个文件，这里不用动。
@@ -184,4 +214,12 @@ if __name__ == '__main__':
     if bad:
         print('\n不一致清单（可以直接拿去补传）：')
         print('--files ' + ','.join(r for r, _ in bad))
+
+    # 额外的两道门：访问密码文件在不在、统计接口锁没锁（不进逐文件统计）
+    gate = check_visit_gate(base)
+    print('\n访问统计门禁：')
+    for label, good, note in gate:
+        print(f'  {"✓" if good else "✗"} {label}  {note}')
+
+    if bad or not all(g for _, g, _ in gate):
         sys.exit(1)

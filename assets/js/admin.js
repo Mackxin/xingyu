@@ -25,7 +25,7 @@
     { id: 'backup',   label: '发布上线', icon: '💾',
       hint: '本机预览里点一下就能上线；别处用导出 site.json 再同步' },
     { id: 'visit',    label: '访问',     icon: '📈',
-      hint: '自建访客统计：每日 PV/UV、热门页面、来源、设备档（数据在主机 api/visits/）' },
+      hint: '自建访客统计：每日 PV/UV、热门页面、来源、设备档（独立密码锁着，不是后台口令）' },
     { id: 'home',     label: '首页内容', icon: '🏠',
       hint: '标语、统计、入口卡、今日精选、关于页、赞助位' },
     { id: 'look',     label: '主题',     icon: '🎨',
@@ -4437,12 +4437,14 @@
   }
 
   /* ======================= 访问统计（自建：api/hit.php → api/visits/ → api/stats.php） =======================
-     口令存 localStorage 'xingyu.visit.key'，默认 'xingyu'（跟后台口令一个）。
+     v221：访问数据加独立密码 —— 后台口令是公开的，所以这不是同一把。
+     密码存本机 localStorage 'xingyu.visit.key'（只在这台浏览器），请求时放 X-Visit-Key 头，
+     不进 URL。服务端只认 api/visit-key.php 里的哈希（那个文件不进公开仓库）。
      本地预览（127.0.0.1）没有 PHP，只提示去线上看。 */
   function visitKey() {
     var k = '';
     try { k = localStorage.getItem('xingyu.visit.key') || ''; } catch (e) {}
-    return k || 'xingyu';
+    return k;
   }
   function saveVisitKey(v) {
     v = String(v || '').trim();
@@ -4454,11 +4456,12 @@
         '<div class="admin-card__head">' +
           '<div><h2>访问</h2>' +
             '<p>自己数自己的：每进一个页面发一个像素到 <code>api/hit.php</code>，落在主机 ' +
-              '<code>api/visits/</code>。不种 cookie、不存 IP（只留加盐指纹前 12 位）+ 同人同页 30 分钟只计一次。</p></div>' +
+              '<code>api/visits/</code>。不种 cookie、不存 IP（只留加盐指纹前 12 位）+ 同人同页 30 分钟只计一次。' +
+              '查看要填<b>访问密码</b>（跟公开的后台口令不是同一把；忘了用 <code>tools/set-visit-key.py</code> 重设）。</p></div>' +
           '<span class="admin-count" id="visitMeta">—</span>' +
         '</div>' +
         '<div class="visit-bar">' +
-          '<input type="password" id="visitKey" class="visit-key" placeholder="统计口令（默认 xingyu）" autocomplete="off" aria-label="统计口令" />' +
+          '<input type="password" id="visitKey" class="visit-key" placeholder="访问密码（只有你知道）" autocomplete="off" aria-label="访问密码" />' +
           '<button class="btn btn--primary" type="button" id="visitGo">最近 30 天</button>' +
           '<button class="btn btn--ghost" type="button" id="visitGo7">最近 7 天</button>' +
         '</div>' +
@@ -4518,9 +4521,16 @@
     var out = body.querySelector('#visitOut');
     var meta = body.querySelector('#visitMeta');
     if (!out) return;
+    var k = visitKey();
+    if (!k) {
+      out.innerHTML = '<p class="admin-empty">🔒 先在上面填「访问密码」再点查看（后台口令 <code>xingyu</code> 不管用，这是单独一把）。</p>';
+      if (meta) meta.textContent = '未解锁';
+      return;
+    }
     out.innerHTML = '<p class="admin-empty">载入中…</p>';
     var x = new XMLHttpRequest();
-    x.open('GET', '/api/stats.php?days=' + days + '&key=' + encodeURIComponent(visitKey()) + '&t=' + Date.now(), true);
+    x.open('GET', '/api/stats.php?days=' + days + '&t=' + Date.now(), true);
+    x.setRequestHeader('X-Visit-Key', k);
     x.timeout = 15000;
     x.onreadystatechange = function () {
       if (x.readyState !== 4) return;
@@ -4528,13 +4538,18 @@
         try {
           var j = JSON.parse(x.responseText);
           out.innerHTML = visitHtml(j);
-          if (meta) meta.textContent = '口令 ✓ · 最近 ' + days + ' 天';
+          if (meta) meta.textContent = '已解锁 ✓ · 最近 ' + days + ' 天';
           return;
         } catch (e) {}
       }
       if (x.status === 403) {
-        out.innerHTML = '<p class="admin-empty">口令不对 —— 去 api/stats.php 的 V_KEY 看一眼，把同一个填到上面。</p>';
-        if (meta) meta.textContent = '口令 ✗';
+        out.innerHTML = '<p class="admin-empty">🔒 访问密码不对 —— 这不是后台口令。密码在服务器 <code>api/visit-key.php</code> 里（哈希），忘了就跑 <code>python3 tools/set-visit-key.py</code> 重设并补传。</p>';
+        if (meta) meta.textContent = '密码 ✗';
+        return;
+      }
+      if (x.status === 503) {
+        out.innerHTML = '<p class="admin-empty">服务器还没放访问密码文件 <code>api/visit-key.php</code>（或它被主机弄丢了）—— 本机跑 <code>python3 tools/retry-put.py api/visit-key.php</code> 补传。</p>';
+        if (meta) meta.textContent = '未配置';
         return;
       }
       out.innerHTML = '<p class="admin-empty">没拿到数据（HTTP ' + (x.status || '超时') + '）。' +
