@@ -14,6 +14,10 @@
  *   recent（最近 20 次打开）· directPv（直接打开/站内跳转的次数）
  *   days[] 每天多 nu（当天首次出现）/ ru（之前来过）
  *   totals 多 nu（只来过 1 天）/ ru（来过 ≥2 天）/ depth（人均打开几页）
+ *
+ * v223 多给的维度：
+ *   tools[]（独立工具页，路径 /tools/<名>：PV 打开次数 + UV 访客人数）
+ *   days[] 每天多 di（直接打开/站内跳转次数）/ ex（外站来源次数）—— 来源构成按天走势
  */
 date_default_timezone_set('Asia/Shanghai');
 
@@ -90,6 +94,8 @@ $refs = array();       /* ref => pv（只记外站） */
 $dev = array('m' => 0, 't' => 0, 'd' => 0);
 $fpDays = array();     /* fp => 在窗口里出现过几天（定「只来 1 天 / 来过 ≥2 天」） */
 $ever = array();       /* fp => 1 窗口内第一次出现（定每天 nu） */
+$toolsPv = array();    /* slug => PV（路径 /tools/<slug>） */
+$toolsUv = array();    /* slug => array(fp => 1) */
 $hourAll = array();    /* 0..23 窗口内按小时累计 PV */
 $hourToday = array();  /* 0..23 今天按小时 */
 for ($i = 0; $i < 24; $i++) { $hourAll[$i] = 0; $hourToday[$i] = 0; }
@@ -103,6 +109,8 @@ foreach ($files as $f) {
   $seenDay = array();
   $nu = 0;
   $pv = 0;
+  $di = 0;               /* 当天直接打开 / 站内跳转 */
+  $ex = 0;               /* 当天外站来源 */
   $fh = @fopen($f, 'rb');
   if (!$fh) continue;
   while (($line = fgets($fh)) !== false) {
@@ -118,7 +126,19 @@ foreach ($files as $f) {
     $pv++;
     if (!isset($pages[$p])) $pages[$p] = 0;
     $pages[$p]++;
-    if ($r !== '-') { if (!isset($refs[$r])) $refs[$r] = 0; $refs[$r]++; }
+    if ($r !== '-') {
+      if (!isset($refs[$r])) $refs[$r] = 0;
+      $refs[$r]++;
+      $ex++;
+    } else {
+      $di++;
+    }
+    if (strpos($p, '/tools/') === 0 && strlen($p) > 7) {
+      $slug = substr($p, 7);
+      if (!isset($toolsPv[$slug])) { $toolsPv[$slug] = 0; $toolsUv[$slug] = array(); }
+      $toolsPv[$slug]++;
+      $toolsUv[$slug][$fp] = 1;
+    }
     if (isset($dev[$v])) $dev[$v]++;
     $hh = (int)date('G', $ts);
     if ($hh < 0 || $hh > 23) $hh = 0;
@@ -135,7 +155,7 @@ foreach ($files as $f) {
   }
   fclose($fh);
   $uvDay = count($seenDay);
-  $row = array('d' => $d, 'pv' => $pv, 'uv' => $uvDay, 'nu' => $nu, 'ru' => $uvDay - $nu);
+  $row = array('d' => $d, 'pv' => $pv, 'uv' => $uvDay, 'nu' => $nu, 'ru' => $uvDay - $nu, 'di' => $di, 'ex' => $ex);
   $daily[$d] = $row;
   if ($d === $todayStr) $todayRow = $row;
   $pvSum += $pv;
@@ -151,7 +171,7 @@ $filled = array();
 $todayTs = strtotime($todayStr);
 for ($i = $days - 1; $i >= 0; $i--) {
   $key = date('Y-m-d', $todayTs - $i * 86400);
-  $filled[$key] = array('d' => $key, 'pv' => 0, 'uv' => 0, 'nu' => 0, 'ru' => 0);
+  $filled[$key] = array('d' => $key, 'pv' => 0, 'uv' => 0, 'nu' => 0, 'ru' => 0, 'di' => 0, 'ex' => 0);
 }
 foreach ($daily as $dk => $row) $filled[$dk] = $row;
 $dailyOut = array_values($filled);
@@ -188,10 +208,22 @@ if ($lastFile !== '' && is_file($lastFile)) {
   }
 }
 
+/* 工具页汇总（v223）：PV + UV，按 UV 高到低排；UV 相同看 PV */
+$toolsOut = array();
+foreach ($toolsPv as $slug => $tpv) {
+  $toolsOut[] = array('k' => $slug, 'pv' => $tpv, 'uv' => count($toolsUv[$slug]));
+}
+usort($toolsOut, 'v_tool_cmp');
+
 /* 来源里的「直接打开 / 站内跳转」= 总 PV − 外站来源次数 */
 $directPv = $pvSum - array_sum($refs);
 if ($directPv < 0) $directPv = 0;
 
+function v_tool_cmp($a, $b) {
+  if ($a['uv'] !== $b['uv']) return ($a['uv'] > $b['uv']) ? -1 : 1;
+  if ($a['pv'] !== $b['pv']) return ($a['pv'] > $b['pv']) ? -1 : 1;
+  return strcmp($a['k'], $b['k']);
+}
 function v_top($arr, $n) {
   arsort($arr);
   $out = array();
@@ -209,6 +241,7 @@ v_json('200 OK', array(
   'pages'     => v_top($pages, 20),
   'refs'      => v_top($refs, 10),
   'directPv'  => $directPv,
+  'tools'     => $toolsOut,
   'dev'       => $dev,
   'hours'     => $hourAll,
   'weekday'   => $wdAll,

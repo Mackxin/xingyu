@@ -6026,3 +6026,23 @@ body.has-chatdock.is-dock-zoom .to-top{ right:556px; }
   .vcard{ padding:10px; }
   .vblock__h h3{ font-size:14px; }
 }
+
+/* =========================================================
+   后台 · 访问统计 v223：工具页卡片 + 来源构成（直接打开 / 外站）走势
+   ========================================================= */
+.vbar__di{ position:absolute; left:0; right:0; bottom:0; background:color-mix(in srgb, var(--a1) 30%, transparent); }
+.vbar__ex{ position:absolute; left:0; right:0; background:linear-gradient(var(--a1), var(--a2)); border-radius:3px 3px 0 0; }
+
+.vtools{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-top:8px; }
+.vtool{ padding:10px 11px; border-radius:12px; background:var(--glass-hi); display:flex; flex-direction:column; gap:3px; }
+.vtool__h{ display:flex; align-items:baseline; justify-content:space-between; gap:6px; }
+.vtool__h b{ font-size:12.5px; font-weight:700; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.vtool__h span{ flex:0 0 auto; font-size:10.5px; color:var(--text-dim); white-space:nowrap; }
+.vtool__n{ display:flex; align-items:baseline; gap:3px; }
+.vtool__n b{ font-size:23px; font-weight:800; line-height:1.15; color:var(--text); font-variant-numeric:tabular-nums; }
+.vtool__n em{ font-style:normal; font-size:11px; font-weight:600; color:var(--text-dim); }
+.vtool__n span{ font-size:10.5px; color:var(--text-dim); margin-left:2px; }
+.vtool.is-zero .vtool__n b{ color:var(--text-dim); }
+.vtool__bar{ display:block; height:5px; border-radius:3px; background:var(--glass); overflow:hidden; margin-top:3px; }
+.vtool__bar i{ display:block; height:100%; border-radius:3px; background:linear-gradient(90deg, var(--a1), var(--a2)); }
+.vcard .vtools + .vlegend{ margin-top:8px; }

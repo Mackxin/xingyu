@@ -4473,8 +4473,16 @@
   var VISIT_PAGES = {
     '/': '首页', '/home': '首页', '/nav': '导航', '/share': '分享', '/post': '文章列表',
     '/idea': '灵感随记', '/about': '关于', '/later': '稍后读', '/insight': '足迹',
-    '/tag': '标签', '/music': '音乐', '/note': '随手记', '/todo': '待办', '/chat': '聊天室'
+    '/tag': '标签', '/music': '音乐', '/note': '随手记', '/todo': '待办', '/chat': '聊天室',
+    '/tools/dice': '摇骰子（工具）', '/tools/smoke': '赛博抽烟（工具）',
+    '/tools/dianchipaodan': '电池跑单（工具）', '/tools/yuchanqi': '预产期计算（工具）',
+    '/tools/chusheng': '出生日期计算（工具）'
   };
+  /* 工具页清单（v223）：/tools/<id> 对应的中文名。顺序无所谓，展示时按人数排 */
+  var VISIT_TOOLS = [
+    ['dice', '🎲 摇骰子'], ['smoke', '🚬 赛博抽烟'], ['dianchipaodan', '🛵 电池跑单'],
+    ['yuchanqi', '🤰 预产期'], ['chusheng', '🎂 出生日期']
+  ];
   var VISIT_DEV = { m: '手机', t: '平板', d: '桌面' };
   var VISIT_WD = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
   function visitPageName(p) {
@@ -4482,6 +4490,7 @@
     if (VISIT_PAGES[p]) return VISIT_PAGES[p];
     if (p.indexOf('/post/') === 0) return '文章：' + p.slice(6);
     if (p.indexOf('/tag/') === 0) return '标签：' + p.slice(5);
+    if (p.indexOf('/tools/') === 0) return '工具：' + p.slice(7);
     return p;
   }
   function visitRefName(r) { return (!r || r === '-') ? '直接打开 / 站内跳转' : r; }
@@ -4599,6 +4608,73 @@
       return { name: VISIT_DEV[k], v: c, pct: visitPct(c, dvN), tip: VISIT_DEV[k] + ' · ' + c + ' 次打开 · ' + visitPct(c, dvN) };
     });
 
+    /* ---------- 工具页：每个工具各有多少人打开（v223） ---------- */
+    var toolMap = {};
+    (j.tools || []).forEach(function (x) { toolMap[x.k] = x; });
+    var toolRows = VISIT_TOOLS.map(function (t) {
+      var x = toolMap[t[0]] || { pv: 0, uv: 0 };
+      return { k: t[0], name: t[1], pv: x.pv || 0, uv: x.uv || 0 };
+    });
+    Object.keys(toolMap).forEach(function (k) {
+      for (var z = 0; z < VISIT_TOOLS.length; z++) if (VISIT_TOOLS[z][0] === k) return;
+      toolRows.push({ k: k, name: '工具：' + k, pv: toolMap[k].pv || 0, uv: toolMap[k].uv || 0 });
+    });
+    toolRows.sort(function (a, b) { return (b.uv - a.uv) || (b.pv - a.pv); });
+    var toolMaxUv = 1, toolAllZero = true, toolUvSum = 0, toolPvSum = 0;
+    for (i = 0; i < toolRows.length; i++) {
+      if (toolRows[i].uv > toolMaxUv) toolMaxUv = toolRows[i].uv;
+      if (toolRows[i].uv || toolRows[i].pv) toolAllZero = false;
+      toolUvSum += toolRows[i].uv; toolPvSum += toolRows[i].pv;
+    }
+    var toolTiles = toolRows.map(function (x) {
+      var w = x.uv ? Math.max(4, Math.round(x.uv / toolMaxUv * 100)) : 0;
+      return '<div class="vtool' + (x.uv ? '' : ' is-zero') + '" title="' + esc(x.name + ' · ' + x.uv + ' 人打开过 · 共 ' + x.pv + ' 次打开') + '">' +
+        '<div class="vtool__h"><b>' + esc(x.name) + '</b><span>打开 ' + x.pv + ' 次</span></div>' +
+        '<div class="vtool__n"><b>' + x.uv + '</b><em>人</em><span>打开过</span></div>' +
+        '<span class="vtool__bar"><i style="width:' + w + '%"></i></span>' +
+      '</div>';
+    }).join('');
+    var toolsCard = '<div class="vcard">' +
+      '<div class="vcard__h"><b>工具页 · 每个工具各有多少人打开</b>' +
+        '<span>「人」= 这段时间里打开过它的访客数（同一人只算 1 个）·「打开次数」= 一共打开几次' +
+        (toolAllZero ? ' · 工具页从 v223 才开始统计，现在还没有记录' : '') + '</span></div>' +
+      '<div class="vtools">' + toolTiles + '</div>' +
+      (toolAllZero ? '' : '<div class="vlegend">近 ' + win + ' 天合计：工具页被打开 ' + toolPvSum + ' 次 · 用过工具 ' + toolUvSum + ' 人次</div>') +
+    '</div>';
+
+    /* ---------- 来源走势：每天「直接打开 vs 外站」（v223） ---------- */
+    var maxDi = 1, hasSrcTrend = false;
+    for (i = 0; i < days.length; i++) {
+      var dT = (days[i].di || 0) + (days[i].ex || 0);
+      if (dT > maxDi) maxDi = dT;
+      if (dT > 0) hasSrcTrend = true;
+    }
+    var srcStep = days.length > 10 ? 5 : 1;
+    var srcBars = days.map(function (d, idx) {
+      var diV = d.di || 0, exV = d.ex || 0;
+      var hDi = diV ? (diV / maxDi * 100) : 0;
+      var hEx = exV ? (exV / maxDi * 100) : 0;
+      var tip = d.d + ' · 直接打开/站内跳转 ' + diV + ' 次 · 外站来源 ' + exV + ' 次';
+      return '<span class="vbar" title="' + esc(tip) + '">' +
+        '<span class="vbar__col">' +
+          '<i class="vbar__di" style="height:' + hDi.toFixed(1) + '%"></i>' +
+          '<i class="vbar__ex" style="height:' + hEx.toFixed(1) + '%;bottom:' + hDi.toFixed(1) + '%"></i>' +
+        '</span>' +
+        '<em>' + ((idx % srcStep === 0 || idx === days.length - 1) ? esc(d.d.slice(5).replace('-', '/')) : '') + '</em></span>';
+    }).join('');
+    var diSum = j.directPv || 0;
+    var exSum = totalPv - diSum;
+    if (exSum < 0) exSum = 0;
+    var srcCard = '<div class="vcard">' +
+      '<div class="vcard__h"><b>每天从哪儿来 · 直接打开 vs 外站</b>' +
+        '<span>浅色 = 自己输网址、书签或在本站里点来点去；深色 = 从别的网站（百度 / 谷歌 / 知乎…）点进来</span></div>' +
+      (hasSrcTrend
+        ? '<div class="vchart' + (days.length > 10 ? ' vchart--sparse' : '') + '">' + srcBars + '</div>' +
+          '<div class="vlegend"><i class="is-p"></i> 直接打开 / 站内跳转 ' + diSum + ' 次（' + visitPct(diSum, totalPv) + '）' +
+            '<i class="is-u"></i> 外站来源 ' + exSum + ' 次（' + visitPct(exSum, totalPv) + '）</div>'
+        : '<p class="admin-empty">这段时间还没有来源记录。</p>') +
+    '</div>';
+
     var maxH = 1;
     for (i = 0; i < 24; i++) if ((hours[i] || 0) > maxH) maxH = hours[i];
     var hSum = 0;
@@ -4651,11 +4727,13 @@
         '<div class="vchart' + (days.length > 10 ? ' vchart--sparse' : '') + '">' + bars + '</div>' +
         '<div class="vlegend"><i class="is-p"></i> PV 打开次数 <i class="is-u"></i> UV 访客人数</div>' +
       '</div>' +
+      srcCard +
       '<div class="vgrid">' +
         barList('热门页面 · 哪几页看得最多', '', pageRows) +
         barList('从哪儿来的 · 来源', '', refRows) +
         barList('用什么设备 · 按打开次数', '', devRows) +
       '</div>' +
+      toolsCard +
       '<div class="vgrid vgrid--2">' +
         '<div class="vlist"><h3>时段分布 · 一天里什么时候人多</h3>' +
           '<p class="vlist__note">近 ' + win + ' 天累计 · 底下数字是钟点（0、3、6… 点）</p>' +
@@ -4674,7 +4752,9 @@
 
     var foot = '<p class="vfoot"><b>怎么看：</b>PV = 页面被打开了多少次（同一个人反复打开都算）；' +
       'UV = 访客人数（同一个浏览器一天只算 1 个）；「只来过 1 天 / 来过 ≥2 天」按这段时间里出现过几天来分；' +
-      '「时段 / 星期」是把这段时间的打开次数按钟点和星期几加起来。</p>';
+      '「时段 / 星期」是把这段时间的打开次数按钟点和星期几加起来；' +
+      '「工具页」的人数 = 这段时间打开过那个工具的人数（同一人只算 1 个，从 v223 开始记）；' +
+      '「每天从哪儿来」里浅色是直接打开 / 站内跳转，深色是从外站（搜索引擎、社交平台等）点进来的。</p>';
 
     return todayBlock + winBlock + foot;
   }
