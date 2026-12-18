@@ -17,7 +17,7 @@
     p = null;
     try { var c = JSON.parse(localStorage.getItem('xingyu.config.v1') || 'null'); if (c && OK(c.themeDefault)) p = c.themeDefault; } catch (e) {}
   }
-  if (!OK(p)) p = 'dark';
+  if (!OK(p)) p = 'light';   /* 跟站点默认主题一致（site.json themeDefault） */
   var t = res(p);
   document.documentElement.setAttribute('data-xy-theme', t);
   /* 主站选了「跟随系统」时，系统换深浅这里也跟着变 */

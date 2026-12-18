@@ -16,7 +16,7 @@
     p = null;
     try { var c = JSON.parse(localStorage.getItem('xingyu.config.v1') || 'null'); if (c && OK(c.themeDefault)) p = c.themeDefault; } catch (e) {}
   }
-  if (!OK(p)) p = 'dark';
+  if (!OK(p)) p = 'light';   /* 跟站点默认主题一致（site.json themeDefault） */
   var t = res(p);
   document.documentElement.setAttribute('data-theme', t);
   document.documentElement.setAttribute('data-xy-theme', t);
@@ -3679,16 +3679,20 @@ details.danger-zone .warn-box{ margin:8px 0 12px; padding:10px 12px; border-radi
   var navThemeBtn = document.getElementById('navThemeBtn');
   var mql = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
   function systemPref(){ return (mql && mql.matches) ? 'dark' : 'light'; }
-  var themeIntent = 'auto';
+  var themeIntent = 'light';
   function applyTheme(t){
+    if(t!=='light' && t!=='dark' && t!=='auto') t = 'light';
     themeIntent = t;
     var actual = (t==='auto') ? systemPref() : t;
+    /* data-theme 给页面自己的 token 用；data-xy-theme 给 _shell.css 选底色/侧栏（--xy-*）。
+       只改前者会在切主题后变成「浅色卡片 + 深色底」的混搭，两个必须一起写。 */
     root.setAttribute('data-theme', actual);
+    root.setAttribute('data-xy-theme', actual);
     if(themeSeg){ themeSeg.querySelectorAll('button').forEach(function(b){ b.classList.toggle('active', b.dataset.themeVal===t); }); }
     if(navThemeBtn){ var lbl = navThemeBtn.querySelector('span'); if(lbl) lbl.textContent = (t==='auto'?'跟随系统':(t==='dark'?'深色模式':'浅色模式')); }
-    try{ localStorage.setItem('ui_theme', t); }catch(e){}
+    try{ localStorage.setItem('xingyu.theme.v1', t); localStorage.setItem('ui_theme', t); }catch(e){}
   }
-  var savedTheme = 'auto'; try{ savedTheme = localStorage.getItem('xingyu.theme.v1') || localStorage.getItem('ui_theme') || 'auto'; }catch(e){}
+  var savedTheme = 'light'; try{ savedTheme = localStorage.getItem('xingyu.theme.v1') || localStorage.getItem('ui_theme') || 'light'; }catch(e){}
   applyTheme(savedTheme);
   function cycleTheme(){
     var order=['light','dark','auto'];

@@ -19,7 +19,7 @@
     p = null;
     try { var c = JSON.parse(localStorage.getItem('xingyu.config.v1') || 'null'); if (c && OK(c.themeDefault)) p = c.themeDefault; } catch (e) {}
   }
-  if (!OK(p)) p = 'dark';
+  if (!OK(p)) p = 'light';   /* 跟站点默认主题一致（site.json themeDefault） */
   var t = res(p);
   document.documentElement.setAttribute('data-theme', t);
   document.documentElement.setAttribute('data-xy-theme', t);
