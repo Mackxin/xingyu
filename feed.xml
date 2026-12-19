@@ -5,9 +5,19 @@
     <link>https://mackxin.github.io/xingyu/</link>
     <description>壹号为栈，随处可归 —— 每天一小条，记录遇见的工具、灵感与小发现，也写点长一点的文章。</description>
     <language>zh-cn</language>
-    <lastBuildDate>Wed, 16 Dec 2026 09:00:00 GMT</lastBuildDate>
+    <lastBuildDate>Sat, 19 Dec 2026 09:00:00 GMT</lastBuildDate>
     <generator>YIHAOZHAN gen-feed</generator>
     <atom:link href="https://mackxin.github.io/xingyu/feed.xml" rel="self" type="application/rss+xml" />
+  <item>
+    <title>蚂蚁数科大模型服务平台</title>
+    <link>https://maas.antdigital.com/invite/M29A4FVT</link>
+    <guid isPermaLink="true">https://maas.antdigital.com/invite/M29A4FVT</guid>
+    <pubDate>Sat, 19 Dec 2026 09:00:00 GMT</pubDate>
+    <description>邀请好友或被好友邀请再送2000Credits
+支持国产大模型，模型也非常全，图像、视频、文本、语音全部都支持
+邀请获得的2000Credits，仅限30天内使用</description>
+    <category>限时活动</category>
+  </item>
   <item>
     <title>Wokwi</title>
     <link>https://wokwi.com/</link>
@@ -199,17 +209,6 @@ AI 驱动，助你脱颖而出，拿下理想 Offer</description>
 直接练商务会议、客户沟通、面试场景，比如&quot;如何拒绝不合理需求&quot;&quot;如何做项目汇报&quot;</description>
     <category>英语</category>
     <category>学习</category>
-  </item>
-  <item>
-    <title>Mirra</title>
-    <link>https://mirra.qust.me/</link>
-    <guid isPermaLink="true">https://mirra.qust.me/</guid>
-    <pubDate>Thu, 03 Dec 2026 09:00:00 GMT</pubDate>
-    <description>你的 Mac，就在 Android 上
-Mac 端零安装，开启自带共享即连
-随屏生成专属桌面，无黑边，最高 60 帧</description>
-    <category>mac</category>
-    <category>软件</category>
   </item>
   </channel>
 </rss>
