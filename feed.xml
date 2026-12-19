@@ -9,14 +9,23 @@
     <generator>YIHAOZHAN gen-feed</generator>
     <atom:link href="https://mackxin.github.io/xingyu/feed.xml" rel="self" type="application/rss+xml" />
   <item>
+    <title>sky-tv</title>
+    <link>https://github.com/sky22333/sky-tv/</link>
+    <guid isPermaLink="true">https://github.com/sky22333/sky-tv/</guid>
+    <pubDate>Sat, 19 Dec 2026 09:00:00 GMT</pubDate>
+    <description>一个现代化的跨平台视频播放器空壳应用
+支持导入用户自己的影视源和 IPTV 直播源
+用于搜索、分类、播放、收藏和继续观看</description>
+    <category>软件</category>
+  </item>
+  <item>
     <title>蚂蚁数科大模型服务平台</title>
     <link>https://maas.antdigital.com/invite/M29A4FVT</link>
     <guid isPermaLink="true">https://maas.antdigital.com/invite/M29A4FVT</guid>
     <pubDate>Sat, 19 Dec 2026 09:00:00 GMT</pubDate>
     <description>邀请好友或被好友邀请再送2000Credits
 支持国产大模型，模型也非常全，图像、视频、文本、语音全部都支持
-邀请获得的2000Credits，仅限30天内使用
-点击链接即可被邀请，或者输入邀请码：M29A4FVT</description>
+邀请获得的2000Credits，仅限30天内使用</description>
     <category>限时活动</category>
   </item>
   <item>
@@ -199,17 +208,6 @@ AI 驱动，助你脱颖而出，拿下理想 Offer</description>
     <description>免费网盘资源搜索引擎
 搜索百度网盘、夸克网盘等多种网盘资源，一键获取资源链接</description>
     <category>网盘</category>
-  </item>
-  <item>
-    <title>Fluency-Reps</title>
-    <link>https://lianxi.site/</link>
-    <guid isPermaLink="true">https://lianxi.site/</guid>
-    <pubDate>Fri, 04 Dec 2026 09:00:00 GMT</pubDate>
-    <description>一个专注英语口语练习工具，通过AI驱动的高频重复练习，让你快速开口流利
-5分钟完成一套练习，记录每日进度，适合通勤路上偷学
-直接练商务会议、客户沟通、面试场景，比如&quot;如何拒绝不合理需求&quot;&quot;如何做项目汇报&quot;</description>
-    <category>英语</category>
-    <category>学习</category>
   </item>
   </channel>
 </rss>
