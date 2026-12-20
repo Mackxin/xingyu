@@ -5,9 +5,32 @@
     <link>https://mackxin.github.io/xingyu/</link>
     <description>壹号为栈，随处可归 —— 每天一小条，记录遇见的工具、灵感与小发现，也写点长一点的文章。</description>
     <language>zh-cn</language>
-    <lastBuildDate>Sat, 19 Dec 2026 09:00:00 GMT</lastBuildDate>
+    <lastBuildDate>Sun, 20 Dec 2026 09:00:00 GMT</lastBuildDate>
     <generator>YIHAOZHAN gen-feed</generator>
     <atom:link href="https://mackxin.github.io/xingyu/feed.xml" rel="self" type="application/rss+xml" />
+  <item>
+    <title>Voltip</title>
+    <link>https://voltip.firlab.app/zh/</link>
+    <guid isPermaLink="true">https://voltip.firlab.app/zh/</guid>
+    <pubDate>Sun, 20 Dec 2026 09:00:00 GMT</pubDate>
+    <description>开源的语音输入工具，文字出现在任意应用的光标处
+识别可以用本机模型离线完成，也可以交给内置服务或你自己的服务商
+AI 润色按你选择的预设整理措辞
+支持Windows、macOS、Linux 和 Android</description>
+    <category>语音</category>
+    <category>工具</category>
+  </item>
+  <item>
+    <title>vivyTV</title>
+    <link>https://vivyv.com/</link>
+    <guid isPermaLink="true">https://vivyv.com/</guid>
+    <pubDate>Sun, 20 Dec 2026 09:00:00 GMT</pubDate>
+    <description>在线看动漫网站，收录热门新番、经典动画及剧场版
+支持搜索和按类型、年份、评分、连载状态进行筛选，还提供新番时间表和排行榜
+支持多个播放源切换、倍速播放以及弹幕开关，整体界面看着还是比较舒服的
+视频加载速度也很快，动漫追番爱好者可以体验一下，免费观看，无需注册</description>
+    <category>动漫</category>
+  </item>
   <item>
     <title>sky-tv</title>
     <link>https://github.com/sky22333/sky-tv/</link>
@@ -189,26 +212,6 @@ AI 驱动，助你脱颖而出，拿下理想 Offer</description>
 设置自动计划、管理备份加密，把设备备份保存在你自己的 Linux 主机或 NAS 上</description>
     <category>ios</category>
     <category>备份</category>
-  </item>
-  <item>
-    <title>Videodl</title>
-    <link>https://github.com/CharlesPikachu/videodl</link>
-    <guid isPermaLink="true">https://github.com/CharlesPikachu/videodl</guid>
-    <pubDate>Fri, 04 Dec 2026 09:00:00 GMT</pubDate>
-    <description>一款高清无水印视频下载器，支持海量平台
-一键下载抖音、B站、YouTube 等平台视频
-高度可配置，自定义下载路径、线程数、代理等</description>
-    <category>下载</category>
-    <category>视频</category>
-  </item>
-  <item>
-    <title>小酷盘</title>
-    <link>https://xiaokupan.com/</link>
-    <guid isPermaLink="true">https://xiaokupan.com/</guid>
-    <pubDate>Fri, 04 Dec 2026 09:00:00 GMT</pubDate>
-    <description>免费网盘资源搜索引擎
-搜索百度网盘、夸克网盘等多种网盘资源，一键获取资源链接</description>
-    <category>网盘</category>
   </item>
   </channel>
 </rss>
