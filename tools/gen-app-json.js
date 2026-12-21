@@ -238,6 +238,29 @@ function buildRaw(src) {
       saved: cfg.showTopSaved !== false,
       theme: cfg.showTopTheme !== false
     },
+    /* 分享页顶部广告条（站点 v225 `site.ad`）：App 2.9.28 起原生画同一条。
+       图走主域 ASSET_BASE（跟收款码一个道理，国内比 Pages 好打开）；
+       后台还没发过 ad 的老配置 → on:false，App 不画。 */
+    ad: (function () {
+      const a = (cfg && cfg.ad) || {};
+      const on = a.on === true;
+      const im = String(a.img || '').trim();
+      let img = '';
+      if (on && im) {
+        if (/^data:/i.test(im)) img = im.length <= 150000 ? im : '';
+        else if (/^https?:/i.test(im)) img = im;
+        else img = ASSET_BASE + im.replace(/^\.?\//, '');
+      }
+      const link = String(a.link || '').trim();
+      return {
+        on: on,
+        label: String(a.label || '').trim() || '广告',
+        title: String(a.title || '').trim(),
+        desc: String(a.desc || '').trim(),
+        img: img,
+        link: /^(javascript|data|vbscript|file):/i.test(link) ? '' : absUrl(link)
+      };
+    })(),
     cats: src.cats || [],
     feed: src.feed || [],
     posts: src.posts || []
@@ -527,7 +550,18 @@ function fromPlain() {
     title: String(f.title || ''),
     url: absUrl(f.url),
     desc: String(f.desc || ''),
-    tags: Array.isArray(f.tags) ? f.tags.map(String) : []
+    tags: Array.isArray(f.tags) ? f.tags.map(String) : [],
+    /* v225 卡片图片 / v226 置顶：只带有的，省体积（757 条不用每条写空串） */
+    ...(f.pin === true ? { pin: true } : {}),
+    ...(function () {
+      const im = String(f.img || '').trim();
+      if (!im) return {};
+      if (!/^(data:image\/|https?:\/\/|assets\/|\/|\.\/)/i.test(im)) return {};
+      const src = /^data:/i.test(im)
+        ? (im.length <= 150000 ? im : '')
+        : (/^https?:/i.test(im) ? im : ASSET_BASE + im.replace(/^\.?\//, ''));
+      return src ? { img: src } : {};
+    })()
   }));
 
   /* 草稿只在后台可见 —— 在这里就滤掉，App 拿到的就是「读者能看到的那些」。
@@ -586,6 +620,8 @@ function fromPlain() {
     about: raw.about || null,
     /* 阅读偏好（后台「阅读体验」）：App 拿它当默认值，用户在自己手机上改过就听用户的 */
     read: raw.read || null,
+    /* 分享页顶部广告条（没有 / 关了也一样给对象，on:false 就不画） */
+    ad: raw.ad || null,
     /* 设置页里的两份说明书：版本更新说明 + 使用手册 */
     changelog: readChangelog(),
     help: readHelp(),
