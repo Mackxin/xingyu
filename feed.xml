@@ -5,9 +5,19 @@
     <link>https://mackxin.github.io/xingyu/</link>
     <description>壹号为栈，随处可归 —— 每天一小条，记录遇见的工具、灵感与小发现，也写点长一点的文章。</description>
     <language>zh-cn</language>
-    <lastBuildDate>Sun, 20 Dec 2026 09:00:00 GMT</lastBuildDate>
+    <lastBuildDate>Mon, 21 Dec 2026 09:00:00 GMT</lastBuildDate>
     <generator>YIHAOZHAN gen-feed</generator>
     <atom:link href="https://mackxin.github.io/xingyu/feed.xml" rel="self" type="application/rss+xml" />
+  <item>
+    <title>FrameCut</title>
+    <link>https://github.com/lidedongsn/frame-cut</link>
+    <guid isPermaLink="true">https://github.com/lidedongsn/frame-cut</guid>
+    <pubDate>Mon, 21 Dec 2026 09:00:00 GMT</pubDate>
+    <description>为 Apple 芯片 Mac 打造的 vlog 剪辑软件
+免费 · 无水印 · 全部本地运行 · 安装包不到 3 MB</description>
+    <category>软件</category>
+    <category>mac</category>
+  </item>
   <item>
     <title>Voltip</title>
     <link>https://voltip.firlab.app/zh/</link>
@@ -202,16 +212,6 @@ AI 驱动，助你脱颖而出，拿下理想 Offer</description>
 也支持共享窗口、图片与摄像头</description>
     <category>工具</category>
     <category>扩展</category>
-  </item>
-  <item>
-    <title>iOS Backup</title>
-    <link>https://iosbackup.isw.app/zh-cn/</link>
-    <guid isPermaLink="true">https://iosbackup.isw.app/zh-cn/</guid>
-    <pubDate>Mon, 07 Dec 2026 09:00:00 GMT</pubDate>
-    <description>回到家连上 Wi-Fi，就自动备份你的 iPhone 和 iPad
-设置自动计划、管理备份加密，把设备备份保存在你自己的 Linux 主机或 NAS 上</description>
-    <category>ios</category>
-    <category>备份</category>
   </item>
   </channel>
 </rss>
