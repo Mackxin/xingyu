@@ -1251,22 +1251,65 @@
     return /^https?:\/\//i.test(s);
   }
 
+  /* 分享图片（v225）：上传的 data URL / http(s) 网址 / 站内相对路径（assets/feed/…） */
+  function feedImgOk(u) {
+    var s = String(u == null ? '' : u).trim();
+    return /^(data:image\/|https?:\/\/|assets\/|\/|\.\/)/i.test(s);
+  }
+
   function feedCardHtml(f) {
     var url = String(f.url == null ? '' : f.url);
     var ok = feedUrlOk(url);
     var isHash = ok && url.charAt(0) === '#';
-    var inner =
+    var img = feedImgOk(f.img) ? String(f.img).trim() : '';
+    var body =
       '<span class="feed-card__body">' +
+        (f.pin ? '<span class="feed-card__pin">📌 置顶</span>' : '') +
         '<span class="feed-card__title">' + esc(f.title) + (ok && !isHash ? ' ' + I.out : '') + '</span>' +
         '<p class="feed-card__desc">' + esc(f.desc) + '</p>' +
         '<span class="feed-card__tags">' + (f.tags || []).map(function (t) {
           return '<span class="tag" data-tag="' + esc(t) + '">#' + esc(t) + '</span>';
         }).join('') + '</span>' +
       '</span>';
+    /* v225：卡片缩略图在右（窄屏自动缩到 76px）；没图时和以前一模一样 */
+    var inner = body + (img
+      ? '<img class="feed-card__thumb" src="' + esc(img) + '" alt="" loading="lazy" decoding="async" />'
+      : '');
+    var cls = 'feed-card' + (img ? ' feed-card--img' : '') + (f.pin ? ' is-pinned' : '');
     /* 没有可用的链接就渲染成不可点的卡片（外观不变，只是不跳转） */
-    if (!ok) return '<div class="feed-card feed-card--nolink">' + inner + '</div>';
-    return '<a class="feed-card" href="' + hrefOf(url) + '"' + (isHash ? '' : ' target="_blank" rel="noopener"') + '>' +
+    if (!ok) return '<div class="' + cls + ' feed-card--nolink">' + inner + '</div>';
+    return '<a class="' + cls + '" href="' + hrefOf(url) + '"' + (isHash ? '' : ' target="_blank" rel="noopener"') + '>' +
       inner + '</a>';
+  }
+
+  /* 分享页顶部广告条（v225）：后台「广告」里配的一条图 + 文案 + 链接；关着或没内容就不渲染 */
+  function adCfgOf() {
+    if (window.XYStore && window.XYStore.ad) return window.XYStore.ad() || {};
+    return (window.XY_CONFIG && window.XY_CONFIG.ad) || {};
+  }
+  function adBarHtml() {
+    var a = adCfgOf();
+    if (!a || !a.on) return '';
+    var img = feedImgOk(a.img) ? String(a.img).trim() : '';
+    var title = String(a.title || '').trim();
+    var desc = String(a.desc || '').trim();
+    if (!img && !title && !desc) return '';
+    var link = feedUrlOk(a.link) ? String(a.link).trim() : '';
+    var label = String(a.label || '广告').trim() || '广告';
+    var isHash = link && link.charAt(0) === '#';
+    var inner =
+      (img ? '<img class="adbar__img" src="' + esc(img) + '" alt="' + esc(title || label) + '" loading="lazy" decoding="async" />' : '') +
+      '<span class="adbar__body">' +
+        '<span class="adbar__k">' + esc(label) + '</span>' +
+        (title ? '<strong class="adbar__title">' + esc(title) + '</strong>' : '') +
+        (desc ? '<span class="adbar__desc">' + esc(desc) + '</span>' : '') +
+      '</span>' +
+      (link ? '<span class="adbar__cta">去看看 ' + I.arrow + '</span>' : '');
+    return '<div class="adbar" role="complementary" aria-label="' + esc(label) + '">' +
+      (link
+        ? '<a class="adbar__card" href="' + hrefOf(link) + '"' + (isHash ? '' : ' target="_blank" rel="noopener"') + '>' + inner + '</a>'
+        : '<div class="adbar__card">' + inner + '</div>') +
+      '</div>';
   }
 
   /* 标签筛选栏（分享页 / 文章列表共用一套）
@@ -1389,12 +1432,25 @@
       '<div class="head-stat"><b>' + Math.max(0, tags.length - 1) + '</b><span>个标签</span></div>' +
       '</div>';
 
-    /* 按日期分组：同一天的内容并排成一行 */
+    /* 按日期分组：同一天的内容并排成一行
+       v225：置顶的条目单独提到最前面一组（不重复出现在日期组里） */
+    var pinned = items.filter(function (f) { return !!f.pin; });
+    var normal = items.filter(function (f) { return !f.pin; });
     var order = [], byDate = {};
-    items.forEach(function (f) {
+    normal.forEach(function (f) {
       if (!byDate[f.date]) { byDate[f.date] = []; order.push(f.date); }
       byDate[f.date].push(f);
     });
+
+    var pinHtml = pinned.length
+      ? '<div class="tl-group tl-group--pinned">' +
+          '<div class="tl-date tl-date--pin">' +
+            '<span class="tl-date__day">📌 置顶</span>' +
+            '<span class="tl-date__n">' + pinned.length + ' 条</span>' +
+          '</div>' +
+          '<div class="tl-cards">' + pinned.map(feedCardHtml).join('') + '</div>' +
+        '</div>'
+      : '';
 
     var html = order.map(function (date) {
       var list = byDate[date];
@@ -1423,7 +1479,8 @@
       '</div>' +
       otd +
       tagBar +
-      '<div class="timeline">' + (items.length ? html : emptyHtml('🪶', '这个标签下还没有内容', '换个标签看看吧。')) + '</div>' +
+      adBarHtml() +
+      '<div class="timeline">' + (items.length ? pinHtml + html : emptyHtml('🪶', '这个标签下还没有内容', '换个标签看看吧。')) + '</div>' +
       '</section>';
   }
 

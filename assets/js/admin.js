@@ -28,6 +28,8 @@
       hint: '自建访客统计：每日 PV/UV、热门页面、来源、设备档（独立密码锁着，不是后台口令）' },
     { id: 'home',     label: '首页内容', icon: '🏠',
       hint: '标语、统计、入口卡、今日精选、关于页、赞助位' },
+    { id: 'ad',       label: '广告',     icon: '📣',
+      hint: '分享页顶部那条广告横幅：一张图 + 文案 + 跳转链接，可随时开关' },
     { id: 'look',     label: '主题',     icon: '🎨',
       hint: '配色、极光强度、圆角、密度、正文字号行高' },
     { id: 'site',     label: '站点信息', icon: '🌌',
@@ -43,7 +45,7 @@
   /* 按「内容 / 外观 / 系统」分组 —— 跟改东西时的想法走，不是按代码顺序 */
   var TAB_GROUPS = [
     { name: '内容', ids: ['sites', 'feed', 'posts', 'dupes'] },
-    { name: '外观', ids: ['home', 'look', 'site', 'links'] },
+    { name: '外观', ids: ['home', 'ad', 'look', 'site', 'links'] },
     { name: '系统', ids: ['backup', 'visit', 'security', 'guide'] }
   ];
   function tabMeta(id) {
@@ -363,6 +365,7 @@
 
   function panelHtml() {
     if (tab === 'home') return homePanel();
+    if (tab === 'ad') return adPanel();
     if (tab === 'look') return lookPanel();
     if (tab === 'feed') return feedPanel();
     if (tab === 'posts') return postsPanel();
@@ -1460,7 +1463,9 @@
     return '<div class="post-admin-row" data-fidx="' + i + '">' +
         '<div class="post-admin-row__main">' +
           '<div class="post-admin-row__title">' +
+            (f.pin ? '<span class="post-admin-row__badge post-admin-row__badge--pin">📌 置顶</span>' : '') +
             '<span>' + esc(f.title) + '</span>' +
+            (f.img ? '<span class="post-admin-row__badge post-admin-row__badge--pic">🖼 有图</span>' : '') +
             (inner ? '<span class="post-admin-row__badge">站内</span>' : '') +
           '</div>' +
           '<div class="post-admin-row__meta">' + esc(f.date || '未标日期') +
@@ -1469,6 +1474,7 @@
           '</div>' +
         '</div>' +
         '<div class="post-admin-row__ops">' +
+          '<button type="button" data-feed-op="pin">' + (f.pin ? '取消置顶' : '📌 置顶') + '</button>' +
           '<button type="button" data-feed-op="edit">编辑</button>' +
           '<button type="button" data-feed-op="view">查看</button>' +
           '<button type="button" data-feed-op="del" class="is-danger">删除</button>' +
@@ -1499,18 +1505,22 @@
   }
 
   /* 预览用的是一张真卡片（和前台同一套 .feed-card 样式，只是换成 div 防止误点跳走） */
+  function feedAdminImgOk(u) { return /^(data:image\/|https?:\/\/|assets\/|\/|\.\/)/i.test(String(u || '').trim()); }
   function feedPreviewHtml(f) {
     var inner = String(f.url || '').charAt(0) === '#';
+    var img = feedAdminImgOk(f.img) ? String(f.img).trim() : '';
     var tags = (f.tags || []).map(function (t) {
       return '<span class="tag">#' + esc(t) + '</span>';
     }).join('');
-    return '<div class="feed-card">' +
+    return '<div class="feed-card' + (img ? ' feed-card--img' : '') + (f.pin ? ' is-pinned' : '') + '">' +
         '<span class="feed-card__body">' +
+          (f.pin ? '<span class="feed-card__pin">📌 置顶</span>' : '') +
           '<span class="feed-card__title">' + esc(f.title || '标题会显示在这里') +
             (inner || !f.url ? '' : ' ↗') + '</span>' +
           '<p class="feed-card__desc">' + esc(f.desc || '描述会显示在这里，写一两句就够了。') + '</p>' +
           '<span class="feed-card__tags">' + tags + '</span>' +
         '</span>' +
+        (img ? '<img class="feed-card__thumb" src="' + esc(img) + '" alt="" />' : '') +
       '</div>';
   }
 
@@ -1518,6 +1528,8 @@
      v129 起就长在那一行里面 —— 就地展开、就地收起。 */
   function feedFormHtml(f, isNew) {
     if (!f) f = { date: todayStr(), title: '', url: '', desc: '', tags: [] };
+    var fImg = String(f.img || '');
+    var fImgData = fImg.indexOf('data:') === 0;
     return '<div class="feed-form">' +
         '<div class="feed-form__head">' +
           '<b>' + (isNew ? '＋ 新增分享' : '✎ 正在编辑') + '</b>' +
@@ -1542,6 +1554,27 @@
               '<label class="admin-field"><span class="admin-field__label">标签<em>逗号分隔</em></span>' +
                 '<input type="text" data-ff="tags" value="' + esc((f.tags || []).join(', ')) +
                   '" placeholder="工具, 设计" /></label>' +
+              '<label class="sn-check feed-pincheck"><input type="checkbox" data-ff="pin"' +
+                (f.pin ? ' checked' : '') + ' /><span>📌 置顶 <em>排在分享页最前面，不受日期限制</em></span></label>' +
+            '</div>' +
+          '</div>' +
+          /* v225：卡片缩略图（可选）。上传的图压到 720px 内，或直接填图片网址 */
+          '<div class="admin-sub">卡片图片<em>可选：有图时分享卡片右侧多一张 96×96 缩略图；没图保持原样</em></div>' +
+          '<div class="feed-imgpick">' +
+            '<div class="feed-imgpick__prev" id="feedImgPrev">' +
+              (feedAdminImgOk(fImg) ? '<img src="' + esc(fImg) + '" alt="" />' : '<span>无图</span>') +
+            '</div>' +
+            '<div class="feed-imgpick__body">' +
+              '<div class="feed-imgpick__ops">' +
+                '<button class="btn btn--ghost btn--mini" type="button" data-ff-pick="img">📁 上传图片</button>' +
+                '<button class="btn btn--ghost btn--mini" type="button" data-ff-clear="img"' +
+                  (fImg ? '' : ' disabled') + '>↺ 清除图片</button>' +
+              '</div>' +
+              '<input type="hidden" data-ff="img" value="' + esc(fImg) + '" />' +
+              '<input type="text" class="feed-imgpick__url" data-ff-url="img" value="' +
+                (fImgData ? '' : esc(fImg)) + '" spellcheck="false" placeholder="' +
+                (fImgData ? '当前用的是上传的图片（粘图片网址可替换）' : '图片网址 https://… 或点上面上传（可选）') + '" />' +
+              '<input type="file" accept="image/*" hidden data-ff-file="img" />' +
             '</div>' +
           '</div>' +
           '<div class="post-editor__bar">' +
@@ -1591,13 +1624,18 @@
     var tags = g('tags').split(/[,，、;；\s]+/)
       .map(function (t) { return t.trim().replace(/^#/, ''); })
       .filter(Boolean);
-    return {
+    var pinEl = body.querySelector('[data-ff="pin"]');
+    var out = {
       date: g('date') || todayStr(),
       title: g('title').trim(),
       url: g('url').trim(),
       desc: g('desc').trim(),
       tags: tags.filter(function (t, i, a) { return a.indexOf(t) === i; }).slice(0, 6)
     };
+    if (pinEl && pinEl.checked) out.pin = true;
+    var img = g('img').trim();
+    if (img) out.img = img;
+    return out;
   }
 
   function saveFeed(root, body) {
@@ -1665,6 +1703,15 @@
       var op = btn.getAttribute('data-feed-op');
       if (idx < 0) return;
 
+      if (op === 'pin') {
+        var list = Store.feedAll();
+        if (!list[idx]) return;
+        if (list[idx].pin) delete list[idx].pin; else list[idx].pin = true;
+        Store.setFeed(list);
+        toast(list[idx].pin ? '已置顶 📌 分享页最前面就是它' : '已取消置顶');
+        refreshBody(root);
+        return;
+      }
       if (op === 'edit') {
         feedEditing = { idx: idx, isNew: false };
         refreshBody(root);
@@ -1703,6 +1750,45 @@
     body.querySelectorAll('[data-ff]').forEach(function (el) {
       el.addEventListener('input', repaint);
       el.addEventListener('change', repaint);
+    });
+
+    /* v225：卡片图片 —— 上传（压到 720px）/ 填网址 / 清除。实际值在隐藏的 data-ff="img" 里 */
+    var ffImg = body.querySelector('[data-ff="img"]');
+    var ffImgUrl = body.querySelector('[data-ff-url="img"]');
+    var ffImgFile = body.querySelector('[data-ff-file="img"]');
+    var ffImgPrev = body.querySelector('#feedImgPrev');
+    var ffImgClear = body.querySelector('[data-ff-clear="img"]');
+    var ffImgPick = body.querySelector('[data-ff-pick="img"]');
+    function paintFeedImg() {
+      var v = ffImg ? ffImg.value : '';
+      if (ffImgPrev) ffImgPrev.innerHTML = feedAdminImgOk(v)
+        ? '<img src="' + esc(v) + '" alt="" />' : '<span>无图</span>';
+      if (ffImgClear) ffImgClear.disabled = !v;
+    }
+    if (ffImgPick && ffImgFile) ffImgPick.addEventListener('click', function () { ffImgFile.click(); });
+    if (ffImgFile) ffImgFile.addEventListener('change', function () {
+      var file = ffImgFile.files && ffImgFile.files[0];
+      if (!file) return;
+      if (file.size > 8 * 1024 * 1024) { toast('图片超过 8MB，换一张小一点的吧'); ffImgFile.value = ''; return; }
+      shrinkImage(file, function (dataUrl) {
+        if (!dataUrl || !ffImg) return;
+        ffImg.value = dataUrl;
+        if (ffImgUrl) { ffImgUrl.value = ''; ffImgUrl.placeholder = '当前用的是上传的图片（粘图片网址可替换）'; }
+        paintFeedImg();
+        repaint();
+      }, 720);
+      ffImgFile.value = '';
+    });
+    if (ffImgUrl && ffImg) ffImgUrl.addEventListener('input', function () {
+      ffImg.value = ffImgUrl.value.trim();
+      paintFeedImg();
+      repaint();
+    });
+    if (ffImgClear && ffImg) ffImgClear.addEventListener('click', function () {
+      ffImg.value = '';
+      if (ffImgUrl) { ffImgUrl.value = ''; ffImgUrl.placeholder = '图片网址 https://… 或点上面上传（可选）'; }
+      paintFeedImg();
+      repaint();
     });
 
     saveBtn.addEventListener('click', function () { saveFeed(root, body); });
@@ -2567,6 +2653,97 @@
       '</div>';
   }
 
+  /* ======================= 广告（分享页顶部横幅，v225） ======================= */
+  /* 前台渲染是 app.js 的 adBarHtml()，这里只用同一套 .adbar 类画个预览。
+     数据存在顶层 site.ad（{ on, label, title, desc, img, link }），跟外观设置一起发布。 */
+  function adPreviewHtml(a) {
+    a = a || {};
+    var img = feedAdminImgOk(a.img) ? String(a.img).trim() : '';
+    if (!a.on) {
+      return '<div class="ad-preview__off">开关关着 —— 分享页里不会显示这条广告。</div>';
+    }
+    var title = String(a.title || '').trim(), desc = String(a.desc || '').trim();
+    if (!img && !title && !desc) {
+      return '<div class="ad-preview__off">还没有内容 —— 至少填个标题或传张图。</div>';
+    }
+    return '<div class="adbar"><div class="adbar__card adbar__card--demo">' +
+        (img ? '<img class="adbar__img" src="' + esc(img) + '" alt="" />' : '') +
+        '<span class="adbar__body">' +
+          '<span class="adbar__k">' + esc(String(a.label || '广告').trim() || '广告') + '</span>' +
+          (title ? '<strong class="adbar__title">' + esc(title) + '</strong>' : '') +
+          (desc ? '<span class="adbar__desc">' + esc(desc) + '</span>' : '') +
+        '</span>' +
+        (a.link ? '<span class="adbar__cta">去看看 →</span>' : '') +
+      '</div></div>';
+  }
+
+  function adPanel() {
+    var a = Store.ad();
+    return '<div class="admin-card">' +
+        '<div class="admin-card__head">' +
+          '<div><h2>分享页广告条</h2>' +
+            '<p>分享页顶部（标签栏下面、时间线上面）的一条横幅：<b>图片 + 小标签 + 标题 + 说明 + 跳转链接</b>。' +
+            '图可上传也可填网址；打开下面的开关才会显示。改完切到「分享」页就能看到。</p></div>' +
+          '<span class="admin-count" id="adBadge">' + (a.on ? '显示中' : '已关闭') + '</span>' +
+        '</div>' +
+        '<label class="sn-check ad-switch"><input type="checkbox" data-ad="on"' + (a.on ? ' checked' : '') + ' />' +
+          '<span>在分享页顶部显示广告条<em>关掉 = 整块不出现，内容留着下次再开</em></span></label>' +
+        '<label class="admin-field"><span class="admin-field__label">小标签<em>图旁边那颗小字，默认「广告」；最多 8 字</em></span>' +
+          '<input type="text" data-ad="label" value="' + esc(a.label) + '" maxlength="8" placeholder="广告" /></label>' +
+        '<label class="admin-field"><span class="admin-field__label">标题<em>最多 40 字</em></span>' +
+          '<input type="text" data-ad="title" value="' + esc(a.title) + '" maxlength="40" placeholder="扫码领红包" /></label>' +
+        '<label class="admin-field"><span class="admin-field__label">说明<em>最多 160 字，一句话就够</em></span>' +
+          '<textarea rows="2" data-ad="desc" maxlength="160" placeholder="用支付宝扫码，天天有优惠">' + esc(a.desc) + '</textarea></label>' +
+        '<label class="admin-field"><span class="admin-field__label">跳转链接<em>点整条广告去哪：https://… 或站内 #/share；留空 = 不可点</em></span>' +
+          '<input type="text" data-ad="link" value="' + esc(a.link) + '" spellcheck="false" placeholder="https://… （可选）" /></label>' +
+        '<div class="admin-sub">广告图片<em>可上传（自动压到 1000px 内）或填图片网址；横图、竖版海报、二维码都能放</em></div>' +
+        imgPicker({ scope: 'ad', key: 'img', val: a.img, none: '还没有广告图' }) +
+        '<div class="admin-sub">前台预览<em>和分享页里同一套样式（真的那条还可点跳转）</em></div>' +
+        '<div class="ad-preview" id="adPreview">' + adPreviewHtml(a) + '</div>' +
+        '<div class="admin-actions">' +
+          '<a class="btn btn--ghost" href="#/share" target="_blank" rel="noopener">↗ 打开分享页看看</a>' +
+          '<button class="btn btn--ghost" type="button" id="adReset">↺ 清空广告</button>' +
+        '</div>' +
+        '<p class="admin-tip">上传的图只在烘焙时才会拆成 <code>assets/ad/…</code> 文件；没发布前只在这台浏览器（本地预览）看得见。' +
+          '改完照常到「发布上线」点 🚀 才会对所有访客生效。</p>' +
+      '</div>';
+  }
+
+  function bindAd(root, body) {
+    function repaint() {
+      var box = body.querySelector('#adPreview');
+      if (box) box.innerHTML = adPreviewHtml(Store.ad());
+      var badge = body.querySelector('#adBadge');
+      if (badge) badge.textContent = Store.ad().on ? '显示中' : '已关闭';
+    }
+    body.querySelectorAll('[data-ad]').forEach(function (el) {
+      var key = el.getAttribute('data-ad');
+      function apply() {
+        var v = el.type === 'checkbox' ? el.checked : el.value;
+        if (key === 'img' && !String(v).trim()) return;
+        var patch = {};
+        patch[key] = v;
+        Store.setAd(patch);
+        if (key === 'img') updatePreview(root, 'img', String(v).trim());
+        repaint();
+      }
+      el.addEventListener('input', apply);
+      el.addEventListener('change', apply);
+    });
+    var reset = body.querySelector('#adReset');
+    if (reset) reset.addEventListener('click', function () {
+      askConfirm({
+        title: '清空广告内容？',
+        desc: '小标签、标题、说明、图片和链接都会清掉，开关也会回到关闭。',
+        ok: '清空'
+      }, function () {
+        Store.resetAd();
+        toast('广告已清空');
+        refreshBody(root);
+      });
+    });
+  }
+
   /* ======================= 备份 ======================= */
   /* ======================= 发布上线 ======================= */
   /* 后台改的东西只躺在你这台浏览器的 localStorage 里。要让**所有访客**看到，
@@ -3155,6 +3332,7 @@
     ['首页大图', ['home.image', 'home.imageFit', 'home.imageShape', 'home.imageLink',
                   'logoImage', 'favicon']],
     ['关于页', ['about']],
+    ['分享页广告', ['ad']],
     ['外观配色', ['theme', 'themeDefault', 'cardDensity', 'showSearch', 'showTopBrand',
                   'showTopLinks', 'showTopSaved', 'showTopTheme', 'showTopFilter',
                   'showIcons', 'showDesc', 'showCatIcon', 'showCatCount']],
@@ -5671,13 +5849,15 @@
     var adminRows = [
       ['🗂 导航', '增删分类与站点、拖拽排序、改图标与描述。这是「导航」页和全站搜索的数据源。' +
         '改完是<b>草稿</b>，要导出 site.json 并同步才上线'],
-      ['📰 分享', '发一条分享（日期 / 图标 / 标题 / 链接 / 标签 / 描述），列表里可搜索、可编辑、可就地展开。' +
+      ['📰 分享', '发一条分享（日期 / 标题 / 链接 / 标签 / 描述 / <b>可选的卡片图片</b>），列表里可搜索、可编辑、可就地展开。' +
+        '每行有「📌 置顶」（置顶的显示在分享页最前面一组，不受日期限制）；' +
         '<b>链接可以留空</b> → 变成一条点了不跳的纯文字卡（发公告好用）；<b>描述里回车换行，前台照原样分段</b>'],
       ['✍️ 文章', '写文章、导入 <code>.md</code>、存草稿、预览正文。ID 决定网址（<code>#/post/&lt;id&gt;</code>），改 ID 等于换了个网址'],
       ['🧹 查重', '扫一遍导航 + 分享，把重复条目按组列出来：同链接、同日期同标题默认参与清理，' +
         '同名不同链接、同链接不同日期默认不动。每组选「留哪一条」，' +
         '<b>删之前自动记一份版本历史</b>，删的是草稿'],
       ['🏠 首页内容', '改标语、统计数字、入口卡、今日精选（勾哪几条显示哪几条，最多 12 条）、关于页正文、赞助卡片（开关 + 文案 + 收款码图片）'],
+      ['📣 广告', '分享页顶部（标签栏下面）那条横幅：图片 + 小标签 + 标题 + 说明 + 跳转链接，一条；总开关随时关。图可上传或填网址'],
       ['🎨 主题', '7 套配色 + 自己敲 <code>#ff1d55</code> 这类色值 + 「我的配色」存多套；还有极光强度、圆角、默认主题、卡片密度、正文字号行高'],
       ['🌌 站点信息', '站名、标语、建站日期、Logo、Favicon、分享卡片图'],
       ['🔗 自定义链接', '顶栏/页脚那种自己加的链接，最多 ' + MAX + ' 个'],
@@ -6030,6 +6210,7 @@
 
     bindPosts(root, body);
     bindFeed(root, body);
+    bindAd(root, body);
     bindLook(root, body);
     bindGuide(body);
     bindDupes(root, body);
@@ -6246,7 +6427,7 @@
     /* Logo / Favicon 填网址时同步预览 */
     body.querySelectorAll('[data-img-preview]').forEach(function (box) {
       var key = box.getAttribute('data-img-preview');
-      var el = body.querySelector('[data-home="' + key + '"], [data-site="' + key + '"]');
+      var el = body.querySelector('[data-home="' + key + '"], [data-site="' + key + '"], [data-ad="' + key + '"]');
       if (!el) return;
       el.addEventListener('input', function () { updatePreview(root, key, el.value.trim()); });
     });
@@ -6996,7 +7177,9 @@
   function saveImg(root, scope, key, val, big) {
     var patch = {};
     patch[key] = val;
-    if (scope === 'home') Store.setHome(patch); else Store.set(patch);
+    if (scope === 'home') Store.setHome(patch);
+    else if (scope === 'ad') Store.setAd(patch);
+    else Store.set(patch);
     if (val && Store.saveFailed) {
       toast('这张图太大了，浏览器存不下，换张小一点的');
     } else if (!val) {

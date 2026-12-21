@@ -32,7 +32,9 @@
      v6：站名默认值跟上改名（壹号栈 → 星屿），老配置里固化的旧名字丢掉。
      v7：站名又定回「壹号栈」（v181），同样把老配置里固化的「星屿」丢掉。
      v8：首页「赞助收款码」（sponsorCodes）补进老访客的本机配置 —— 它是后加的
-         字段，而 home 走整份归一化替换，旧 home 没这个键就会被默认空数组顶掉。 */
+         字段，而 home 走整份归一化替换，旧 home 没这个键就会被默认空数组顶掉。
+     v225 的 ad（分享页广告条）是**顶层**字段，老配置里没有这个键时 pick() 直接沿用
+         线上那份，不需要迁移（同 siteName / theme 这类标量）。 */
   var CFG_VER = 8;
 
   var DEFAULTS = {
@@ -133,6 +135,19 @@
          会退化成一张（见 app.js 的渲染）。 */
       sponsorCodes: [],
       sponsorLink: ''          // 可选：点一下跳到你的赞赏页
+    },
+
+    /* ---------- 分享页广告条（后台「广告」） ----------
+       放在分享页顶部的一条横幅：一张图 + 小标签 + 标题 + 说明 + 跳转链接。
+       on 默认关；图走 imgStr 白名单（上传的 data URL / http(s) / 相对路径）。
+       烘焙时 build-content 会把 >20KB 的 data URL 落盘成 assets/ad/…，不撑大 site-data.js。 */
+    ad: {
+      on: false,
+      label: '广告',
+      title: '',
+      desc: '',
+      img: '',
+      link: ''
     },
 
     /* ---------- 关于页（#/about） ----------
@@ -237,6 +252,7 @@
   function imgStr(v) {
     var s = String(v == null ? '' : v).trim();
     if (s.length > MAX_IMG_CHARS) return '';
+    if (/^(javascript|vbscript|file):/i.test(s)) return '';
     return s;
   }
 
@@ -344,6 +360,23 @@
     };
   }
 
+  /* 分享页顶部广告条：一个对象，不是数组（单条）。
+     文案都限长 + imgStr 协议白名单；link 不是 http(s) / 站内 #/ 就当没填。 */
+  function normAd(src) {
+    src = (src && typeof src === 'object') ? src : {};
+    var d = DEFAULTS.ad;
+    var link = str(src.link, d.link, 300).trim();
+    if (link && link.charAt(0) !== '#' && !/^https?:\/\//i.test(link)) link = '';
+    return {
+      on: src.on === undefined ? d.on : !!src.on,
+      label: str(src.label, d.label, 8),
+      title: str(src.title, d.title, 40),
+      desc: str(src.desc, d.desc, 160),
+      img: imgStr(src.img),
+      link: link
+    };
+  }
+
   /* 关于页：正文是 Markdown，长度给得比一般字段宽得多 */
   var MAX_ABOUT_MD = 20000;
   function normAbout(src) {
@@ -382,6 +415,7 @@
     target.theme = normTheme(src && src.theme !== undefined ? src.theme : target.theme);
     target.read = normRead(src && src.read !== undefined ? src.read : target.read);
     target.about = normAbout(src && src.about !== undefined ? src.about : target.about);
+    target.ad = normAd(src && src.ad !== undefined ? src.ad : target.ad);
     target.cardDensity = ['compact', 'normal', 'comfy'].indexOf(target.cardDensity) > -1
       ? target.cardDensity : DEFAULTS.cardDensity;
     /* v220：默认主题多了 auto（跟随系统）；其它乱值一律回 dark */
@@ -422,8 +456,10 @@
     };
   }
 
-  /* 一条分享：日期、标题、链接、描述、标签
-     （v178 起去掉了 icon 字段 —— 卡片和列表都不显示 emoji 了，留着只会让每条都多一个 ✨） */
+    /* 一条分享：日期、标题、链接、描述、标签
+       （v178 起去掉了 icon 字段 —— 卡片和列表都不显示 emoji 了，留着只会让每条都多一个 ✨）
+       v225 加回两个可选字段：pin（置顶，排在分享页最前）、img（卡片缩略图，上传的 data URL 或图片网址）。
+       空值不写进对象，免得 757 条每条都多俩空键。 */
   function normFeed(f) {
     f = f || {};
     var tags = Array.isArray(f.tags) ? f.tags : [];
@@ -432,13 +468,17 @@
     var url = String(f.url == null ? '' : f.url).trim().slice(0, 500);
     /* 链接会直接进 href：javascript: / data: 这类协议一律清掉 */
     if (/^(javascript|data|vbscript|file):/i.test(url)) url = '';
-    return {
+    var img = imgStr(f.img);
+    var out = {
       date: normDate(f.date, '') || '',
       title: String(f.title == null ? '' : f.title).slice(0, 120).trim() || '未命名分享',
       url: url,
       desc: String(f.desc == null ? '' : f.desc).slice(0, 800),
       tags: tags
     };
+    if (f.pin) out.pin = true;
+    if (img) out.img = img;
+    return out;
   }
 
   /* 自己存的配色：「我的配色 A/B/C…」，每套就是名字 + 一个主色 */
@@ -620,6 +660,24 @@
       cfg.about = normAbout(DEFAULTS.about);
       Store.save(cfg);
       return cfg.about;
+    },
+
+    /* 分享页广告条（v225）：一个对象，局部更新走 setAd */
+    ad: function () { return Store.get().ad; },
+    setAd: function (patch) {
+      var cfg = Store.get();
+      var next = {};
+      Object.keys(cfg.ad || {}).forEach(function (k) { next[k] = cfg.ad[k]; });
+      Object.keys(patch || {}).forEach(function (k) { next[k] = patch[k]; });
+      cfg.ad = normAd(next);
+      Store.save(cfg);
+      return cfg.ad;
+    },
+    resetAd: function () {
+      var cfg = Store.get();
+      cfg.ad = normAd(DEFAULTS.ad);
+      Store.save(cfg);
+      return cfg.ad;
     },
 
     /* 主题外观：只传要改的字段，其余保持原样 */

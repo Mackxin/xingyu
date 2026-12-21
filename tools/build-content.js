@@ -20,6 +20,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 
 const REPO = path.resolve(__dirname, '..');
 const SRC = path.join(REPO, 'content/site.json');
@@ -141,6 +142,36 @@ function externalizeCodes(site) {
   });
 }
 
+/* ---------------------------------------------- v225：分享卡片图 / 广告图外置
+   后台「分享 → 卡片图片」和「广告 → 广告图」上传的都是 data URL。
+   大图塞进 site-feed.js / site-data.js 会白白撑大产物（还会被 SW 缓存优先钉住）。
+   烘焙时把 >20KB 的 data URL 落盘成文件、引用换成相对路径：
+     assets/feed/feed-<sha1前10位>.<ext>
+     assets/ad/ad-<sha1前10位>.<ext>
+   文件名取内容哈希：加删其它条目不会让已有文件名漂移，同一张图重复烘只会覆盖同一个文件。 */
+const extImages = [];
+function externalizeImg(s, dirRel, prefix, label) {
+  if (typeof s !== 'string') return s;
+  const t = s.trim();
+  if (!/^data:image\//i.test(t) || t.length <= CODE_INLINE_MAX) return t;
+  const m = /^data:image\/([a-z0-9.+-]+);base64,(.*)$/i.exec(t);
+  if (!m) return t;
+  const buf = Buffer.from(m[2], 'base64');
+  const ext = sniffExt(buf) || EXT_BY_MIME[m[1].toLowerCase()] || 'png';
+  const name = prefix + '-' + crypto.createHash('sha1').update(buf).digest('hex').slice(0, 10) + '.' + ext;
+  try {
+    const dir = path.join(REPO, dirRel);
+    fs.mkdirSync(dir, { recursive: true });
+    const p = path.join(dir, name);
+    if (!fs.existsSync(p) || !fs.readFileSync(p).equals(buf)) fs.writeFileSync(p, buf);
+  } catch (e) {
+    warn(label, '图片落盘失败（' + e.message + '），这张先留着内联');
+    return t;
+  }
+  extImages.push(dirRel + '/' + name + '（原 ' + Math.round(t.length / 1024) + 'KB）');
+  return dirRel + '/' + name;
+}
+
 function main() {
   const root = readSource();
   if (!root) { report(); return; }
@@ -195,7 +226,20 @@ function main() {
     }
     feedKeys.add(k);
     if (f.tags && !Array.isArray(f.tags)) fail(where, 'tags 要写成 ["工具", "前端"]');
+    /* v225：pin（置顶）/ img（卡片缩略图）。空值顺手剔掉，别每一条都带俩空键 */
+    if (!f.pin) delete f.pin;
+    else if (f.pin !== true) f.pin = true;
+    if (f.img != null && typeof f.img !== 'string') {
+      warn(where, 'img 要写成图片地址字符串，已忽略');
+      delete f.img;
+    }
+    if (f.img === '') delete f.img;
+    if (f.img && !checkOnly) f.img = externalizeImg(f.img, 'assets/feed', 'feed', where + ' 的卡片图片');
   });
+  /* v225：分享页广告图（site.ad.img）同样外置 */
+  if (site.ad && typeof site.ad === 'object' && site.ad.img && typeof site.ad.img === 'string' && !checkOnly) {
+    site.ad.img = externalizeImg(site.ad.img, 'assets/ad', 'ad', '分享页广告图');
+  }
   /* 日期新的排前面，同一天保持你排的顺序 */
   feed.sort(function (a, b) {
     return String((b && b.date) || '').localeCompare(String((a && a.date) || ''));
@@ -346,6 +390,9 @@ function main() {
       feed.length + ' 条分享 / ' + posts.length + ' 篇文章 / ' + entries.length + ' 张首页卡片');
     if (codeExternalized.length) {
       console.log('    收款码已外置：' + codeExternalized.join('、'));
+    }
+    if (extImages.length) {
+      console.log('    卡片图/广告图已外置：' + extImages.join('、'));
     }
   }
 }
