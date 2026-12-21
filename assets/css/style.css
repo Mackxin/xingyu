@@ -3795,7 +3795,7 @@ a.sponsor__code:hover .sponsor__code-label{ color:var(--text); }
   cursor:zoom-out; animation:xyZoomIn .16s var(--ease);
 }
 .xy-zoom img{
-  max-width:min(92vw,520px); max-height:82vh; width:auto; height:auto;
+  max-width:min(92vw,680px); max-height:86vh; width:auto; height:auto;
   border-radius:18px; background:#fff;
   box-shadow:0 30px 80px rgba(0,0,0,.45);
   animation:xyZoomPop .2s var(--ease);
@@ -6133,4 +6133,10 @@ a.adbar__card:hover{ background:var(--glass-hi); }
   .adbar__title{ font-size:14.5px; }
   .adbar__desc{ font-size:12.5px; -webkit-line-clamp:2; }
   .adbar__cta{ display:none; }
+}
+
+/* v226：分享卡片缩略图与广告图可点开看大图 */
+.feed-card__thumb, .adbar__img{ cursor:zoom-in; }
+@media (hover:hover){
+  .feed-card__thumb:hover, .adbar__img:hover{ filter:brightness(1.05); }
 }

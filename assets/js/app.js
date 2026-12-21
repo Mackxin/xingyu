@@ -4958,8 +4958,8 @@
     zoomEl = document.createElement('div');
     zoomEl.className = 'xy-zoom';
     zoomEl.setAttribute('role', 'dialog');
-    zoomEl.setAttribute('aria-label', '收款码大图');
-    zoomEl.innerHTML = '<img src="' + esc(src) + '" alt="' + esc(alt || '收款码') + '" />' +
+    zoomEl.setAttribute('aria-label', '图片大图');
+    zoomEl.innerHTML = '<img src="' + esc(src) + '" alt="' + esc(alt || '图片') + '" />' +
       '<span class="xy-zoom__hint">点任意处或按 ESC 关闭</span>';
     zoomEl.addEventListener('click', closeZoom);
     document.body.appendChild(zoomEl);
@@ -5303,13 +5303,14 @@
         setTimeout(function () { location.reload(); }, 150);
       });
     }
-    /* 收款码点击放大（v187）。
+    /* 收款码点击放大（v187）。v226：分享卡片缩略图、广告图同样点开看大图。
        为什么用**事件委派**而不是给每张图单独挂：赞助块是每次渲染首页时重新拼出来的字符串，
        直接绑 listener 在路由切换后就绑不上了。挂在 document 上、按选择器认领最省事。
        用捕获阶段（第三个参数 true）：码外面可能包着 <a>（后台可给每张码配跳转），
        捕获阶段先拿到事件才能 preventDefault，否则点一下直接跳走了。 */
     document.addEventListener('click', function (e) {
-      var img = e.target && e.target.closest && e.target.closest('.sponsor__code img');
+      var img = e.target && e.target.closest && e.target.closest(
+        '.sponsor__code img, .feed-card__thumb, .adbar__img');
       if (!img) return;
       e.preventDefault();
       e.stopPropagation();
