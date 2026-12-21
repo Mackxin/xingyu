@@ -1,8 +1,8 @@
 {
-  "versionCode": 68,
-  "versionName": "2.9.27",
+  "versionCode": 69,
+  "versionName": "2.9.28",
   "size": 3187129,
-  "sha256": "379cf1906941eeea5030174fd4befb15fd7f5e274010c6dc343e530715eb792a",
-  "notes": "域名换绑 yihaozhan.bond：聊天室分享链接、阅闻官网、骑手下载、站内链接白名单全部走新域名",
-  "updated": "2026-12-14"
+  "sha256": "bf20ffbd882d2c1961394a5389f778b4b03afd4d0e86fb49b7a8dc6224825948",
+  "notes": "分享页支持顶部广告条（图可点开放大）、卡片缩略图与置顶分组",
+  "updated": "2026-12-21"
 }
