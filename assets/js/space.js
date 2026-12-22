@@ -46,7 +46,8 @@ window.XYSpace = (function () {
     default: ['date', 'quick', 'today', 'stats', 'recent', 'common', 'activity'],
     work: ['date', 'today', 'quick', 'recent', 'activity', 'common'],
     life: ['date', 'today', 'quick', 'stats', 'recent'],
-    read: ['date', 'recent', 'activity', 'quick', 'stats']
+    /* v228：read 的组件顺序调了一下，配合 4 列 Bento 让尾行刚好排满（date+quick | recent+stats+activity） */
+    read: ['date', 'quick', 'recent', 'stats', 'activity']
   };
 
   /* ---------------- 小工具 ---------------- */
@@ -160,17 +161,53 @@ window.XYSpace = (function () {
   /* =====================================================================
      渲染入口
      ===================================================================== */
+  /* v228：页签上的数字角标（收集箱=待整理 / 笔记=全部 / 待办=未完成 / 剪藏=在读+未读） */
+  function tabCount(id) {
+    if (!DB.isReady()) return 0;
+    if (id === 'inbox') return DB.all('inbox').filter(function (r) { return (r.status || 'new') === 'new'; }).length;
+    if (id === 'notes') return DB.all('notes').length;
+    if (id === 'todos') return DB.all('todos').filter(function (r) { return !r.done; }).length;
+    if (id === 'clips') return DB.all('readingList').filter(function (r) { return r.status !== 'done'; }).length;
+    return 0;
+  }
+  /* 内容有增删时局部刷新角标（repaint 只换 #spBody，不重画页头页签） */
+  function paintTabCounts() {
+    if (!rootEl || !rootEl.querySelectorAll) return;
+    TABS.forEach(function (t) {
+      var a = rootEl.querySelector('.sp-tab[data-sp-tab="' + t[0] + '"]');
+      if (!a) return;
+      var n = tabCount(t[0]);
+      var em = a.querySelector('.sp-tab__n');
+      if (!em) {
+        if (!n) return;
+        em = document.createElement('em');
+        em.className = 'sp-tab__n';
+        a.appendChild(em);
+      }
+      em.textContent = n > 99 ? '99+' : String(n);
+      em.hidden = !n;
+    });
+  }
+
   function render(spaceTab) {
     view = TAB_IDS.indexOf(spaceTab) > -1 ? spaceTab : 'overview';
     return '<section class="page sp-page">' +
       '<div class="sp-head">' +
-        '<span class="eyebrow">Space · 个人空间</span>' +
-        '<h1>我的空间</h1>' +
-        '<p>收集、笔记、创作、待办与剪藏都在这里 —— 数据只存在这台设备的浏览器里，不进公开站点。</p>' +
+        '<div class="sp-head__main">' +
+          '<span class="eyebrow">Space · 个人空间</span>' +
+          '<h1>我的空间</h1>' +
+          '<p>收集、笔记、创作、待办与剪藏都在这里 —— 数据只存在这台设备的浏览器里，不进公开站点。</p>' +
+        '</div>' +
+        '<div class="sp-head__side">' +
+          '<span class="sp-pill">🔒 只存本机 · 不进公开站</span>' +
+          '<a class="sp-btn" href="#/admin/space" title="导出 / 导入 / 快照恢复私人数据">🗄 数据备份</a>' +
+        '</div>' +
       '</div>' +
       '<nav class="sp-tabs" aria-label="个人空间分类">' + TABS.map(function (t) {
-        return '<a class="sp-tab' + (t[0] === view ? ' is-active' : '') + '" href="#/space/' + t[0] + '">' +
-          '<span>' + t[2] + '</span>' + t[1] + '</a>';
+        var n = tabCount(t[0]);
+        return '<a class="sp-tab' + (t[0] === view ? ' is-active' : '') + '" data-sp-tab="' + t[0] + '" href="#/space/' + t[0] + '">' +
+          '<span>' + t[2] + '</span>' + t[1] +
+          '<em class="sp-tab__n"' + (n ? '' : ' hidden') + '>' + (n > 99 ? '99+' : n) + '</em></a>';
       }).join('') + '</nav>' +
       '<div class="sp-body" id="spBody">' + tabHtml() + '</div>' +
       '</section>';
@@ -321,6 +358,7 @@ window.XYSpace = (function () {
       if (!html) return '';
       return '<div class="sp-widget-wrap sp-widget-wrap--' + w.id + '">' + html + '</div>';
     }).join('');
+    var total = DB.all('inbox').length + DB.all('notes').length + DB.all('todos').length + DB.all('readingList').length;
     var setHtml = '<div class="sp-card sp-layout">' +
       '<div class="sp-row sp-row--wrap"><b>布局预设：</b>' +
       Object.keys(LAYOUT_SETS).map(function (k) {
@@ -336,14 +374,14 @@ window.XYSpace = (function () {
           '<button class="sp-mini" type="button" data-sp-act="ov-wmove" data-i="' + i + '" data-d="1" ' + (i === cfg.widgets.length - 1 ? 'disabled' : '') + '>↓</button></span></div>';
       }).join('') + '</div>' +
       '<p class="sp-hint">组件开关与顺序只保存在本机。四种预设只是不同的组件组合，随时可切。</p></div>';
-    return '<div class="sp-ov-tools"><a class="sp-btn" href="#/space/inbox">📥 收集箱 <em>' + DB.all('inbox').length + '</em></a>' +
-      '<a class="sp-btn" href="#/space/notes">📝 笔记 <em>' + DB.all('notes').length + '</em></a>' +
-      '<a class="sp-btn" href="#/space/todos">✅ 待办 <em>' + DB.all('todos').length + '</em></a>' +
-      '<a class="sp-btn" href="#/space/clips">✂️ 剪藏 <em>' + DB.all('readingList').length + '</em></a>' +
-      '<button class="sp-btn sp-btn--ghost" type="button" data-sp-act="ov-layout">⚙️ 组件自定义</button>' +
-      '<a class="sp-btn sp-btn--ghost" href="#/admin/space">🗄 数据备份</a></div>' +
+    return '<div class="sp-ov-bar">' +
+        '<div class="sp-ov-bar__lead"><b>🧰 今日概览</b><span class="sp-ov-bar__sum">共 ' + total + ' 条内容 · 改动自动存在这台设备</span></div>' +
+        '<div class="sp-ov-bar__ops"><button class="sp-btn' + (ui.overview.layout ? ' is-on' : '') +
+          '" type="button" data-sp-act="ov-layout">⚙️ 组件自定义</button></div>' +
+      '</div>' +
       (ui.overview.layout ? setHtml : '') +
-      (grid ? '<div class="sp-grid">' + grid + '</div>' : emptyBox('🧰', '组件都关掉了', '点右上角「组件自定义」把想看的打开。'));
+      (grid ? '<div class="sp-grid" data-preset="' + esc(cfg.preset || '') + '">' + grid + '</div>' :
+        emptyBox('🧰', '组件都关掉了', '点右上角「组件自定义」把想看的打开。'));
   }
 
   /* =====================================================================
@@ -1010,6 +1048,8 @@ window.XYSpace = (function () {
         toast('已存为灵感');
       }
       if (qa) qa.value = '';
+      /* v228：记完立刻重画 —— 更新页签角标 / 总览条数 / 「最近新增」卡片（以前只写库不刷新） */
+      repaint();
       return;
     }
 
@@ -1322,6 +1362,7 @@ window.XYSpace = (function () {
   }
 
   function afterPaint() {
+    paintTabCounts();
     if (clockTimer) { clearInterval(clockTimer); clockTimer = null; }
     if (view === 'overview' && document.getElementById('spClock')) {
       clockTimer = setInterval(function () {

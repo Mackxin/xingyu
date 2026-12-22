@@ -2286,9 +2286,14 @@
         switchRow('showTopLinks', c.showTopLinks, '自定义入口', '「自定义链接」里那几条，最多 5 个') +
         switchRow('showSearch', c.showSearch, '搜索条', '点了打开全站搜索') +
         switchRow('showTopFilter', c.showTopFilter, '筛选胶囊', '导航页=全部分类，分享/文章页=标签') +
+        switchRow('showTopChat', c.showTopChat, '聊天室', '图标行第一颗气泡；电脑端点开右下角浮窗') +
+        switchRow('showTopFoot', c.showTopFoot, '我的足迹', '脚掌那颗，点开 #/insight 看逛站记录') +
+        switchRow('showTopSpace', c.showTopSpace, '我的空间', '四格那颗，点开 #/space 收集箱 / 笔记 / 待办 / 剪藏') +
+        switchRow('showTopRefresh', c.showTopRefresh, '刷新', '转圈箭头那颗，重新拉一遍站点内容') +
         switchRow('showTopSaved', c.showTopSaved, '稍后读', '时钟那颗，带未读角标') +
         switchRow('showTopTheme', c.showTopTheme, '白天 / 黑夜', '日月那颗主题切换') +
-        '<p class="admin-tip">全关掉也不影响用：搜索、分类这些页面里还有别的入口。</p>' +
+        '<p class="admin-tip">图标行每一颗都能单独藏起来（v228 起聊天 / 足迹 / 空间 / 刷新也能关）；' +
+        '全关掉也不影响用：搜索、分类、页脚里还有别的入口。手机端同样照这组开关走。</p>' +
       '</div>' +
       '<div class="admin-card">' +
         '<h2>显示项</h2>' +
@@ -3343,6 +3348,7 @@
     ['分享页广告', ['ad']],
     ['外观配色', ['theme', 'themeDefault', 'cardDensity', 'showSearch', 'showTopBrand',
                   'showTopLinks', 'showTopSaved', 'showTopTheme', 'showTopFilter',
+                  'showTopChat', 'showTopFoot', 'showTopSpace', 'showTopRefresh',
                   'showIcons', 'showDesc', 'showCatIcon', 'showCatCount']],
     ['阅读设置', ['read']],
     ['自定义链接', ['customLinks']],

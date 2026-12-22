@@ -4967,6 +4967,13 @@
     var catEl = $('#headerCat'), tagEl = $('#headerTag');
     if (catEl) catEl.hidden = c.showTopFilter === false;
     if (tagEl) tagEl.hidden = c.showTopFilter === false;
+    /* v228：顶栏图标行逐颗显隐（后台「站点信息 → 顶栏显示」）：聊天室 / 足迹 / 空间 / 刷新。
+       跟下面 App 端读同一组 key —— 以前这四颗是写死的，只能整排留或整排走。 */
+    [['#chatBtn', 'showTopChat'], ['#footBtn', 'showTopFoot'],
+     ['#spaceBtn', 'showTopSpace'], ['#headerRefresh', 'showTopRefresh']].forEach(function (p) {
+      var el = $(p[0]);
+      if (el) el.hidden = c[p[1]] === false;
+    });
     /* 导航页三个显示开关：卡片图标 / 卡片介绍 / 分类前面的 emoji。
        走 <html data-*> + CSS 控制，后台一点开关整页立刻变，不用重渲染两万张卡。 */
     var root = document.documentElement;
@@ -5335,6 +5342,18 @@
        现在跟聊天室并排，一伸手就能点到。 */
     var footBtn = $('#footBtn');
     if (footBtn) footBtn.addEventListener('click', function () { navigate('insight'); });
+
+    /* v228：顶栏第三颗（足迹右边）= 我的空间（#/space 工作台）。
+       已经在空间里再点：回到总览（清掉 #/space/<tab>）。 */
+    var spaceBtn = $('#spaceBtn');
+    if (spaceBtn) spaceBtn.addEventListener('click', function () {
+      if (state.route === 'space') {
+        if (state.spaceTab) { location.hash = '#/space'; }
+        else scrollTop(true);
+        return;
+      }
+      navigate('space');
+    });
 
     /* 刷新键（v182）：点一下重新拉一遍。
        静态站的内容全在 site-data.js 里，SW 对它走「网络优先」，所以 reload 就能拿到最新；
