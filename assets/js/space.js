@@ -26,6 +26,7 @@ window.XYSpace = (function () {
   var view = 'overview';
   var rootEl = null;
   var clockTimer = null;
+  var clockDay = '';
   var saveTimer = null;
   var qTimer = null;
   var ui = {
@@ -60,6 +61,69 @@ window.XYSpace = (function () {
   function todayStr(d) { d = d || new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function ymd(ts) { return todayStr(new Date(+ts || Date.now())); }
   function hm(ts) { var d = new Date(+ts || Date.now()); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+  /* v229：日期卡的时钟精确到秒（HH:MM:SS） */
+  function hms(ts) { var d = new Date(+ts || Date.now()); return pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()); }
+
+  /* v229：日期卡下面那句「今天也要慢慢来」—— 每天换一句。
+     用法：按「本地日期的第几天」取模，一天固定一句、过零点自动换下一句，相邻两天必不同。
+     全是自己写的日常短句，不引别人的话；想加新的直接往数组里塞。 */
+  var DAILY_HINTS = [
+    '今天也要慢慢来',
+    '先把眼前这一件小事做好',
+    '喝口水，再继续',
+    '不着急，一天只做几件事就够',
+    '想到什么就记一句',
+    '允许自己今天只完成一半',
+    '把难的那件拆成两步试试',
+    '今天的风也不错',
+    '少刷一会儿，多睡一会儿',
+    '做完了就夸自己一句',
+    '先把窗打开透透气',
+    '今天适合把拖了很久的链接点开',
+    '一步一步来，别和自己较劲',
+    '慢一点也没关系，方向对了就行',
+    '累了就歇，歇够再走',
+    '今天只跟昨天的自己比',
+    '把想说的话写下来，会清楚很多',
+    '阳光好的话，出门走十分钟',
+    '整理一下桌面，心里也会松一点',
+    '能开始，就已经赢过昨天了',
+    '今天不必事事都有答案',
+    '好好吃饭，比什么都要紧',
+    '留一点时间给没用但开心的事',
+    '想不通就先放一放',
+    '今天把一件小事做到底',
+    '偶尔发呆也算正经事',
+    '对自己说话也温柔一点',
+    '少想一点，多做一些',
+    '有点乱也没关系，慢慢理',
+    '把今天过完，就是胜利',
+    '别急，好事情要排队来',
+    '给自己倒杯热水',
+    '记得抬头看看天',
+    '今天也在认真生活呀',
+    '旧事翻篇，新页才写得开',
+    '少熬一夜，多赚一天',
+    '能笑一下就不算白过',
+    '把心放稳，事情会顺的',
+    '不用太满，刚刚好就行',
+    '今天的你辛苦了',
+    '别把明天的事提前发愁',
+    '做完一件，划掉一件',
+    '听听喜欢的歌再开工',
+    '允许一切如其所是',
+    '把步子放小一点，也能走到',
+    '想放弃了就先休息十分钟'
+  ];
+  function dayIndex(ts) {
+    var d = new Date(+ts || Date.now());
+    /* 取本地正午换算成「天序号」，避开跨零点 / 夏令时那点误差 */
+    return Math.floor(new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12, 0, 0).getTime() / 86400000);
+  }
+  function dailyHint(ts) {
+    var n = dayIndex(ts) % DAILY_HINTS.length;
+    return DAILY_HINTS[(n + DAILY_HINTS.length) % DAILY_HINTS.length];
+  }
   function fmtTime(ts) {
     var d = new Date(+ts || Date.now());
     return (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + hm(ts);
@@ -283,11 +347,11 @@ window.XYSpace = (function () {
   function widgetHtml(id) {
     var t = todayStr();
     if (id === 'date') {
-      var d = new Date();
-      return '<div class="sp-widget sp-w-date"><div class="sp-wk">' + weekday(d.getTime()) + '</div>' +
-        '<div class="sp-clock" id="spClock">' + hm(d.getTime()) + '</div>' +
-        '<div class="sp-date">' + d.getFullYear() + ' 年 ' + (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日</div>' +
-        '<div class="sp-hint">今天也要慢慢来</div></div>';
+      var now = Date.now(), d = new Date(now);
+      return '<div class="sp-widget sp-w-date"><div class="sp-wk" id="spWk">' + weekday(now) + '</div>' +
+        '<div class="sp-clock" id="spClock">' + hms(now) + '</div>' +
+        '<div class="sp-date" id="spDate">' + d.getFullYear() + ' 年 ' + (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日</div>' +
+        '<div class="sp-hint" id="spHint" title="每天换一句">' + esc(dailyHint(now)) + '</div></div>';
     }
     if (id === 'quick') {
       return '<div class="sp-widget sp-w-quick"><h3>✍️ 快速记录</h3>' +
@@ -1365,10 +1429,22 @@ window.XYSpace = (function () {
     paintTabCounts();
     if (clockTimer) { clearInterval(clockTimer); clockTimer = null; }
     if (view === 'overview' && document.getElementById('spClock')) {
+      clockDay = todayStr();
       clockTimer = setInterval(function () {
         var el = document.getElementById('spClock');
         if (!el) { clearInterval(clockTimer); clockTimer = null; return; }
-        el.textContent = hm(Date.now());
+        var now = Date.now();
+        el.textContent = hms(now);
+        /* v229：跨过零点（页面一直开着）—— 星期 / 日期 / 每日一句跟着换 */
+        var day = todayStr(new Date(now));
+        if (day !== clockDay) {
+          clockDay = day;
+          var d = new Date(now);
+          var wk = document.getElementById('spWk'), dt = document.getElementById('spDate'), ht = document.getElementById('spHint');
+          if (wk) wk.textContent = weekday(now);
+          if (dt) dt.textContent = d.getFullYear() + ' 年 ' + (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日';
+          if (ht) ht.textContent = dailyHint(now);
+        }
       }, 1000);
     }
     if (view === 'write') bindWriter();

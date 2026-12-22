@@ -374,7 +374,7 @@
   /* notfound（v195）：地址写错时不再静默把他送回首页 ——
      以前 #/dashboard 这种打错的地址会安安静静显示首页，人以为「这网站就长这样」。
      现在落到一个说清楚的页：这个地址没有内容，给他几个真正存在的入口。 */
-  var ALL_ROUTES = ['home', 'nav', 'share', 'post', 'idea', 'about', 'later', 'insight', 'tag', 'music', 'note', 'todo', 'chat', 'admin', 'space', 'notfound'];
+  var ALL_ROUTES = ['home', 'nav', 'share', 'post', 'idea', 'about', 'later', 'insight', 'tag', 'music', 'note', 'todo', 'chat', 'admin', 'space', 'news', 'notfound'];
 
   /* 这两个 key 必须在 state 之前赋值：state 的初始化里会调用 loadFav()，
      var 只提升声明不提升值 —— 放在下面的话那一刻 FAV_KEY 还是 undefined，
@@ -490,6 +490,34 @@
     }
     if (at < 0) at = target.links.length ? 1 : 0;
     target.links.splice(at, 0, entry);
+    return cats;
+  }
+  /**
+   * 「今日新闻」入口（v229）。
+   *
+   * 跟「本地音乐 / 待办清单」同一个理由：老访客的分类数据在
+   * `localStorage['xingyu.data.v1']` 里，优先级高于 site-nav.js，只改烘焙出来的
+   * 导航文件对他们无效。位置：紧挨「壹号讯息」（#/share）后面 —— 都是"看看站里
+   * 有什么新鲜事"的入口，放一起好找。幂等：已有 #/news 就直接返回。
+   */
+  function ensureNewsEntry(cats) {
+    if (!cats || !cats.length) return cats;
+    var target = null, i, j;
+    for (i = 0; i < cats.length; i++) {
+      if (cats[i] && cats[i].id === 'bk-mine') { target = cats[i]; break; }
+    }
+    if (!target) target = cats[0];
+    if (!target) return cats;
+    if (!Array.isArray(target.links)) target.links = [];
+    for (j = 0; j < target.links.length; j++) {
+      if (String((target.links[j] || {}).u || '') === '#/news') return cats;
+    }
+    var at = -1;
+    for (j = 0; j < target.links.length; j++) {
+      if (String((target.links[j] || {}).u || '') === '#/share') { at = j + 1; break; }
+    }
+    if (at < 0) at = target.links.length ? 1 : 0;
+    target.links.splice(at, 0, { n: '今日新闻', u: '#/news', d: '今日要闻 · 热搜榜 · 历史上的今天' });
     return cats;
   }
   /**
@@ -638,7 +666,7 @@
      顺序有讲究：music 先插到 #/idea 后面，todo 再插到 #/idea 后面 →
      最终是「灵感随记 / 待办清单 / 本地音乐 / 随手记」。 */
   function withBuiltinEntries(cats) {
-    return ensureNoteEntry(ensureTodoEntry(ensureMusicEntry(fixStaleLinks(cats))));
+    return ensureNoteEntry(ensureTodoEntry(ensureMusicEntry(ensureNewsEntry(fixStaleLinks(cats)))));
   }
   /* 后台改过站点数据后调用：重新取分类 → 重建索引 */
   function refreshData() {
@@ -3390,7 +3418,8 @@
     note:  { src: 'assets/js/note.js',  g: 'XYNote',  name: '随手记', emoji: '📝' },
     todo:  { src: 'assets/js/todo.js',  g: 'XYTodo',  name: '待办清单', emoji: '📖' },
     space: { src: 'assets/js/space.js', g: 'XYSpace', name: '个人空间', emoji: '🧰' },
-    chat:  { src: 'assets/js/chat.js',  g: 'XYChat',  name: '聊天室', emoji: '💬' }
+    chat:  { src: 'assets/js/chat.js',  g: 'XYChat',  name: '聊天室', emoji: '💬' },
+    news:  { src: 'assets/js/news.js',  g: 'XYNews',  name: '今日新闻', emoji: '📰' }
   };
   var modLoad = {};
 
@@ -3592,6 +3621,7 @@
          : route === 'todo' ? (window.XYTodo ? window.XYTodo.render() : moduleLoadingHtml('todo'))
          : route === 'chat' ? (window.XYChat ? window.XYChat.render() : moduleLoadingHtml('chat'))
          : route === 'space' ? (window.XYSpace ? window.XYSpace.render(state.spaceTab) : moduleLoadingHtml('space'))
+         : route === 'news' ? (window.XYNews ? window.XYNews.render() : moduleLoadingHtml('news'))
          : route === 'about' ? renderAbout()
          : route === 'notfound' ? renderNotFound()
          : renderHome();
@@ -3641,6 +3671,7 @@
     if (prevRoute === 'todo' && state.route !== 'todo' && window.XYTodo) window.XYTodo.leave();
     /* 聊天室离开必须断开：WebSocket 挂着会一直有心跳，手机上白耗电 */
     if (prevRoute === 'chat' && state.route !== 'chat' && window.XYChat) window.XYChat.leave();
+    if (prevRoute === 'news' && state.route !== 'news' && window.XYNews) window.XYNews.leave();
     // 供 CSS 用（比如只在导航页显示顶栏的分类按钮）
     document.documentElement.setAttribute('data-route', state.route);
     try { trackVisit(); } catch (eT) {}
@@ -3672,6 +3703,7 @@
     if (state.route === 'note' && window.XYNote) window.XYNote.bind(app);
     if (state.route === 'todo' && window.XYTodo) window.XYTodo.bind(app);
     if (state.route === 'space' && window.XYSpace) window.XYSpace.bind(app);
+    if (state.route === 'news' && window.XYNews) window.XYNews.bind(app);
     if (state.route === 'chat' && window.XYChat) window.XYChat.bind(app);
     if (state.route === 'admin' && window.XY_ADMIN) window.XY_ADMIN.bind(app);
     if (state.route === 'admin' && !window.XY_ADMIN) loadAdmin();
@@ -4425,11 +4457,12 @@
     var list = [];
     var PAGE_INFO = {
       home: ['首页', '🌌'], nav: ['导航', '🧭'], share: ['分享', '✨'], post: ['文章', '✍️'],
-      about: ['关于', '🌠'], idea: ['灵感随记', '💡'], later: ['稍后读', '🕓'], insight: ['我的足迹', '🌿']
+      about: ['关于', '🌠'], idea: ['灵感随记', '💡'], later: ['稍后读', '🕓'], insight: ['我的足迹', '🌿'],
+      news: ['今日新闻', '📰']
     };
     /* about / idea / later / insight 不在主导航里（不参与左右滑动），
        但搜索 / 命令面板要能搜到 —— v139 起把后三个也放进来 */
-    ['home', 'nav', 'share', 'post', 'idea', 'about', 'later', 'insight'].forEach(function (r) {
+    ['home', 'nav', 'share', 'post', 'idea', 'about', 'later', 'insight', 'news'].forEach(function (r) {
       var info = PAGE_INFO[r] || [r, '📄'];
       list.push({ type: '页面', name: info[0], sub: '#/' + r, url: '#/' + r, icon: info[1], isRoute: true });
     });
