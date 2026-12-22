@@ -251,6 +251,119 @@ def rebake(dry):
             info('app.json.gz 没变')
 
 
+# ---------------------------------------------------------------- 0 发布前检查
+
+def preflight(dry):
+    """发布前检查（0 号步骤）：只读只报告，不改任何文件。
+
+    查四件事：版本戳对齐、本次要传什么（按 SKIP_* 过滤后）、改到的 JS 有没有
+    语法错误、有没有私人文件会被隐私守卫拦下。dry 模式只报告不退出。
+    """
+    step(0, '发布前检查（只读）')
+
+    # ① 版本戳：index.html 的 ?v=NN 与 sw.js 的 VERSION 必须一致
+    idx = read(os.path.join(REPO, 'index.html'))
+    sw = read(os.path.join(REPO, 'sw.js'))
+    vers_idx = sorted(set(re.findall(r'\?v=(\d+)', idx)))
+    m_sw = re.search(r"VERSION\s*=\s*['\"]v(\d+)['\"]", sw)
+    ver_sw = m_sw.group(1) if m_sw else ''
+    if len(vers_idx) == 1 and ver_sw == vers_idx[0]:
+        ok(f'版本戳一致：v{ver_sw}（index.html 全部 ?v 同一版，sw.js 同步）')
+    elif not vers_idx and not ver_sw:
+        info('版本戳：没找到（老格式可忽略）')
+    else:
+        bad('版本戳不一致：index.html = %s，sw.js = %s' % (
+            '、'.join('v' + v for v in vers_idx) or '无',
+            ('v' + ver_sw) if ver_sw else '无'))
+        info('上线前把两处改成同一个号（改代码发版惯例：一起 +1）')
+        if not dry:
+            info('本次只警告，不拦（版本号不改最多是缓存不刷新）')
+
+    # ② 本次改动清单：哪些会传、哪些只留本地
+    good, out = git('status', '--porcelain', '-uall', quiet=True)
+    rows = []
+    if good:
+        for line in out.splitlines():
+            if not line.strip():
+                continue
+            # sh() 会 strip 掉首行开头的空格，所以按「前两列状态 + 其余路径」切
+            code, rel = line[:2].strip(), line[2:].lstrip()
+            if ' -> ' in rel:
+                rel = rel.split(' -> ', 1)[1]
+            if rel.startswith('"') and rel.endswith('"'):
+                rel = rel[1:-1]
+            rows.append((code, rel))
+
+    upload, local_only, risky = [], [], []
+    total = 0
+    for code, rel in rows:
+        if not shippable(rel):
+            local_only.append(rel)
+            continue
+        upload.append((code, rel))
+        full = os.path.join(REPO, rel)
+        if os.path.isfile(full):
+            total += os.path.getsize(full)
+        low = rel.lower()
+        if ('?' in code or 'A' in code):
+            if low.endswith(PRIVATE_EXT) or ('/' not in rel and rel not in ROOT_OK
+                                            and not low.endswith('.command')):
+                risky.append(rel)
+
+    if not rows:
+        info('工作区干净：这次没有改动要发布')
+    else:
+        info(f'本次改动 {len(rows)} 个文件：会上传 {len(upload)} 个（约 {total / 1024:.1f} KB），只留本地 {len(local_only)} 个')
+        for code, rel in upload[:20]:
+            info(f'  {code or "??":>2}  {rel}')
+        if len(upload) > 20:
+            info(f'  …… 还有 {len(upload) - 20} 个')
+        if local_only:
+            info('只留本地（不上传）：' + '、'.join(local_only[:8]) + (' 等' if len(local_only) > 8 else ''))
+
+    # ③ 改到的 JS 做一次语法检查（node --check）
+    node = shutil.which('node')
+    js_files = [rel for _, rel in upload if rel.endswith('.js') and os.path.isfile(os.path.join(REPO, rel))]
+    if js_files and node:
+        broken = []
+        for rel in js_files:
+            r = subprocess.run([node, '--check', os.path.join(REPO, rel)],
+                               capture_output=True, text=True)
+            if r.returncode != 0:
+                broken.append((rel, (r.stderr or '').strip().splitlines()[:1]))
+        if broken:
+            for rel, msg in broken:
+                bad(f'JS 语法错误：{rel} {msg[0] if msg else ""}'.rstrip())
+        else:
+            ok(f'JS 语法检查通过（{len(js_files)} 个文件）')
+    elif js_files:
+        info('本机没装 node，跳过 JS 语法检查')
+
+    # ④ 隐私守卫预检（只提示新增/新出现的文件）
+    if risky:
+        bad('有文件会被隐私守卫拦下（公开仓库）：' + '、'.join(risky))
+    else:
+        ok('隐私守卫预检：没有清单外的根目录文件或私人物品扩展名')
+
+    # ⑤ 单文件体积预警
+    heavy = []
+    for _, rel in upload:
+        full = os.path.join(REPO, rel)
+        if os.path.isfile(full) and os.path.getsize(full) > 512 * 1024 and not rel.endswith(('.apk',)):
+            heavy.append((rel, os.path.getsize(full) / 1024))
+    for rel, kb in heavy:
+        info(f'体积偏大：{rel} {kb:.0f} KB（>512 KB，考虑压缩或拆分）')
+
+    try:
+        free = shutil.disk_usage(REPO).free / (1024 ** 3)
+        info(f'本机磁盘剩余约 {free:.1f} GB')
+    except OSError:
+        pass
+
+    if dry:
+        info('（--dry：只看了以上内容，没写文件、没提交、没上传）')
+
+
 # ---------------------------------------------------------------- 3 提交推送
 
 # ---------------------------------------------------------------- 隐私守卫
@@ -630,6 +743,7 @@ def main():
     if not os.path.isdir(os.path.join(REPO, '.git')):
         sys.exit('这个目录不是 git 仓库')
 
+    preflight(dry)
     content_changed = build_content(dry)
     rebake(dry)
     before, changed = commit_push(content_changed, dry, custom_msg)

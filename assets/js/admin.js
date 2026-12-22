@@ -24,6 +24,8 @@
       hint: '把导航和分享里重复的条目找出来，你点头之后才删' },
     { id: 'backup',   label: '发布上线', icon: '💾',
       hint: '本机预览里点一下就能上线；别处用导出 site.json 再同步' },
+    { id: 'space',    label: '数据',     icon: '🗄',
+      hint: '私人数据总览与备份恢复（收集箱、笔记、待办、剪藏、附件）；只存本机 IndexedDB，不进公开仓库' },
     { id: 'visit',    label: '访问',     icon: '📈',
       hint: '自建访客统计：每日 PV/UV、热门页面、来源、设备档（独立密码锁着，不是后台口令）' },
     { id: 'home',     label: '首页内容', icon: '🏠',
@@ -46,7 +48,7 @@
   var TAB_GROUPS = [
     { name: '内容', ids: ['sites', 'feed', 'posts', 'dupes'] },
     { name: '外观', ids: ['home', 'ad', 'look', 'site', 'links'] },
-    { name: '系统', ids: ['backup', 'visit', 'security', 'guide'] }
+    { name: '系统', ids: ['space', 'backup', 'visit', 'security', 'guide'] }
   ];
   function tabMeta(id) {
     for (var i = 0; i < TABS.length; i++) if (TABS[i].id === id) return TABS[i];
@@ -363,6 +365,11 @@
       '</div>';
   }
 
+  /* v227：私人数据面板交给 XYBackup 渲染（本机 IndexedDB 的总览 / 导出 / 导入 / 快照） */
+  function dataPanel() {
+    return '<div id="xyDataPanel"><div class="admin-card">正在读取本机数据…</div></div>';
+  }
+
   function panelHtml() {
     if (tab === 'home') return homePanel();
     if (tab === 'ad') return adPanel();
@@ -370,6 +377,7 @@
     if (tab === 'feed') return feedPanel();
     if (tab === 'posts') return postsPanel();
     if (tab === 'dupes') return dupePanel();
+    if (tab === 'space') return dataPanel();
     if (tab === 'visit') return visitPanel();
     if (tab === 'links') return linksPanel();
     if (tab === 'site') return sitePanel();
@@ -5858,6 +5866,7 @@
         '<b>删之前自动记一份版本历史</b>，删的是草稿'],
       ['🏠 首页内容', '改标语、统计数字、入口卡、今日精选（勾哪几条显示哪几条，最多 12 条）、关于页正文、赞助卡片（开关 + 文案 + 收款码图片）'],
       ['📣 广告', '分享页顶部（标签栏下面）那条横幅：图片 + 小标签 + 标题 + 说明 + 跳转链接，一条；总开关随时关。图可上传或填网址'],
+      ['🗄 数据', '私人数据总览与备份：收集箱、笔记、待办、剪藏、帖件（IndexedDB）。可全量 / 单模块导出 JSON、导入前预览、合并或覆盖、恢复前自动快照。<b>只存在本机浏览器</b>，清浏览器数据前先导出'],
       ['🎨 主题', '7 套配色 + 自己敲 <code>#ff1d55</code> 这类色值 + 「我的配色」存多套；还有极光强度、圆角、默认主题、卡片密度、正文字号行高'],
       ['🌌 站点信息', '站名、标语、建站日期、Logo、Favicon、分享卡片图'],
       ['🔗 自定义链接', '顶栏/页脚那种自己加的链接，最多 ' + MAX + ' 个'],
@@ -6215,6 +6224,14 @@
     bindGuide(body);
     bindDupes(root, body);
     bindVisit(root, body);
+    (function () {
+      var dp = body.querySelector('#xyDataPanel');
+      if (dp && window.XYBackup) {
+        window.XYBackup.mount(dp);
+      } else if (dp) {
+        dp.innerHTML = '<div class="admin-card">备份脚本还没载入，刷新一下再试。</div>';
+      }
+    })();
 
     /* 一改就把那一格的红框和提示抹掉，别让人一边改一边被红着 */
     if (!body.__errBound) {

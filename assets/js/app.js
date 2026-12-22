@@ -103,6 +103,8 @@
     for (var i = 0; i < src.length; i++) out += pyOfChar(src.charAt(i));
     return out;
   }
+  /* v227：个人空间的统一搜索复用同一套拼音首字母（零字库） */
+  window.XYPY = { initials: pyInitials, ofChar: pyOfChar };
 
   /* ---------- 最近访问 / 最常去 ---------- */
   var VISIT_KEY = 'xingyu.visit.v1';
@@ -372,7 +374,7 @@
   /* notfound（v195）：地址写错时不再静默把他送回首页 ——
      以前 #/dashboard 这种打错的地址会安安静静显示首页，人以为「这网站就长这样」。
      现在落到一个说清楚的页：这个地址没有内容，给他几个真正存在的入口。 */
-  var ALL_ROUTES = ['home', 'nav', 'share', 'post', 'idea', 'about', 'later', 'insight', 'tag', 'music', 'note', 'todo', 'chat', 'admin', 'notfound'];
+  var ALL_ROUTES = ['home', 'nav', 'share', 'post', 'idea', 'about', 'later', 'insight', 'tag', 'music', 'note', 'todo', 'chat', 'admin', 'space', 'notfound'];
 
   /* 这两个 key 必须在 state 之前赋值：state 的初始化里会调用 loadFav()，
      var 只提升声明不提升值 —— 放在下面的话那一刻 FAV_KEY 还是 undefined，
@@ -395,6 +397,7 @@
     tagName: '',        // #/tag/<tag> 落在这个标签上（route==='tag' 时有效）
     adminTab: '',       // #/admin/<tab> 后台当前面板（空 = 用后台自己的默认值）
     chatRoom: '',       // #/chat/<房间码> 聊天室房间（空 = 还没进房间）
+    spaceTab: '',       // #/space/<tab> 个人空间当前页签（空 = overview）
     ideaTag: 'all',     // 灵感随记的标签筛选
     ideaQ: '',          // 灵感随记的搜索词（paint() 会带上它）
     laterView: 'all',   // 稍后读的分组：all | unread | read
@@ -3218,6 +3221,11 @@
       try { tn = decodeURIComponent(tn); } catch (e2) {}
       return { route: 'tag', postId: '', tagName: tn, adminTab: '' };
     }
+    /* #/space/<tab> —— 个人空间各页签（v227）。不带 tab = 总览。 */
+    var sm = /^space(?:\/([a-z]+))?$/.exec(h);
+    if (sm) {
+      return { route: 'space', postId: '', tagName: '', adminTab: '', chatRoom: '', spaceTab: sm[1] || '' };
+    }
     /* #/chat/ABCD2345 —— 聊天室的房间码写在地址里，复制链接就能把人拉进来。
        地址里带着码，刷新也不会掉出去；码本身不做校验（谁都能拿同一个码进来），
        它只当 topic 用。 */
@@ -3261,6 +3269,7 @@
     state.postId = '';          // 回到列表页要清掉正在读的那篇
     state.tagName = '';         // 标签页的标签也一起清掉
     state.adminTab = '';        // 后台面板也一样（#/admin 不带面板名）
+    state.spaceTab = '';        // 个人空间回到总览
     /* 房间码也得清：点「换个房间」是 #/chat（不带码），
        不清的话 URL 变了、页面还赖在原来那个房间里，看着像点了没反应。 */
     state.chatRoom = '';
@@ -3308,11 +3317,13 @@
     if (nh.route !== state.route || nh.postId !== state.postId ||
         (nh.tagName || '') !== (state.tagName || '') ||
         (nh.adminTab || '') !== (state.adminTab || '') ||
+        (nh.spaceTab || '') !== (state.spaceTab || '') ||
         (nh.chatRoom || '') !== (state.chatRoom || '')) {
       state.route = nh.route;
       state.postId = nh.postId;
       state.tagName = nh.tagName || '';
       state.adminTab = nh.adminTab || '';
+      state.spaceTab = nh.spaceTab || '';
       state.chatRoom = nh.chatRoom || '';
       render({ animate: false });
     }
@@ -3378,6 +3389,7 @@
     music: { src: 'assets/js/music.js', g: 'XYMusic', name: '音乐', emoji: '🎵' },
     note:  { src: 'assets/js/note.js',  g: 'XYNote',  name: '随手记', emoji: '📝' },
     todo:  { src: 'assets/js/todo.js',  g: 'XYTodo',  name: '待办清单', emoji: '📖' },
+    space: { src: 'assets/js/space.js', g: 'XYSpace', name: '个人空间', emoji: '🧰' },
     chat:  { src: 'assets/js/chat.js',  g: 'XYChat',  name: '聊天室', emoji: '💬' }
   };
   var modLoad = {};
@@ -3579,6 +3591,7 @@
          : route === 'note' ? (window.XYNote ? window.XYNote.render() : moduleLoadingHtml('note'))
          : route === 'todo' ? (window.XYTodo ? window.XYTodo.render() : moduleLoadingHtml('todo'))
          : route === 'chat' ? (window.XYChat ? window.XYChat.render() : moduleLoadingHtml('chat'))
+         : route === 'space' ? (window.XYSpace ? window.XYSpace.render(state.spaceTab) : moduleLoadingHtml('space'))
          : route === 'about' ? renderAbout()
          : route === 'notfound' ? renderNotFound()
          : renderHome();
@@ -3658,6 +3671,7 @@
     if (state.route === 'music' && window.XYMusic) window.XYMusic.bind(app);
     if (state.route === 'note' && window.XYNote) window.XYNote.bind(app);
     if (state.route === 'todo' && window.XYTodo) window.XYTodo.bind(app);
+    if (state.route === 'space' && window.XYSpace) window.XYSpace.bind(app);
     if (state.route === 'chat' && window.XYChat) window.XYChat.bind(app);
     if (state.route === 'admin' && window.XY_ADMIN) window.XY_ADMIN.bind(app);
     if (state.route === 'admin' && !window.XY_ADMIN) loadAdmin();
@@ -4419,6 +4433,13 @@
       var info = PAGE_INFO[r] || [r, '📄'];
       list.push({ type: '页面', name: info[0], sub: '#/' + r, url: '#/' + r, icon: info[1], isRoute: true });
     });
+    /* v227：个人空间各页签与数据备份也进命令面板 */
+    [['space', '个人空间', '🧰'], ['space/inbox', '收集箱', '📥'], ['space/notes', '笔记', '📝'],
+     ['space/write', '创作中心', '✍️'], ['space/todos', '待办清单', '✅'], ['space/clips', '剪藏', '✂️'],
+     ['space/timeline', '时间线', '🕰'], ['space/tags', '标签', '🏷'], ['admin/space', '数据备份', '🗄']
+    ].forEach(function (p) {
+      list.push({ type: '页面', name: p[1], sub: '#/' + p[0], url: '#/' + p[0], icon: p[2], isRoute: true });
+    });
     CATS.forEach(function (c) {
       list.push({ type: '分类', name: c.name, sub: c.links.length + ' 个站点 · ' + c.desc, url: '#/nav', icon: c.icon, catId: c.id });
     });
@@ -4563,8 +4584,19 @@
     return true;
   }
   function paletteRender(q) {
-    var hits = norm(q) ? searchIndexHits(q) : PALETTE_INDEX.slice(0, 12);
-    palette.items = hits.slice(0, 40);
+    q = q || '';
+    var qn = norm(q);
+    var hits = qn ? searchIndexHits(q) : PALETTE_INDEX.slice(0, 12);
+    /* v227：空态时先给搜索历史；输入时把私人数据（收集箱 / 笔记 / 待办 / 剪藏）也搜出来 */
+    if (!qn && window.XYSearch) {
+      var hh = XYSearch.historyHits();
+      if (hh.length) hits = hh.concat(hits);
+    }
+    if (qn && window.XYSearch) {
+      var ph = XYSearch.hits(q, 5);
+      if (ph.length) hits = hits.concat(ph);
+    }
+    palette.items = hits.slice(0, 48);
     if (palette.sel >= palette.items.length) palette.sel = 0;
 
     var list = $('#paletteList');
@@ -4580,7 +4612,7 @@
         '<span class="glyph glyph--sm" style="background:linear-gradient(135deg,rgba(124,156,255,.4),rgba(180,124,255,.3))">' + esc(it.icon) + '</span>' +
         '<span class="palette__item__txt"><span class="palette__item__name">' + esc(it.name) + '</span>' +
           '<span class="palette__item__sub">' + esc(it.sub) + '</span></span>' +
-        '<span class="palette__item__hint">' + (it.url.charAt(0) === '#' ? '跳转' : '↗') + '</span>' +
+        '<span class="palette__item__hint">' + (it.fill ? '搜索' : (it.space ? '私人' : (it.url.charAt(0) === '#' ? '跳转' : '↗'))) + '</span>' +
         '</div>';
     });
     list.innerHTML = html;
@@ -4601,6 +4633,18 @@
   function paletteActivate() {
     var it = palette.items[palette.sel];
     if (!it) return;
+    /* v227：搜索历史条目 —— 点一下把那串词填回输入框重搜 */
+    if (it.fill) {
+      var pin = $('#paletteInput');
+      if (pin) { pin.value = it.fill; palette.sel = 0; paletteRender(it.fill); pin.focus(); }
+      return;
+    }
+    var inp = $('#paletteInput');
+    if (inp && window.XYSearch && norm(inp.value)) {
+      try { XYSearch.remember(inp.value.trim()); } catch (e) {}
+    }
+    /* 私人数据条目：记下要聚焦的那一条，个人空间渲染后滚过去 */
+    if (it.space) { try { window.XYFocus = it.space; } catch (e2) {} }
     var ext = !!it.external || it.url.charAt(0) !== '#';
     if (ext) recordVisit({ n: it.name, u: it.url, d: it.sub });
     go(it.url, ext);
@@ -5785,6 +5829,7 @@
     state.tagName = h0.tagName || '';
     state.adminTab = h0.adminTab || '';
     state.chatRoom = h0.chatRoom || '';
+    state.spaceTab = h0.spaceTab || '';
     var rawHash = '';
     try { rawHash = location.hash.replace(/^#\/?/, ''); } catch (e) {}
     if (rawHash === '') {

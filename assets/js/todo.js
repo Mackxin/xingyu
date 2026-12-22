@@ -75,6 +75,11 @@ window.XYTodo = (function () {
 
   /* ---------- 读写 ---------- */
   function load() {
+    /* v227：待办并进个人空间的 IndexedDB（todos 表），与 #/space/todos 同一份数据；
+       数据层没就绪 / 不可用时退回旧的 localStorage，老数据不丢。 */
+    if (window.XYDB && window.XYDB.isReady()) {
+      return window.XYDB.todosLegacy().filter(function (it) { return it && typeof it.t === 'string'; });
+    }
     var raw = null;
     try { raw = localStorage.getItem(KEY); } catch (e) {}
     if (!raw) return [];
@@ -96,8 +101,18 @@ window.XYTodo = (function () {
     } catch (e) { return []; }
   }
   function save(items) {
+    if (window.XYDB && window.XYDB.isReady()) { window.XYDB.saveLegacyTodos(items); return; }
     try { localStorage.setItem(KEY, JSON.stringify({ v: 1, items: items })); } catch (e) {}
   }
+  /* 数据层晚一点才就绪时，如果正好停在待办页就重画一次（不带动画） */
+  if (window.XYDB) window.XYDB.ready(function () {
+    if (document.documentElement.getAttribute('data-route') === 'todo' &&
+        window.XY_APP && window.XY_APP.rerender && !window.__xyTodoRe) {
+      window.__xyTodoRe = 1;
+      try { window.XY_APP.rerender(); } catch (e) {}
+      setTimeout(function () { window.__xyTodoRe = 0; }, 600);
+    }
+  });
 
   /* ---------- 统计 ---------- */
   function stats(items) {
