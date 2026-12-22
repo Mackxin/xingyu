@@ -1,0 +1,59 @@
+# 壹号栈 · 长期记忆
+
+零依赖静态 SPA（hash 路由 + 原生 JS）。站点 **v229**，App **2.9.30（code 71）**，站名「壹号栈」。
+主域 `http://yihaozhan.bond/`（仅 http；旧 .xyz 仅兼容）。Pages `mackxin.github.io/xingyu/`（301 到主域）。
+App 仓 `Mackxin/yihaozhan-app`；**仓库公开**。**动代码前先读** `GOTCHAS-SITE.md`（160）/ `GOTCHAS-APP.md`（158）。
+
+## 红线
+
+- localStorage key 一律 `xingyu.*`；后台口令 `xingyu`；本机目录仍叫「星屿」；SW 前缀 `yihaozhan-`。
+- 对外地址只写 `.bond`（gen-app-json `ASSET_BASE`、canonical/og、app.js isOwnUrl、`~/.xy-ftp`）。
+- App `Repo.URL` 指 Pages，**永远别改**；`Repo.sources()` = 镜像 → Pages → raw → jsDelivr。
+
+## 内容与发布
+
+内容只在 `content/site.json` → 烘 `site-data/nav/feed.js`（懒加载，SITE 77）。**覆盖 json ≠ 网站变**；
+后台改的是草稿 `xingyu.draft.v1`（SITE 74）。`content/` 三处 SKIP 挡镜像。
+发布：`python3 tools/sync.py --msg "…"`（仅 `--all` 全量，其余每批 ≤3 个 `--files`，SITE 144）→ `verify-ftp.py`
+≥2 趟 + sha256 → 核线上。FTP 失败会删文件、常 425 → `retry-put.py`；文件会消失，先全量 verify。
+发版：`?v=NN` 与 `sw.js VERSION` 同步 +1 → puppeteer（`~/.cache/puppeteer/chrome/mac_arm-*/`）→ sync → verify。
+
+## 主题（v220）
+
+偏好 `xingyu.theme.v1` = light|dark|auto；`data-theme` 只写 light/dark，auto 按系统折算；
+`SITE_DEFAULT` 由 build-content 按 `site.themeDefault` 烘焙（SITE 145）。
+**工具页切主题必须同写 `data-theme` 与 `data-xy-theme`**（SITE 149），5 页头脚本同逻辑、兜底 `light`。
+
+## 访客统计（v219-223）
+
+`api/hit.php` 像素 + `api/stats.php`（头 `X-Visit-Key`）+ 后台「📈 访问」。主机 PHP 5.2.17（`array()`）。
+数据 `api/visits/YYYY-MM-DD.tsv`（ts/路径/来源/设备/指纹）；不种 cookie、不存 IP、同人同页 30min 冷却、bot/热链跳过。
+来源靠前端 `r`；sw.js 放行 `*.php`；`api/visits/` 挡上传；verify 排除 `*.php`。
+密码哈希只在服务器 `api/visit-key.php`（gitignore；`tools/set-visit-key.py`，备份 `.workbuddy/secrets/`）；
+缺文件 503、错密码 403；verify 有门禁。看板：今天/近 N 天、时段/星期、最近 20 次、中文页名、
+来源叠柱、每个工具页人数（`assets/js/tools-visit.js` 自报 `/tools/<slug>`，SITE 146-148）。
+
+## 聊天室（v196+）
+
+`#/chat`、`#/chat/LOBBY`、`#/chat/<房间码>`，手写 MQTT over WS（`chat.js` 懒加载），房间码即 topic、无存储、retain=0。
+桌面浮窗 360×560 + 胶囊保活（v205）；手机与 App 走整页。App `ChatHub`+`ChatOverlay`，**改协议两端一起改**。
+
+## 站点架构
+
+`site.json → build-content → site-data.js → gen-app-json → api/app.json`；认 `window.SITE_DATA`/`XY_CONFIG`。
+配置归一化白名单（改默认值升 `CFG_VER`）。后台 `TABS`+`TAB_GROUPS` 都填。`note/music/todo.js` 在 app.js 之前。
+
+## App
+
+`/Volumes/1T宝盘/workbuddy/yihaozhan-app`；Kotlin 1.9.24 + Compose BOM 2024.10.01 + AGP 8.5.2 / **Gradle 8.9 别升** /
+compileSdk 34 / minSdk 26。构建：JAVA_HOME=openjdk@17 `./gradlew :app:assembleRelease --offline`（后台跑）。
+加页签改 `TABS`+`Prefs.LAST_TAB`+`DEFAULT_ORDER`；每帧传 lambda（APP 102）。**导航密度/外观改前先问小宝**。
+发版：升 code → 构建 → 装机验 → 双仓 push → `publish-app.js` → `gen-app-json` → sync → `gh release create`（资产 `xinhub.apk`）。
+
+## 拐点与环境
+
+- v229 空间日期卡时钟到秒（`hms`）+ 每日一句（`DAILY_HINTS` 45 句按天取模，跨零点换）；新增「今日新闻」`#/news`（`assets/js/news.js` + `api/news.php` 同源转发 10 分钟临时缓存，60s API 的每日要闻/历史上的今天/百度+微博+抖音热榜，内存态不落盘；入口在导航「万物归一」+ `ensureNewsEntry` 补位 + 命令面板）；v228 个人空间铺满屏幕 + 总览 4 列 Bento（quick 占 2 列，预设补满尾行）+ 页签数字角标 + 顶栏前移空间入口（`#spaceBtn` 六颗键）+ 后台「顶栏显示」可逐颗隐藏聊天/足迹/空间/刷新（`showTopChat/Foot/Space/Refresh`）；v227 网页 2.0-a~d 个人空间 `#/space`（IndexedDB 数据层/备份/统一搜索/发布前检查）；App 2.9.29(70) 3.0 本地私人数据（Room `space_items` v7/图片分享/快速记录/快捷记录组件/自动备份/同步接口预留）。v226 分享缩略图/广告图点击放大（复用 `.xy-zoom` 浮层，捕获阶段拦 `<a>` 跳转）；v225 分享置顶 + 卡片缩略图 + 分享页顶部广告条（`site.ad`，后台「广告」；图片烘焙外置 `assets/feed` / `assets/ad`）；v224 电池页主题；v223 工具统计；v222 看板；v221 密码；v220 主题三态；v219 统计；v218 .bond；v217-212 骰子+抽烟；v211 聊天室。更早见日志/GOTCHAS。
+- bash `grep` 常空 → 用 Grep 或 python；curl 加 `--noproxy '*'`。puppeteer DOM 过 evaluate 变 `{}`（SITE 114）。
+- GitHub 直连时通时断；`git config --local http.proxy http://127.0.0.1:7897`（用完 unset）。模拟器 `fmmusic` 会被抢前台。自杀后台任务 = exit 143。
+
+

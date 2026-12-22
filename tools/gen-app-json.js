@@ -236,7 +236,13 @@ function buildRaw(src) {
       search: cfg.showSearch !== false,
       filter: cfg.showTopFilter !== false,
       saved: cfg.showTopSaved !== false,
-      theme: cfg.showTopTheme !== false
+      theme: cfg.showTopTheme !== false,
+      /* App 2.9.30：顶栏右侧六颗动作键（聊天室 / 足迹 / 空间 / 刷新 / 稍后读 / 主题）
+         也走后台「顶栏显示」开关；老配置缺 key 一律 true */
+      chat: cfg.showTopChat !== false,
+      foot: cfg.showTopFoot !== false,
+      space: cfg.showTopSpace !== false,
+      refresh: cfg.showTopRefresh !== false
     },
     /* 分享页顶部广告条（站点 v225 `site.ad`）：App 2.9.28 起原生画同一条。
        图走主域 ASSET_BASE（跟收款码一个道理，国内比 Pages 好打开）；
@@ -610,7 +616,7 @@ function fromPlain() {
     })).filter(l => l.name && l.url),
     /* 顶栏各块显隐（品牌默认开，跟站点 DEFAULTS 一致 —— 关掉的话 App 顶栏
        连回顶入口都没有，所以兜底必须是 true） */
-    top: raw.top || { brand: true, links: true, search: true, filter: true, saved: true, theme: true },
+    top: raw.top || { brand: true, links: true, search: true, filter: true, saved: true, theme: true, chat: true, foot: true, space: true, refresh: true },
     /* 导航页显示开关：卡片三项默认全关（只留名字），分类站点数默认开 */
     nav: raw.nav || { icons: false, desc: false, catIcon: false, count: true },
     /* 外观：深浅两套色 + 极光强度 + 圆角 */
