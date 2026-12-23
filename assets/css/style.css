@@ -6658,6 +6658,50 @@ a.news-hist__t:hover{ color:var(--ink-a1); }
 .news-foot{ margin:18px 0 0; font-size:12px; line-height:1.8; color:var(--text-mute); }
 .news-foot a{ color:var(--ink-a1); }
 
+/* 语音播报（v231）：每条小喇叭 + 正在播报高亮 + 底部播报条 */
+.news-feed li{ transition:background .25s var(--ease), box-shadow .25s var(--ease); }
+.news-feed li.is-speaking{
+  background:var(--glass-2); border-radius:12px;
+  box-shadow:0 0 0 8px var(--glass-2);   /* 用投影铺底色，不挤动排版 */
+}
+.news-say{
+  flex:0 0 auto; width:28px; height:28px; margin:-3px -6px 0 0;
+  display:inline-flex; align-items:center; justify-content:center;
+  border-radius:9px; font-size:12.5px; line-height:1; color:var(--text-mute);
+  transition:background .2s var(--ease), color .2s var(--ease);
+}
+.news-say:hover{ background:var(--glass-2); color:var(--ink-a1); }
+.news-feed li.is-speaking .news-say{ color:var(--ink-a1); }
+.news-voice{
+  position:fixed; left:50%; bottom:calc(26px + env(safe-area-inset-bottom, 0px));
+  transform:translateX(-50%); z-index:70;
+  display:flex; align-items:center; gap:8px;
+  max-width:min(560px, calc(100vw - 24px));
+  padding:8px 9px 8px 16px; border-radius:99px;
+  background:var(--glass-hi); color:var(--text);
+  border:1px solid transparent;
+  -webkit-backdrop-filter:blur(24px); backdrop-filter:blur(24px);
+  font-size:12.5px;
+}
+.news-voice__label{
+  min-width:0; flex:1 1 auto; overflow:hidden; text-overflow:ellipsis;
+  white-space:nowrap; font-weight:500; font-variant-numeric:tabular-nums;
+}
+.news-voice__btn{
+  flex:0 0 auto; height:30px; padding:0 12px; border-radius:99px;
+  font-size:12px; font-weight:600; color:var(--text-dim);
+  background:var(--glass); white-space:nowrap;
+  transition:background .2s var(--ease), color .2s var(--ease);
+}
+.news-voice__btn:hover{ background:var(--grad); color:#080a12; }
+html[data-theme="light"] .news-voice__btn:hover{ color:#080a12; }
+
+@media (max-width:760px){
+  /* 手机端底部有主导航胶囊（.dock），播报条要抬到它上面 */
+  .news-voice{ bottom:calc(74px + env(safe-area-inset-bottom, 0px)); gap:6px; padding:8px 9px 8px 14px; }
+  .news-voice__btn{ padding:0 10px; }
+}
+
 @media (max-width:900px){
   .news-grid{ grid-template-columns:minmax(0,1fr); }
 }

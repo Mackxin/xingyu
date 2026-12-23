@@ -25,10 +25,19 @@ window.XYNews = (function () {
   var HOT_TABS = [['baidu', '百度热搜', '🔎'], ['weibo', '微博热搜', '🌤'], ['douyin', '抖音热点', '🎵']];
   var HIST_LIMIT = 6;                       /* 「历史上的今天」默认露出几条 */
 
+  /* v231：语音播报 —— 用浏览器自带的 Web Speech API（speechSynthesis），不引第三方、不联网。
+     支持情况：Chrome / Edge / Safari 桌面与安卓都有系统语音；不支持的浏览器（或无中文语音）
+     点按钮只给一句提示，不影响看新闻。状态全在内存，离开页面即停。 */
+  var HAS_TTS = typeof window !== 'undefined' && 'speechSynthesis' in window &&
+    typeof window.SpeechSynthesisUtterance !== 'undefined';
+  var RATES = [1, 1.25, 1.5, 0.8];          /* 语速档位：点了依次切 */
+  var voiceSeq = 0;                         /* cancel 后延迟开口的防重入票号 */
+
   /* 全部是内存状态：不落任何本地存储 */
   var state = {
     feed: null, hist: null, hots: {}, hotTab: 'baidu',
-    at: 0, busy: {}, err: {}, histOpen: false
+    at: 0, busy: {}, err: {}, histOpen: false,
+    voice: { list: [], i: -1, playing: false, paused: false, rate: 1, scope: '', cur: null, msg: '', msgTimer: 0 }
   };
   var rootEl = null;
   var proxyDead = false;                    /* 没有 api/news.php（本地预览 / 纯静态托管）时置真 */
@@ -178,6 +187,7 @@ window.XYNews = (function () {
 
   function ensure(force) {
     if (force) {
+      stopVoice();                         /* 刷新重拉：正在念的旧内容先停掉 */
       state.feed = null; state.hist = null; state.hots = {};
       state.err = {}; state.busy = {}; state.at = 0; state.histOpen = false;
       if (rootEl) {
@@ -205,6 +215,232 @@ window.XYNews = (function () {
     });
   }
 
+  /* ---------- 语音播报（浏览器自带 Web Speech API，不引第三方、不联网） ---------- */
+  function ttsOk() { return HAS_TTS && typeof window.speechSynthesis.speak === 'function'; }
+
+  /* 挑一个中文语音：优先本机 zh-CN，其次任意 zh；都没有就返回 null，交给 lang 自己选 */
+  function zhVoice() {
+    if (!HAS_TTS) return null;
+    var vs = [];
+    try { vs = window.speechSynthesis.getVoices() || []; } catch (e) { return null; }
+    var zh = [];
+    for (var i = 0; i < vs.length; i++) {
+      if (/^zh([-_]|$)/i.test(String(vs[i].lang || ''))) zh.push(vs[i]);
+    }
+    for (var a = 0; a < zh.length; a++) {
+      if (/^zh[-_]CN/i.test(String(zh[a].lang || '')) && /local/i.test(String(zh[a].localService || ''))) return zh[a];
+    }
+    for (var b = 0; b < zh.length; b++) {
+      if (/^zh[-_]CN/i.test(String(zh[b].lang || ''))) return zh[b];
+    }
+    return zh.length ? zh[0] : null;
+  }
+
+  function voiceRateLabel(r) { return String(r) + '×'; }
+
+  /* 把朗读状态同步到三处：底部播报条、页头按钮文案、要闻当前条高亮 */
+  function voicePaint() {
+    var v = state.voice;
+    var bar = rootEl && rootEl.querySelector('#newsVoice');
+    var show = !!(v.playing || v.msg);
+    if (bar) {
+      if (!show) {
+        bar.hidden = true;
+        bar.innerHTML = '';
+      } else {
+        bar.hidden = false;
+        var label = v.playing
+          ? (v.paused ? '⏸ 已暂停' : '🔊 播报中') + ' ' + (v.i + 1) + ' / ' + v.list.length
+          : v.msg;
+        bar.innerHTML = '<span class="news-voice__label">' + esc(label) + '</span>' +
+          (v.playing
+            ? '<button class="news-voice__btn" type="button" data-news-act="voice-toggle">' +
+                (v.paused ? '▶ 继续' : '⏸ 暂停') + '</button>' +
+              '<button class="news-voice__btn" type="button" data-news-act="voice-rate" title="切换语速">' +
+                voiceRateLabel(v.rate) + '</button>' +
+              '<button class="news-voice__btn" type="button" data-news-act="voice-stop">⏹ 停止</button>'
+            : '<button class="news-voice__btn" type="button" data-news-act="voice-dismiss" aria-label="关闭提示">知道了</button>');
+      }
+    }
+    var btn = rootEl && rootEl.querySelector('#newsVoiceAll');
+    if (btn) {
+      var allOn = !!(v.playing && v.scope === 'all');
+      btn.textContent = allOn ? '⏹ 停止播报' : '🔊 播报要闻';
+      btn.setAttribute('aria-pressed', allOn ? 'true' : 'false');
+    }
+    if (rootEl) {
+      var lis = rootEl.querySelectorAll('[data-news-item]');
+      var on = -1;
+      if (v.playing) {
+        if (v.scope === 'all') on = v.i;
+        else if (v.scope.indexOf('item:') === 0) on = +v.scope.slice(5);
+      }
+      for (var k = 0; k < lis.length; k++) {
+        if (+lis[k].getAttribute('data-news-item') === on) lis[k].classList.add('is-speaking');
+        else lis[k].classList.remove('is-speaking');
+      }
+    }
+  }
+
+  /* 底部条上一闪而过的提示（不支持 / 还没拉到 / 中断了） */
+  function voiceFlash(msg) {
+    var v = state.voice;
+    v.msg = String(msg || '');
+    if (v.msgTimer) clearTimeout(v.msgTimer);
+    v.msgTimer = 0;
+    if (v.msg) {
+      v.msgTimer = setTimeout(function () {
+        state.voice.msgTimer = 0;
+        state.voice.msg = '';
+        voicePaint();
+      }, 4200);
+    }
+    voicePaint();
+  }
+
+  function voiceDismiss() {
+    var v = state.voice;
+    if (v.msgTimer) clearTimeout(v.msgTimer);
+    v.msgTimer = 0;
+    v.msg = '';
+    voicePaint();
+  }
+
+  /* 彻底停：取消正在念的、清空队列和提示 */
+  function stopVoice() {
+    var v = state.voice;
+    voiceSeq++;
+    v.list = []; v.i = -1; v.playing = false; v.paused = false; v.scope = ''; v.cur = null;
+    if (HAS_TTS) { try { window.speechSynthesis.cancel(); } catch (e) {} }
+    if (v.msgTimer) clearTimeout(v.msgTimer);
+    v.msgTimer = 0; v.msg = '';
+    voicePaint();
+  }
+
+  /* 最后一条念完 */
+  function voiceDone() {
+    var v = state.voice;
+    voiceSeq++;
+    v.list = []; v.i = -1; v.playing = false; v.paused = false; v.scope = ''; v.cur = null;
+    if (v.msgTimer) clearTimeout(v.msgTimer);
+    v.msg = '✅ 播报完了';
+    v.msgTimer = setTimeout(function () {
+      state.voice.msgTimer = 0;
+      state.voice.msg = '';
+      voicePaint();
+    }, 4200);
+    voicePaint();
+  }
+
+  /* 念当前这一条；onend 接着念下一条（逐条播报，才能逐条高亮与暂停） */
+  function voiceSpeakCurrent() {
+    var v = state.voice;
+    if (!ttsOk() || !v.playing || v.paused || v.i < 0 || v.i >= v.list.length) return;
+    var u;
+    try { u = new window.SpeechSynthesisUtterance(v.list[v.i]); }
+    catch (e) { stopVoice(); return; }
+    u.lang = 'zh-CN';
+    u.rate = v.rate;
+    var zv = zhVoice();
+    if (zv) u.voice = zv;
+    v.cur = u;
+    u.onend = function () {
+      if (v.cur !== u) return;            /* 早被停掉或换掉了 */
+      v.cur = null;
+      if (!v.playing || v.paused) return;
+      v.i++;
+      if (v.i >= v.list.length) { voiceDone(); return; }
+      voicePaint();
+      voiceSpeakCurrent();
+    };
+    u.onerror = function (ev) {
+      if (v.cur !== u) return;
+      v.cur = null;
+      var err = ev && ev.error;
+      if (err === 'interrupted' || err === 'canceled') return;   /* 自己喊停的不算错 */
+      if (!v.playing) return;
+      var msg = err === 'not-allowed'
+        ? '浏览器拦下了朗读，再点一次按钮试试'
+        : '朗读中断了，再点一次试试';
+      stopVoice();
+      voiceFlash(msg);
+    };
+    try { window.speechSynthesis.speak(u); }
+    catch (e) { stopVoice(); voiceFlash('朗读启动失败，换个浏览器试试'); }
+  }
+
+  /* 把一组文字放进队列，从第 0 条开始念；scope 记「整篇(all) / 单条(item:i)」 */
+  function voiceStart(items, scope) {
+    if (!ttsOk()) {
+      voiceFlash('这台设备/浏览器不支持朗读，换 Chrome、Edge 或 Safari 试试');
+      return;
+    }
+    var list = [];
+    (items || []).forEach(function (t) { t = clean(t); if (t) list.push(t); });
+    if (!list.length) { voiceFlash('还没拿到要闻，等内容出来再点'); return; }
+    if (state.voice.msgTimer) clearTimeout(state.voice.msgTimer);
+    var v = state.voice;
+    v.msg = ''; v.msgTimer = 0;
+    v.list = list; v.i = 0; v.playing = true; v.paused = false;
+    v.scope = scope || 'all'; v.cur = null;
+    var my = ++voiceSeq;
+    try { window.speechSynthesis.cancel(); } catch (e) {}
+    voicePaint();
+    /* Chrome：cancel 后立刻 speak 偶发被吞 —— 让出 60ms 再开口；票号防连点重入 */
+    setTimeout(function () {
+      if (my === voiceSeq && state.voice.playing && !state.voice.paused && !state.voice.cur) voiceSpeakCurrent();
+    }, 60);
+  }
+
+  /* 页头「播报要闻」：整篇顺读；正在读时再点一下 = 停 */
+  function voiceAll() {
+    var v = state.voice;
+    if (v.playing && v.scope === 'all') { stopVoice(); return; }
+    var f = state.feed;
+    voiceStart(f ? f.news : [], 'all');
+  }
+
+  /* 每条右侧小喇叭：只念这一条 */
+  function voiceOne(i) {
+    var f = state.feed;
+    if (!f || !f.news[i]) return;
+    var scope = 'item:' + i;
+    if (state.voice.playing && state.voice.scope === scope) { stopVoice(); return; }
+    voiceStart([f.news[i]], scope);
+  }
+
+  function voiceTogglePause() {
+    var v = state.voice;
+    if (!v.playing || !ttsOk()) return;
+    if (v.paused) {
+      try { window.speechSynthesis.resume(); } catch (e) {}
+      v.paused = false;
+    } else {
+      try { window.speechSynthesis.pause(); } catch (e) {}
+      v.paused = true;
+    }
+    voicePaint();
+  }
+
+  function voiceRate() {
+    var v = state.voice;
+    var k = RATES.indexOf(v.rate);
+    v.rate = RATES[(k + 1) % RATES.length];
+    if (v.playing) {
+      /* TTS 语速只能在开口前设：按新语速从这一条开头重念 */
+      v.paused = false;
+      v.cur = null;
+      var my = ++voiceSeq;
+      try { window.speechSynthesis.cancel(); } catch (e) {}
+      voicePaint();
+      setTimeout(function () {
+        if (my === voiceSeq && state.voice.playing && !state.voice.paused && !state.voice.cur) voiceSpeakCurrent();
+      }, 60);
+    } else {
+      voiceFlash('语速 ' + voiceRateLabel(v.rate) + '（下次播报生效）');
+    }
+  }
+
   /* ---------- 渲染：整页壳 ---------- */
   function render() {
     return '<section class="page news-page">' +
@@ -216,9 +452,11 @@ window.XYNews = (function () {
         '</div>' +
         '<div class="page-head__side">' +
           '<span class="news-stamp" id="newsStamp">📡 来自 60s API · 不存本站</span>' +
+          '<button class="btn btn--ghost news-refresh" type="button" data-news-act="voice-all" id="newsVoiceAll" aria-pressed="false">🔊 播报要闻</button>' +
           '<button class="btn btn--ghost news-refresh" type="button" data-news-act="refresh">↻ 刷新</button>' +
         '</div>' +
       '</div>' +
+      '<div class="news-voice" id="newsVoice" hidden></div>' +
       '<div class="news-grid">' +
         '<div class="news-col">' +
           '<section class="news-card" id="newsFeed"></section>' +
@@ -262,7 +500,8 @@ window.XYNews = (function () {
     if (!state.feed.news.length) return head + emptyHtml('feed', 'fail');
     return head +
       '<ol class="news-feed">' + state.feed.news.map(function (t, i) {
-        return '<li><span class="news-no">' + (i < 9 ? '0' : '') + (i + 1) + '</span><p>' + esc(t) + '</p></li>';
+        return '<li data-news-item="' + i + '"><span class="news-no">' + (i < 9 ? '0' : '') + (i + 1) + '</span><p>' + esc(t) + '</p>' +
+          '<button class="news-say" type="button" data-news-act="voice-item" data-i="' + i + '" aria-label="朗读第 ' + (i + 1) + ' 条" title="朗读这条">🔊</button></li>';
       }).join('') + '</ol>' +
       (state.feed.tip ? '<p class="news-tip">💬 ' + esc(state.feed.tip) + '</p>' : '');
   }
@@ -323,6 +562,7 @@ window.XYNews = (function () {
     if (!el) return;
     el.innerHTML = cardHtml(kind);
     paintStamp();
+    voicePaint();                            /* 要闻重画后把高亮/按钮状态贴回去 */
   }
   function paintStamp() {
     var el = rootEl && rootEl.querySelector('#newsStamp');
@@ -363,6 +603,12 @@ window.XYNews = (function () {
     }
     if (act === 'hot-tab') { switchHot(t.getAttribute('data-tab')); return; }
     if (act === 'hist-more') { state.histOpen = !state.histOpen; paintCard('hist'); return; }
+    if (act === 'voice-all') { voiceAll(); return; }
+    if (act === 'voice-item') { voiceOne(+t.getAttribute('data-i')); return; }
+    if (act === 'voice-toggle') { voiceTogglePause(); return; }
+    if (act === 'voice-rate') { voiceRate(); return; }
+    if (act === 'voice-stop') { stopVoice(); return; }
+    if (act === 'voice-dismiss') { voiceDismiss(); return; }
   }
 
   function bind(app) {
@@ -375,10 +621,13 @@ window.XYNews = (function () {
     /* 先按当前内存状态画一遍（切回本页 10 分钟内直接出，不再打扰接口），再决定要不要拉 */
     ['feed', 'hist', 'hot'].forEach(paintCard);
     paintStamp();
+    voicePaint();
     ensure(false);
   }
 
   function leave() {
+    /* 离开页面立刻停掉朗读：声音不该跟着人跑到别的页 */
+    stopVoice();
     /* 只断引用：state 留着（10 分钟内回来不重拉）；没有定时器、没有连接要收 */
     rootEl = null;
   }
