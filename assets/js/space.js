@@ -294,10 +294,22 @@ window.XYSpace = (function () {
   /* =====================================================================
      总览（工作台）
      ===================================================================== */
+  /* v230：没有本机自定义过（space.layout）时，默认顺序 / 显隐取后台
+     「站点信息 → 我的空间」那份（XYStore.get().spaceWidgets，默认快速记录第一）；
+     本机一旦在「组件自定义」里调过，就仍听本机的（每台设备可各自覆盖） */
+  function defaultWidgets() {
+    var list = null;
+    try { if (window.XYStore && window.XYStore.get) list = window.XYStore.get().spaceWidgets; } catch (e) {}
+    if (Array.isArray(list) && list.length) {
+      return list.filter(function (w) { return w && WIDGETS.some(function (x) { return x[0] === w.id; }); })
+        .map(function (w) { return { id: w.id, on: w.on !== false }; });
+    }
+    return LAYOUT_SETS.default.map(function (id) { return { id: id, on: true }; });
+  }
   function layoutCfg() {
     var cfg = DB.getSetting('space.layout', null);
     if (!cfg || !Array.isArray(cfg.widgets)) {
-      cfg = { preset: 'default', widgets: LAYOUT_SETS.default.map(function (id) { return { id: id, on: true }; }) };
+      cfg = { preset: 'default', widgets: defaultWidgets() };
     }
     /* 把后来新增的组件补到末尾，老配置不丢组件 */
     WIDGETS.forEach(function (w) {

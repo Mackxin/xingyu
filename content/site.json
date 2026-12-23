@@ -15,6 +15,15 @@
     "showTopFoot": true,
     "showTopSpace": true,
     "showTopRefresh": true,
+    "spaceWidgets": [
+      { "id": "quick", "on": true },
+      { "id": "date", "on": true },
+      { "id": "today", "on": true },
+      { "id": "stats", "on": true },
+      { "id": "recent", "on": true },
+      { "id": "common", "on": true },
+      { "id": "activity", "on": true }
+    ],
     "showIcons": false,
     "showDesc": false,
     "showCatIcon": false,

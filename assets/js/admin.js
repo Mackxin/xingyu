@@ -2248,6 +2248,33 @@
     });
   }
 
+  /* v230：我的空间 · 总览模块（App 空间页与网页端总览共用的默认顺序与显隐） */
+  var SPACE_WIDGET_LABELS = {
+    quick: '快速记录', date: '今日日期时间', today: '今日待办', stats: '今日统计',
+    recent: '最近新增', common: '常用网站', activity: '近期活动'
+  };
+  function spaceWidgetsCard(c) {
+    var list = (c.spaceWidgets || []).slice();
+    return '<div class="admin-card">' +
+      '<h2>我的空间 · 总览模块</h2>' +
+      '<p>个人空间「总览」里各模块的<b>默认顺序与显隐</b>。这里改完，<b>App 空间页</b>同步照这份来；' +
+      '网页端总览在没单独调过「⚙️ 组件自定义」的设备上也照它。默认「快速记录」排第一。</p>' +
+      '<div class="sp-wlist">' + list.map(function (w, i) {
+        var label = SPACE_WIDGET_LABELS[w.id] || w.id;
+        return '<div class="sp-witem">' +
+          '<label class="admin-switch"><input type="checkbox" data-spw-on="' + esc(w.id) + '"' +
+            (w.on !== false ? ' checked' : '') + ' />' +
+            '<span class="admin-switch__track"><span class="admin-switch__dot"></span></span>' +
+            '<span class="admin-switch__text">' + esc(label) + '</span></label>' +
+          '<span><button class="sp-mini" type="button" data-spw-move="' + i + '" data-d="-1"' + (i === 0 ? ' disabled' : '') + '>↑</button>' +
+          '<button class="sp-mini" type="button" data-spw-move="' + i + '" data-d="1"' + (i === list.length - 1 ? ' disabled' : '') + '>↓</button></span>' +
+        '</div>';
+      }).join('') + '</div>' +
+      '<p class="admin-tip">每台设备仍可在自己那边另调（网页「⚙️ 组件自定义」/ App 空间页「⚙️ 模块管理」），本机设置优先；' +
+      '这里管的是还没单独调过的默认。要改回统一默认，网页上重选一次预设、App 里点「恢复后台默认」就行。</p>' +
+    '</div>';
+  }
+
   /* ======================= 站点信息 ======================= */
   function sitePanel() {
     var c = Store.get();
@@ -2315,7 +2342,8 @@
         '开了「图标」在电脑端会多出一个彩色方块（手机端卡片是上下结构，本来就只放名称和介绍）；' +
         '「介绍」是后台里每个站点填的简介，没填就显示域名；' +
         '<b>手机端也照这个开关走</b>，关掉之后窄屏上同样只有名字。</p>' +
-      '</div>';
+      '</div>' +
+      spaceWidgetsCard(c);
   }
 
   function field(label, key, val, hint) {
@@ -3350,6 +3378,7 @@
                   'showTopLinks', 'showTopSaved', 'showTopTheme', 'showTopFilter',
                   'showTopChat', 'showTopFoot', 'showTopSpace', 'showTopRefresh',
                   'showIcons', 'showDesc', 'showCatIcon', 'showCatCount']],
+    ['我的空间模块', ['spaceWidgets']],
     ['阅读设置', ['read']],
     ['自定义链接', ['customLinks']],
     ['统计与日期', ['startDate', 'topDate']]
@@ -6445,6 +6474,29 @@
         Store.set(patch);
         if (key === 'themeDefault' && app().applyTheme) app().applyTheme(el.value, true);
         applyChrome();
+      });
+    });
+    /* v230：我的空间 · 总览模块 —— 开关 / 上下移，立刻写回配置 */
+    body.querySelectorAll('[data-spw-on]').forEach(function (el) {
+      el.addEventListener('change', function () {
+        var id = el.getAttribute('data-spw-on');
+        var list = (Store.get().spaceWidgets || []).map(function (w) {
+          return { id: w.id, on: w.id === id ? el.checked : w.on !== false };
+        });
+        Store.set({ spaceWidgets: list });
+        toast(el.checked ? '已显示「' + (SPACE_WIDGET_LABELS[id] || id) + '」' : '已隐藏「' + (SPACE_WIDGET_LABELS[id] || id) + '」');
+        refreshBody(root);
+      });
+    });
+    body.querySelectorAll('[data-spw-move]').forEach(function (el) {
+      el.addEventListener('click', function () {
+        var i = +el.getAttribute('data-spw-move'), d = +el.getAttribute('data-d');
+        var list = (Store.get().spaceWidgets || []).map(function (w) { return { id: w.id, on: w.on !== false }; });
+        var j = i + d;
+        if (i < 0 || j < 0 || j >= list.length) return;
+        var tmp = list[i]; list[i] = list[j]; list[j] = tmp;
+        Store.set({ spaceWidgets: list });
+        refreshBody(root);
       });
     });
     /* Logo / Favicon 填网址时同步预览 */

@@ -63,6 +63,15 @@
     showTopFoot: true,         // 我的足迹（脚掌）
     showTopSpace: true,        // 我的空间（四格 / 工作台）
     showTopRefresh: true,      // 刷新内容（转圈箭头）
+    /* ---- v230：我的空间 · 总览模块（后台「站点信息 → 我的空间」管理） ----
+       网页端总览与 App 空间页共用这份默认顺序 / 显隐；每台设备仍可在
+       「⚙️ 组件自定义」/ App 模块管理里另调（本机设置优先）。
+       默认「快速记录」排第一。 ---- */
+    spaceWidgets: [
+      { id: 'quick', on: true }, { id: 'date', on: true }, { id: 'today', on: true },
+      { id: 'stats', on: true }, { id: 'recent', on: true }, { id: 'common', on: true },
+      { id: 'activity', on: true }
+    ],
     /* ---- 导航页的三个显示开关（后台「站点信息 → 显示项」）。
        默认全关：卡片只留名字，一行能看更多站点，最清爽。 ---- */
     showIcons: false,          // 卡片左侧那个彩色方块图标
@@ -405,6 +414,23 @@
     return (h >>> 0).toString(36);
   }
 
+  /* v230：空间总览模块顺序 + 显隐（后台统一默认）。只收认识的 id，去重；
+     缺的补到末尾（默认关），老配置不会丢模块；顺序就是数组顺序 */
+  var SPACE_WIDGET_IDS = ['quick', 'date', 'today', 'stats', 'recent', 'common', 'activity'];
+  function normSpaceWidgets(list) {
+    var out = [], seen = {};
+    (Array.isArray(list) ? list : []).forEach(function (w) {
+      var id = w && w.id;
+      if (SPACE_WIDGET_IDS.indexOf(id) < 0 || seen[id]) return;
+      seen[id] = 1;
+      out.push({ id: id, on: w.on !== false });
+    });
+    SPACE_WIDGET_IDS.forEach(function (id) {
+      if (!seen[id]) out.push({ id: id, on: false });
+    });
+    return out;
+  }
+
   function pick(target, src) {
     if (src && typeof src === 'object') {
       var home = target.home;
@@ -429,6 +455,7 @@
     if (target.themeDefault !== 'light' && target.themeDefault !== 'auto') target.themeDefault = DEFAULTS.themeDefault;
     if (!Array.isArray(target.customLinks)) target.customLinks = [];
     target.customLinks = target.customLinks.slice(0, MAX_LINKS).map(normLink);
+    target.spaceWidgets = normSpaceWidgets(src && src.spaceWidgets !== undefined ? src.spaceWidgets : target.spaceWidgets);
     return target;
   }
 

@@ -244,6 +244,14 @@ function buildRaw(src) {
       space: cfg.showTopSpace !== false,
       refresh: cfg.showTopRefresh !== false
     },
+    /* App 2.9.32 / 站点 v230：空间总览模块默认顺序与显隐（后台「站点信息 → 我的空间」）。
+       缺字段（老 app.json）时 App 自己兜底：quick 第一、其余全开 */
+    space: {
+      widgets: Array.isArray(cfg.spaceWidgets)
+        ? cfg.spaceWidgets.map(function (w) { return { id: String(w.id || ''), on: w.on !== false }; })
+            .filter(function (w) { return w.id; })
+        : []
+    },
     /* 分享页顶部广告条（站点 v225 `site.ad`）：App 2.9.28 起原生画同一条。
        图走主域 ASSET_BASE（跟收款码一个道理，国内比 Pages 好打开）；
        后台还没发过 ad 的老配置 → on:false，App 不画。 */
@@ -617,6 +625,8 @@ function fromPlain() {
     /* 顶栏各块显隐（品牌默认开，跟站点 DEFAULTS 一致 —— 关掉的话 App 顶栏
        连回顶入口都没有，所以兜底必须是 true） */
     top: raw.top || { brand: true, links: true, search: true, filter: true, saved: true, theme: true, chat: true, foot: true, space: true, refresh: true },
+    /* 空间总览模块默认顺序 / 显隐（App 2.9.32）；老 app.json 没这段时 App 用内置默认：quick 第一 */
+    space: raw.space || null,
     /* 导航页显示开关：卡片三项默认全关（只留名字），分类站点数默认开 */
     nav: raw.nav || { icons: false, desc: false, catIcon: false, count: true },
     /* 外观：深浅两套色 + 极光强度 + 圆角 */
