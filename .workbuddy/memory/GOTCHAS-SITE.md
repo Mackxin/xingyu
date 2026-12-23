@@ -1506,3 +1506,12 @@
      `git push origin HEAD:main`，再 `git checkout main && git reset --hard origin/main`。
      cherry-pick 后记得 `node tools/gen-app-json.js --force` 刷 build 时间戳并重压 `api/app.json.gz`
      （远端自动重烘那份 build 号可能比本地旧）。
+164. **站点后台「我的空间 · 总览模块」与 App 空间页（v230 / App 2.9.32）**：配置字段 `site.spaceWidgets`
+     （数组 `{id,on}`，id 七个：quick/date/today/stats/recent/common/activity），`config.js` 的 `DEFAULTS`
+     带默认全开、`normSpaceWidgets()` 只收认识 id 去重并给缺的补末尾 `on:false`；`admin.js` 的
+     `spaceWidgetsCard()` 渲染勾选 + ↑↓ 调序（`[data-spw-on]`/`[data-spw-move]` 走 `Store.set` + `refreshBody`），
+     `PUB_SITE_GROUPS` 加「我的空间模块」；`space.js` 无本机 `space.layout` 时读 `XYStore.get().spaceWidgets`
+     回退 `LAYOUT_SETS.default`；`gen-app-json.js` 把 `space:{widgets:[…]}` 写进 `api/app.json`。
+     实测脚本 `/tmp/xy230/v230_site.js`（后台口令 `xingyu`，`#/admin/site` 列 7 项、下移 date、隐藏 today，
+     网页总览按序并隐藏）。App 侧 `AppPayload.space` → `SpaceScreen` 的 `spVisibleMods()` 顺序：本机
+     `Prefs.spaceModules`（逗号 id）→ 后台 `space.widgets` 开启项 → 内置 7 项；`⚙️ 管理` 卡片可 ↑↓ 与恢复默认。

@@ -1005,3 +1005,12 @@
        `dataMirror=http://10.0.2.2:8332/api/app.json`、`updateWifiOnly=false`（force-stop 后改 xml，chown 回 uid）；
        点「立即更新」后 1 秒内 `mCurrentFocus` 变 `com.google.android.packageinstaller/...PackageInstallerActivity`。
        没授权时（`appops set xyz.yihaozhan.app REQUEST_INSTALL_PACKAGES allow` 之前）先跳 Settings 的安装未知应用页。
+
+160. **空间对齐网页端 8 页签（App 2.9.32 / code 73）**：`ui/SpaceTabs.kt` 新增收件箱/笔记/剪藏/时间线/标签页签，
+     数据：`data/Clips.kt`（`yihaozhan.clips`）、`data/TimelineStore.kt`（`yihaozhan.timeline`）、
+     `Local.addInboxItem(...)`（`autoInboxKind` 自动识别）、`Notes.create(kind)`、`Todo.notes/tags`；
+     `SpaceStore` 镜像加 `clip:`/`timeline:` 行；`SpaceScreen` 顶栏改为横向滚动 `HeadPill` 页签条，
+     `spVisibleMods` 接后台 `space.widgets`；`SettingsScreen` 启动选项加「空间」。模拟器实测脚本
+     `/tmp/xy230/tap.py`（文本精确优先、再子串）；别把缩放后截图像素直接当 adb 坐标（截图宽 486 → 设备 1080，×2.222）。
+     实测：收集箱新增→→待办（toast 已转为待办）、笔记转文章/转回、剪藏新增+进度条、时间线自动汇总+手记、
+     标签跨模块、总览管理卡片落盘 `spaceModules`。
