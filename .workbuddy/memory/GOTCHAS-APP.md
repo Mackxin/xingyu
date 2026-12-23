@@ -1014,3 +1014,17 @@
      `/tmp/xy230/tap.py`（文本精确优先、再子串）；别把缩放后截图像素直接当 adb 坐标（截图宽 486 → 设备 1080，×2.222）。
      实测：收集箱新增→→待办（toast 已转为待办）、笔记转文章/转回、剪藏新增+进度条、时间线自动汇总+手记、
      标签跨模块、总览管理卡片落盘 `spaceModules`。
+
+161. **今日新闻语音播报（App 2.9.33 / code 74）**：`NewsScreen.kt` 复用文章页那套系统 TTS ——
+     `val spk = rememberSpeaker()`（`Speak.kt`，Google TTS 中文 zh-CN 可离线合成，不联网），
+     用 `var readScope by remember { mutableStateOf("") }` 记 `"all"` / `"item:i"`；整篇 `speakAllNews()` 拼
+     「今日要闻，日期。1、… N、… 每日一句：tip」；顶栏 `IconButton`（`Icons.AutoMirrored.Rounded.VolumeUp` /
+     `Icons.Rounded.StopCircle`，enabled = allPlaying || feed.news 非空），朗读中才显示 `VoiceChips(spk)` 横向条
+     （`VoiceChips` 从 `Screens.kt` 的 private 改成同包 public 复用，`MiniChip` 仍 private）。每条 🔊 是
+     `Text` + `clickable`（当前条换 ⏹ / `pal.inkA1` 标题高亮），不新增 IconButton 免得行高变胖。
+     · 刷新（`force || expired` 分支）要 `spk.stop()` + `readScope = ""`；离开页面由 rememberSpeaker 的
+       `DisposableEffect` → `release()` 停掉并 shutdown（logcat 可见 `Unbinding TTS engine ... client disconnection request`）。
+     · 模拟器验证：先 `adb shell pm disable-user --user 0 com.xiaobao.suishoulu`（「随意录」会抢前台），
+       测完 `pm enable com.xiaobao.suishoulu`；`am start -n xyz.yihaozhan.app/.MainActivity` 启动；
+       入口在底部「导航」→「万物归一」→「今日新闻」。截图宽 486 → 坐标 ×2.222 换算；顶栏音量键在 (1018,196)，
+       朗读中语速胶囊行在设备 y≈305（1.25× 约 x=495）。

@@ -1515,3 +1515,18 @@
      实测脚本 `/tmp/xy230/v230_site.js`（后台口令 `xingyu`，`#/admin/site` 列 7 项、下移 date、隐藏 today，
      网页总览按序并隐藏）。App 侧 `AppPayload.space` → `SpaceScreen` 的 `spVisibleMods()` 顺序：本机
      `Prefs.spaceModules`（逗号 id）→ 后台 `space.widgets` 开启项 → 内置 7 项；`⚙️ 管理` 卡片可 ↑↓ 与恢复默认。
+165. **今日新闻语音播报（v231 / App 2.9.33）**：`assets/js/news.js` 用浏览器自带 Web Speech API
+     （`speechSynthesis` + `SpeechSynthesisUtterance`，不引入第三方）。`HAS_TTS` 在模块加载时判一次；
+     `zhVoice()` 优先本机 zh-CN 音色；`RATES = [1, 1.25, 1.5, 0.8]`；逐条 `onend` 串联（这样才能逐条高亮 +
+     显示 `2 / 15` 进度）；`cancel()` 后延迟 60ms 再 `speak`（Chrome 偶发吞第一条），用 `voiceSeq` 票号防连点重入；
+     `onerror` 忽略 `interrupted` / `canceled`（自己喊停造成的）。
+     · UI/动作：页头 `#newsVoiceAll`（`data-news-act="voice-all"`）、要闻条 `li[data-news-item]` 内
+       `.news-say[data-news-act="voice-item"][data-i]`、底部条 `#newsVoice`（`voice-toggle` / `voice-rate` /
+       `voice-stop` / `voice-dismiss`）。状态统一由 `voicePaint()` 贴：播音条文案 + 页头按钮 + `.is-speaking` 高亮。
+       `leave()` / `ensure(true)` 调 `stopVoice()`；`paintCard()` 末尾要 `voicePaint()`（函数名是 voicePaint，别写成 paintVoice）。
+     · CSS：`.news-voice` fixed 底部居中，z-index 70（dock 56 / toast 120）；`max-width:760px` 时
+       `bottom: calc(74px + env(safe-area-inset-bottom))` 避开手机底部 `.dock`；`.news-feed li.is-speaking`
+       用 `box-shadow: 0 0 0 8px var(--glass-2)` 铺底色，不挤动排版。
+     · 测试 `/tmp/xy231/v231_web.js`：`evaluateOnNewDocument` 注入假 `speechSynthesis`（`__finish()` 手动触发 onend）
+       + 请求拦截 `/api/news.php`；含「删掉 speechSynthesis」的不支持环境用例；真无头 Chrome 有 API 但 `getVoices()` 0 条。
+     · 不支持时只在底条给一句文字提示（4.2 秒自动收起），不抛错、不影响看新闻。
