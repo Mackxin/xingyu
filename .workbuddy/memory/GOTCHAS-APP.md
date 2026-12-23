@@ -988,3 +988,20 @@
     是 JSONArray，所以 `NewsRepo.load()` 返回 `Any?`、用 `obj.opt("data")` 取，千万别用 `optJSONObject("data")`（热榜会永远是 null）。
     `api/news.php` 业务错都是 HTTP 200 + `{code: 400/405/502}`：404/405/400/非 JSON 才置 `proxyDead`，502 只本次退直连。
     `#/news` 链接识别放 `open()` 的 `isNewsUrl(u)`（边界判断同 `isShareUrl`）；新闻只放内存 `NewsCache`（TTL 10 分钟），不落盘。
+
+159. **自更新卡在 99% + 下载完要手点「去安装」**（2.9.31，小宝 2026-12-23 反馈「每次更新都这样」）。
+     · 根因 A：老用户 `Prefs.dataMirror` 里存的还是 `http://yihaozhan.xyz/api/app.json`（.xyz DNS 已撤），
+       `Repo.sources()` 第一源永远连不上 → 退到 GitHub Pages（3.2 MB 慢、常中途断）→ 换源时 `onProgress` 不归零，
+       界面就停在上一源的 99%；raw/jsDelivr 再各自挂 180s。
+     · 根因 B：`downloadUpdate` 下完只置 `apk != null`，要用户再点「去安装」才 `startActivity`。
+     · 修法：① `Prefs.init` 把 dataMirror 里的 `://yihaozhan.xyz` 迁成 `://yihaozhan.bond` 并写回，
+       `Repo.sources()` 也做同样归一；② `UpdateRepo.bases()` = 用户镜像 → 内置主域 `BUILTIN_BASE`
+       (`http://yihaozhan.bond/api/app.json`) → Pages → raw → jsDelivr，`distinctBy` 去重；
+       ③ `download()` 换源先 `onProgress(0f)`、进度到 `1f` 必发；client 超时 connect 8s / read 25s / call 120s；
+       ④ `MainVm.downloadUpdate` 成功后 `canInstall` → `UpdateRepo.install`（自动弹系统安装器），
+       没权限 → `openInstallSetting` 并写 `upd.error` 提示。
+     · 测试：假发布源 `/tmp/fake_release/api/{app.apk,app-version.json,app.json}`（versionCode 73/版本 2.9.32，
+       sha 取新构建包）+ `python3 -m http.server 8332 --directory /tmp/fake_release`；模拟器 prefs 改
+       `dataMirror=http://10.0.2.2:8332/api/app.json`、`updateWifiOnly=false`（force-stop 后改 xml，chown 回 uid）；
+       点「立即更新」后 1 秒内 `mCurrentFocus` 变 `com.google.android.packageinstaller/...PackageInstallerActivity`。
+       没授权时（`appops set xyz.yihaozhan.app REQUEST_INSTALL_PACKAGES allow` 之前）先跳 Settings 的安装未知应用页。
