@@ -1049,3 +1049,16 @@
        `parseHot` 兼容对象 `{news:[…]}` 与数组，`HOT_LIMIT=15`；横向滚动 `HeadPill` 选源胶囊 + `items(sel)` 每源一张 `NewsSectionCard`。
        过期重拉只在 `force`（手动刷新）时 `stopNewsVoice`，自动过期不打断后台朗读。
      · 模拟器：`tap.py` 匹配不到 emoji 节点（dump 里是 `&#128266;`）→ 按 dump bounds 坐标 `adb shell input tap`；坐标用设备像素（截图×2.222）。
+
+163. **App 2.9.35（code 76）：今日新闻加 WhatsHot 6 源（共 14 源）**：
+     · `HotSource(id,label,icon,path,ws:Boolean=false)`；6 个 ws 源 `path=""`（`HOT_SRC_PATH` 里是空串不是 null，`HOT_SRC_PATH[id] == null` 的守卫可通过）；
+       新增 `HOT_SRC_WS = HOT_SOURCES.filter{it.ws}.map{it.id}.toSet()`，`loadHot` 里 `repo.load(id, id in HOT_SRC_WS)`。
+     · `NewsRepo.load(key, ws)`：ws 时 URL 用 `/api/news.php?ws=`，且**不走 60s 直连兜底**（`if (ws) return NewsResult(null,"fail")`）；
+       `st==400` 会把 `proxyDead=true`，所以**站点 api/news.php 没上线新版 ws 参数前，测试会全 400 → proxyDead 后 60s 源也一起失败**；
+       测 App 前先确认线上 `?ws=cls` 通。OkHttp `Http.client` callTimeout 25s 够（线上冷缓存走 rss2json 5~8s）。
+     · `parseHot` 的 sub 分支加 `x.has("at") -> rssTime(...)`、`x.has("cat") -> ...`，放在 `itnews` 之后、`else` 之前；
+       `rssTime()` 用 `SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss zzz", Locale.ENGLISH)` 解析 RFC822，再格式化 `HH:mm`。
+       rss2json 回来的条目无 cat，GitHub/掘金卡片首条副标为空，正常。
+     · 模拟器网络这次开机 `Wifi is not connected`（Active default network: none）→ `adb shell cmd wifi connect-network AndroidWifi open` 等 6 秒就好了；
+       否则新闻全"没拉到"。点新源要先横滑 `HeadPill` 行（设备 y≈337，`input swipe 950 337 150 337 400`）才露出来；
+       点完 V2EX 后滚到底可见 10 条标题+时间，截图 `/tmp/xy233/b6_v2ex.png`。

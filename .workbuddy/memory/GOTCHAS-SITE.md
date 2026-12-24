@@ -1552,3 +1552,22 @@
      · 坑：`page.click('#newsHot .news-tab[...]')` 因点击后整块重画 `Node is detached` → 用 `page.evaluate(() => document.querySelector(...).click())`。
      · 坑：`tools/preview.py` 的 `publish_worker`（后台「一键发布」）会把**工作区所有未提交改动**一起 commit+push（本轮碰巧被
        小宝点了，提交 `0347a40` 把我的改动一并带走并重烘了 content）。提交前先 `git log origin/main` / `git status` 看清范围，别被夹带。
+
+167. **v233 今日新闻接入 WhatsHot（whatshot.top，MIT）6 个聚合源**：
+     · **主机拉到 TLS1.2 站点拉不动**：`api/news.php` 直连 `https://api.whatshot.top/api/v1/rss/<site>?boardKey=<k>` 报
+       `SSL23_GET_SERVER_HELLO:tlsv1 alert protocol version`（PHP 5.2 老 OpenSSL 只到 TLS1.0；60s.viki.moe 是 Cloudflare 所以老 TLS 也认）。
+       兜底：直连 `$body === ''` 且 `$isWs` → 改走 `https://api.rss2json.com/v1/api.json?rss_url=<enc>&count=30`（Cloudflare，老 TLS 能通），
+       返回 `{status:'ok', items:[{title,link,description,pubDate(UTC 字符串)}]}`，PHP 里把 pubDate 转回 RFC822 `at`；**不加 `count=30` 只有 10 条**。
+       `news_parse_rss()` 仍保留给直连/本地（SimpleXML 优先 + 正则兜底，正则分支要解 CDATA）。
+     · 6 源白名单 `$WS_MAP`（前端参数 `?ws=<id>`，不透传任意 URL）：`cls?boardKey=type%3Dtelegraph`、`36kr?boardKey=type%3Dhot`、
+       `github?boardKey=type%3Ddaily`、`juejin?boardKey=type%3Dhot`、`v2ex?boardKey=type%3Dhot`、`bilibili?boardKey=type%3D0`。
+       **boardKey 是 `type=<值>` 的 URL 编码**（`type%3Ddaily`），不是 `hot`/`daily`——直接写 `boardKey=daily` 一律 400 Invalid RSS board。
+       查键：拉站内任意榜单页 HTML 搜 `boardKey\":\"type=…`。
+     · **WhatsHot RSS 无 CORS 头** → 浏览器不能直连；`news.js` 的 ws 源只走 `api/news.php?ws=`，没有直连兜底（`loadKey(api, path, ws)`）。
+       冷缓存 rss2json 要 5~8 秒：`fetchJson(url, ms)` / `dl(url, ms)` 参数化超时，ws 用 16 秒（普通仍 9 秒）。线上缓存命中 <0.2 秒。
+     · `normHot` 补 ws 分支：有 `at` 显示 `rssTime(at)`（本地 HH:MM），否则有 `cat` 显示分类（rss2json 回来 `cat` 为空，GitHub/掘金没副标）。
+       `rssTime()` 解析 RFC822 `Thu, 24 Dec 2026 13:43:19 GMT`；**rss2json 的 pubDate 是不带时区的 UTC 字符串，PHP 端先转回 RFC822**，否则前端按本地时间偏 8 小时。
+     · 线上验收：`curl --noproxy '*' "http://yihaozhan.bond/api/news.php?ws=cls"` → 30 条（前端截 15）；**改代码后旧缓存还要等 10 分钟 TTL 才换新**，
+       别在 TTL 内看到 10 条就以为 count 没生效（`X-News-Cache: hit`）。生产 puppeteer 测主域要加
+       `--disable-features=HttpsUpgrades,HttpsFirstBalancedModeAutoEnable`，否则 `ERR_BLOCKED_BY_CLIENT`。
+     · 试过但不可用/别用：allorigins（520/408）、codetabs（521）、corsproxy.io（401 要 key）、cors.eu.org（429）、cors.x2u.in、corsfix.com（404）。
