@@ -19,6 +19,9 @@ header('X-Content-Type-Options: nosniff');
 
 define('NEWS_BASE', 'https://60s.viki.moe');
 define('WS_BASE', 'https://api.whatshot.top/api/v1/rss/');
+/* v233：站点主机是 PHP 5.2 老 OpenSSL（只到 TLS1.0），拉不了 WhatsHot 的 TLS1.2；
+   直连失败就借 rss2json（Cloudflare 边缘，老 TLS 也认）把 RSS 转成 JSON */
+define('WS_R2J', 'https://api.rss2json.com/v1/api.json?rss_url=');
 define('NEWS_TTL', 600);   /* 10 分钟 */
 
 /* 前端 p 参数 → 60s 路径。加新源只改这一张表（v232 扩成 8 个热榜源（bili/rednote/ai 上游不稳，不挂）） */
@@ -128,6 +131,7 @@ $ua = 'yihaozhan-news/1.0 (+https://yihaozhan.bond/)';
 for ($try = 0; $try < 2; $try++) {
   $res = false;
   $status = 0;
+  $err = '';
   if (function_exists('curl_init')) {
     $ch = curl_init($url);
     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
@@ -139,6 +143,7 @@ for ($try = 0; $try < 2; $try++) {
     curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 0);
     $res = curl_exec($ch);
     $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $err = curl_error($ch);
     /* 不调 curl_close：PHP 8.5 起它已废弃且会打 Deprecated 噪声；
        句柄在请求结束自动释放，PHP 5.2 上也一样。 */
   } else {
@@ -156,9 +161,59 @@ for ($try = 0; $try < 2; $try++) {
   if ($try === 0) { $body = ''; usleep(1200000); }
 }
 
+/* WhatsHot 直连失败（主机老 TLS）→ 退到 rss2json 再取一次 */
+if ($isWs && $body === '') {
+  $rjUrl = WS_R2J . urlencode($url) . '&count=30';
+  $rjBody = '';
+  if (function_exists('curl_init')) {
+    $ch = curl_init($rjUrl);
+    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+    curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
+    curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 5);
+    curl_setopt($ch, CURLOPT_TIMEOUT, 14);
+    curl_setopt($ch, CURLOPT_USERAGENT, $ua);
+    curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+    curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 0);
+    $r2 = curl_exec($ch);
+    $st2 = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $err = curl_error($ch);
+    if ($st2 === 200 && is_string($r2)) $rjBody = $r2;
+  } else {
+    $ctx2 = stream_context_create(array(
+      'http' => array('method' => 'GET', 'timeout' => 14, 'user_agent' => $ua, 'ignore_errors' => true),
+      'ssl'  => array('verify_peer' => false, 'verify_peer_name' => false)
+    ));
+    $r2 = @file_get_contents($rjUrl, false, $ctx2);
+    if (is_string($r2)) $rjBody = $r2;
+  }
+  if ($rjBody !== '') { $body = $rjBody; $status = 200; }
+}
+
 /* v233：WhatsHot RSS —— 解析成 {code:200, message, data:[{title,link,desc,cat,at}]} 后按同样规则缓存 */
 if ($isWs) {
-  $items = $body !== '' ? news_parse_rss($body) : array();
+  $items = array();
+  if ($body !== '') {
+    $jb = @json_decode($body, true);
+    if (is_array($jb) && isset($jb['status']) && $jb['status'] === 'ok' && isset($jb['items']) && is_array($jb['items'])) {
+      /* rss2json 转好的：{status, items:[{title, link, description, pubDate(UTC 字符串)}]} */
+      foreach ($jb['items'] as $it) {
+        $at = '';
+        if (!empty($it['pubDate'])) {
+          $ts = strtotime($it['pubDate'] . ' UTC');
+          $at = $ts ? gmdate('D, d M Y H:i:s', $ts) . ' GMT' : (string)$it['pubDate'];
+        }
+        $items[] = array(
+          'title' => isset($it['title']) ? trim((string)$it['title']) : '',
+          'link'  => isset($it['link']) ? trim((string)$it['link']) : '',
+          'desc'  => isset($it['description']) ? news_ent((string)$it['description']) : '',
+          'cat'   => '',
+          'at'    => $at
+        );
+      }
+    } else {
+      $items = news_parse_rss($body);
+    }
+  }
   if (!$items) {
     if (is_file($cacheFile)) {
       $old = @file_get_contents($cacheFile);

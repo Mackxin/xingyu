@@ -100,12 +100,13 @@ window.XYNews = (function () {
   }
 
   /* ---------- 取数 ---------- */
-  /* 一个 JSON GET，带 9 秒超时；非 JSON / 非 GET 200 / 业务 code != 200 都按失败 reject */
-  function fetchJson(url) {
+  /* 一个 JSON GET，默认 9 秒超时（WhatsHot 转发冷缓存要 5~8 秒，ws 传 16 秒）；
+     非 JSON / 非 GET 200 / 业务 code != 200 都按失败 reject */
+  function fetchJson(url, ms) {
     return new Promise(function (resolve, reject) {
       var done = false;
       var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
-      var timer = setTimeout(function () { fin(reject, { code: 0, timeout: true }); }, 9000);
+      var timer = setTimeout(function () { fin(reject, { code: 0, timeout: true }); }, ms || 9000);
       function fin(fn, v) {
         if (done) return;
         done = true; clearTimeout(timer);
@@ -131,10 +132,10 @@ window.XYNews = (function () {
     });
   }
   /* 单通道下载：429（60s 按 IP 短时限流）等 1.5 秒再试一次 */
-  function dl(url) {
-    return fetchJson(url).catch(function (e) {
+  function dl(url, ms) {
+    return fetchJson(url, ms).catch(function (e) {
       if (e && e.code === 429) {
-        return new Promise(function (ok) { setTimeout(ok, 1500); }).then(function () { return fetchJson(url); });
+        return new Promise(function (ok) { setTimeout(ok, 1500); }).then(function () { return fetchJson(url, ms); });
       }
       throw e;
     });
@@ -144,7 +145,7 @@ window.XYNews = (function () {
   function loadKey(api, path, ws) {
     var viaProxy = !proxyDead;
     var url = ws ? 'api/news.php?ws=' + encodeURIComponent(api) : 'api/news.php?p=' + encodeURIComponent(api);
-    var first = viaProxy ? dl(url) : Promise.reject({ code: 405 });
+    var first = viaProxy ? dl(url, ws ? 16000 : 9000) : Promise.reject({ code: 405 });
     return first.then(function (d) { return d; }, function (e) {
       /* 只有「这层代理本身不存在 / 坏了」才永久降级直连（本地预览没有 PHP、404、
          返回的不是 JSON）；502 是上游一时没响应或限流 —— 这次退回直连试试，
