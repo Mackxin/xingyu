@@ -1,8 +1,8 @@
 # 壹号栈 · 长期记忆
 
-零依赖静态 SPA（hash 路由 + 原生 JS）。站点 **v231**，App **2.9.33（code 74）**，站名「壹号栈」。
+零依赖静态 SPA（hash 路由 + 原生 JS）。站点 **v232**，App **2.9.34（code 75）**，站名「壹号栈」。
 主域 `http://yihaozhan.bond/`（仅 http；旧 .xyz 仅兼容）。Pages `mackxin.github.io/xingyu/`（301 到主域）。
-App 仓 `Mackxin/yihaozhan-app`；**仓库公开**。**动代码前先读** `GOTCHAS-SITE.md`（165）/ `GOTCHAS-APP.md`（161）。
+App 仓 `Mackxin/yihaozhan-app`；**仓库公开**。**动代码前先读** `GOTCHAS-SITE.md`（166）/ `GOTCHAS-APP.md`（162）。
 
 ## 红线
 
@@ -52,7 +52,7 @@ compileSdk 34 / minSdk 26。构建：JAVA_HOME=openjdk@17 `./gradlew :app:assemb
 
 ## 拐点与环境
 
-- v231 今日新闻语音播报（网页 Web Speech API：页头播报要闻 + 每条小喇叭 + 底部条暂停/语速/停止 + 当前条高亮；App 2.9.33 用现有 Speaker 整篇/单条朗读 + VoiceChips 语速定时）；v230 后台「我的空间 · 总览模块」统一配置空间模块顺序/显隐（`site.spaceWidgets` → `space.js` 网页总览 + `gen-app-json` 透传 `space.widgets` + App `SpaceScreen` 本机可覆盖），App 空间对齐网页端 8 页签（总览/收集箱/笔记/创作/待办/剪藏/时间线/标签，`SpaceTabs.kt` + `Clips.kt` + `TimelineStore.kt`），快速记录第一、卡片间距 12dp，启动可停在空间；v229 空间日期卡时钟到秒（`hms`）+ 每日一句（`DAILY_HINTS` 45 句按天取模，跨零点换）；新增「今日新闻」`#/news`（`assets/js/news.js` + `api/news.php` 同源转发 10 分钟临时缓存，60s API 的每日要闻/历史上的今天/百度+微博+抖音热榜，内存态不落盘；入口在导航「万物归一」+ `ensureNewsEntry` 补位 + 命令面板）；v228 个人空间铺满屏幕 + 总览 4 列 Bento（quick 占 2 列，预设补满尾行）+ 页签数字角标 + 顶栏前移空间入口（`#spaceBtn` 六颗键）+ 后台「顶栏显示」可逐颗隐藏聊天/足迹/空间/刷新（`showTopChat/Foot/Space/Refresh`）；v227 网页 2.0-a~d 个人空间 `#/space`（IndexedDB 数据层/备份/统一搜索/发布前检查）；App 2.9.29(70) 3.0 本地私人数据（Room `space_items` v7/图片分享/快速记录/快捷记录组件/自动备份/同步接口预留）。v226 分享缩略图/广告图点击放大（复用 `.xy-zoom` 浮层，捕获阶段拦 `<a>` 跳转）；v225 分享置顶 + 卡片缩略图 + 分享页顶部广告条（`site.ad`，后台「广告」；图片烘焙外置 `assets/feed` / `assets/ad`）；v224 电池页主题；v223 工具统计；v222 看板；v221 密码；v220 主题三态；v219 统计；v218 .bond；v217-212 骰子+抽烟；v211 聊天室。更早见日志/GOTCHAS。
+- v232 今日新闻升级：播报音量控制（网页 0~100% 滑块默认 80%，`utterance.volume`；App 30/50/70/100% 胶囊默认 70%，`KEY_PARAM_VOLUME`，只改朗读不动系统音量，改音量/语速从当前段 `queueParts` 重排）+ 后台播放（网页 `#newsVoice` 挂 body、`leave()` 不停，带「📰 新闻」回页按钮；App `Speaker` 提到 `AppRoot` 全局 + `MiniNewsBar` 底栏上方迷你条）+ 热榜 8 源多选同看（baidu/weibo/douyin/zhihu/toutiao/tieba/itnews/hacker，各一卡，`api/news.php` 扩 10 key + 429 重试 1.2s；bili/rednote/ai-news 上游坏已剔除）；v231 今日新闻语音播报（网页 Web Speech API：页头播报要闻 + 每条小喇叭 + 底部条暂停/语速/停止 + 当前条高亮；App 2.9.33 用现有 Speaker 整篇/单条朗读 + VoiceChips 语速定时）；v230 后台「我的空间 · 总览模块」统一配置空间模块顺序/显隐（`site.spaceWidgets` → `space.js` 网页总览 + `gen-app-json` 透传 `space.widgets` + App `SpaceScreen` 本机可覆盖），App 空间对齐网页端 8 页签（总览/收集箱/笔记/创作/待办/剪藏/时间线/标签，`SpaceTabs.kt` + `Clips.kt` + `TimelineStore.kt`），快速记录第一、卡片间距 12dp，启动可停在空间；v229 空间日期卡时钟到秒（`hms`）+ 每日一句（`DAILY_HINTS` 45 句按天取模，跨零点换）；新增「今日新闻」`#/news`（`assets/js/news.js` + `api/news.php` 同源转发 10 分钟临时缓存，60s API 的每日要闻/历史上的今天/百度+微博+抖音热榜，内存态不落盘；入口在导航「万物归一」+ `ensureNewsEntry` 补位 + 命令面板）；v228 个人空间铺满屏幕 + 总览 4 列 Bento（quick 占 2 列，预设补满尾行）+ 页签数字角标 + 顶栏前移空间入口（`#spaceBtn` 六颗键）+ 后台「顶栏显示」可逐颗隐藏聊天/足迹/空间/刷新（`showTopChat/Foot/Space/Refresh`）；v227 网页 2.0-a~d 个人空间 `#/space`（IndexedDB 数据层/备份/统一搜索/发布前检查）；App 2.9.29(70) 3.0 本地私人数据（Room `space_items` v7/图片分享/快速记录/快捷记录组件/自动备份/同步接口预留）。v226 分享缩略图/广告图点击放大（复用 `.xy-zoom` 浮层，捕获阶段拦 `<a>` 跳转）；v225 分享置顶 + 卡片缩略图 + 分享页顶部广告条（`site.ad`，后台「广告」；图片烘焙外置 `assets/feed` / `assets/ad`）；v224 电池页主题；v223 工具统计；v222 看板；v221 密码；v220 主题三态；v219 统计；v218 .bond；v217-212 骰子+抽烟；v211 聊天室。更早见日志/GOTCHAS。
 - bash `grep` 常空 → 用 Grep 或 python；curl 加 `--noproxy '*'`。puppeteer DOM 过 evaluate 变 `{}`（SITE 114）。
 - GitHub 直连时通时断；`git config --local http.proxy http://127.0.0.1:7897`（用完 unset）。模拟器 `fmmusic` 会被抢前台。自杀后台任务 = exit 143。
 

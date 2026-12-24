@@ -1028,3 +1028,24 @@
        测完 `pm enable com.xiaobao.suishoulu`；`am start -n xyz.yihaozhan.app/.MainActivity` 启动；
        入口在底部「导航」→「万物归一」→「今日新闻」。截图宽 486 → 坐标 ×2.222 换算；顶栏音量键在 (1018,196)，
        朗读中语速胶囊行在设备 y≈305（1.25× 约 x=495）。
+
+162. **App 2.9.34（code 75）：新闻播报音量 + 后台播放 + 多源热榜同看**：
+     · `ui/Speak.kt` `Speaker` 新增 `volume`（默认 0.7f，`mutableStateOf`）、`curParts/curPart/curGen`（`@Volatile`）、
+       `updateVolume(v)`（clamp 0.1~1，变了且 speaking 就 `queueParts(curPart)`）、`cycleVolume()`（0.3/0.5/0.7/1.0 循环）。
+       音量走 `Bundle().putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, volume)`（**不改系统媒体音量**）。
+       utteranceId 改成 `xy-<gen>-<i>`；`onStart` 解析出 i 且 gen 匹配才 `main.post { curPart = i }`；
+       `onDone` 只在 `utteranceId == lastUtterance` 时 `speaking=false`（重排时 flush 掉的旧段别误关）。
+       `queueParts(start)`：首段 `QUEUE_FLUSH` 其余 `QUEUE_ADD`，`++curGen` 让旧回调全部失效。改语速 `updateRate` 也改走 `queueParts(curPart)`，
+       从当前段开头重念（不整篇从头）。
+     · **Speaker 全局化**：`AppRoot`（MainActivity.kt）`val newsVoice = remember { Speaker(context.applicationContext) }` +
+       `DisposableEffect { onDispose { newsVoice.release() } }`；`NewsScreen` 不再 `rememberSpeaker()`，改收 `spk` 参数。
+       `object NewsVoice { var scope by mutableStateOf("") }` 放 NewsScreen.kt，`stopNewsVoice(spk)` 统一停+清 scope。
+     · `MiniNewsBar(spk, onOpen, navPad)`（NewsScreen.kt 末尾，同 `MiniMusicBar` 挂 `Scaffold.bottomBar`，`!newsOpen` 且 `spk.speaking` 才画）：
+       52dp 圆角条 `pal.bgSoft.copy(alpha=0.94f)`，左 📰+「今日新闻」+副标题，右侧音量胶囊（点 `cycleVolume()`）+ `StopCircle`（点 `stopNewsVoice`），
+       整条点 `onOpen()`。`openNewsPage` 要先清掉 musicOpen/webUrl/openPost/…/noteOpen 等其他页面状态再 `newsOpen = true`。
+     · `VoiceChips(spk)` 语速胶囊后加分隔线 + 音量胶囊（`0.3/0.5/0.7/1.0` → `"🔊30%"…`，高亮比 `abs(spk.volume - v) < 0.01f`）。
+     · `NewsScreen.kt`：`HotSource(id,label,icon,path)` 8 源（baidu/weibo/douyin/zhihu/toutiao/tieba/itnews/hacker）；
+       `DEFAULT_HOT_SEL = listOf("baidu","weibo","douyin")`；`NewsCache.sel: List<String>`；`HOT_SRC_PATH` 表，`directPath()` 兜底；
+       `parseHot` 兼容对象 `{news:[…]}` 与数组，`HOT_LIMIT=15`；横向滚动 `HeadPill` 选源胶囊 + `items(sel)` 每源一张 `NewsSectionCard`。
+       过期重拉只在 `force`（手动刷新）时 `stopNewsVoice`，自动过期不打断后台朗读。
+     · 模拟器：`tap.py` 匹配不到 emoji 节点（dump 里是 `&#128266;`）→ 按 dump bounds 坐标 `adb shell input tap`；坐标用设备像素（截图×2.222）。

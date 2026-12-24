@@ -1530,3 +1530,25 @@
      · 测试 `/tmp/xy231/v231_web.js`：`evaluateOnNewDocument` 注入假 `speechSynthesis`（`__finish()` 手动触发 onend）
        + 请求拦截 `/api/news.php`；含「删掉 speechSynthesis」的不支持环境用例；真无头 Chrome 有 API 但 `getVoices()` 0 条。
      · 不支持时只在底条给一句文字提示（4.2 秒自动收起），不抛错、不影响看新闻。
+
+166. **今日新闻 v232：播报音量 + 跨页后台播 + 8 源热榜多选同看**：
+     · `api/news.php` `$NEWS_MAP` 扩到 10 个 key：`60s/history/baidu/weibo/douyin/zhihu/toutiao/tieba/itnews/hacker`
+       （路径 `baidu/hot`、`baidu/tieba`、`it-news`、`hacker-news/top`、`today-in-history`）。**上游已坏、别再加回来**：
+       `bili`（500 HTML 解析错）、`rednote`（500 undefined map）、`ai-news`（15s 超时/502）→ 新闻源最终 8 个。
+       60s 按 IP 限流常返回 429 → php 内最多两轮（首轮 429 就 `usleep(1200000)` 再拉一次），HTTP 头 `X-News-Cache: miss/hit/stale`。
+       `php -l` / 线上验证：`curl --noproxy '*' -s "http://yihaozhan.bond/api/news.php?p=<key>"`，不带 `p` 返回 79B JSON「不认识新闻源」
+       （**不要拿不带参数的响应体和本地比 sha 判 DIFF**——那是正常业务错误）。
+     · `news.js`：`SOURCES` 8 项 + `DEFAULT_SEL=['baidu','weibo','douyin']`；`loadKey(api, path)` 先 `api/news.php?p=` 再直连
+       `https://60s.viki.moe/v2/`；`normHot(srcId, data)` 兼容 `score_desc`/`hot_value_desc`/`hot_value`/`hot`/hacker `score points · author`/
+       itnews `created.slice(5,16)`/对象 `{news:[…]}`。`hotBoard()` 渲染源胶囊（`.news-tab[data-news-act="hot-toggle"][data-src]`）+
+       每源一张 `.news-hotcard[data-hot-src]`（`#newsHot .news-board__grid`，`repeat(auto-fill, minmax(260px,1fr))`），
+       `toggleHot(id)` 至少留 1 个。`.news-grid` 改两栏 `minmax(0,1.15fr) minmax(0,.85fr)`（左要闻右历史，热榜整宽在下）。
+     · 后台播报：`ensureBar()` 把 `#newsVoice.news-voice` 挂 `document.body`（不再挂 rootEl）；**`leave()` 不再 `stopVoice()`**，
+       只 `rootEl=null` 后 `voicePaint()`，条上多一颗「📰 新闻」`data-news-act="voice-open"`（`voiceOpen()` 设 `#/news`）。
+       音量：`state.voice.vol` 默认 0.8，滑块 `input[data-news-vol]` 0~100 step5；`onBarInput()` 只更新 `state.voice.vol` + `em` 文本 +
+       当前 utterance 的 `volume = clamp(vol,0,1)`（不重画整条，避免拖动时断句）；下次 `voiceSpeakCurrent()` 也用这个值。
+       点按判定：`onClick` 用 `rootEl.contains(t) || barEl.contains(t)`（当 rootEl 为 null 时只认 barEl）。
+     · 测试 `/tmp/xy232/v232_web.js`（puppeteer + 假 speechSynthesis + 拦 `api/news.php`，8 源/6 卡/滑块改 volume/离开页条仍在/点「新闻」回页）32 pass 0 fail。
+     · 坑：`page.click('#newsHot .news-tab[...]')` 因点击后整块重画 `Node is detached` → 用 `page.evaluate(() => document.querySelector(...).click())`。
+     · 坑：`tools/preview.py` 的 `publish_worker`（后台「一键发布」）会把**工作区所有未提交改动**一起 commit+push（本轮碰巧被
+       小宝点了，提交 `0347a40` 把我的改动一并带走并重烘了 content）。提交前先 `git log origin/main` / `git status` 看清范围，别被夹带。
