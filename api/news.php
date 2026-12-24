@@ -18,6 +18,7 @@ header('Pragma: no-cache');
 header('X-Content-Type-Options: nosniff');
 
 define('NEWS_BASE', 'https://60s.viki.moe');
+define('WS_BASE', 'https://api.whatshot.top/api/v1/rss/');
 define('NEWS_TTL', 600);   /* 10 分钟 */
 
 /* 前端 p 参数 → 60s 路径。加新源只改这一张表（v232 扩成 8 个热榜源（bili/rednote/ai 上游不稳，不挂）） */
@@ -34,6 +35,60 @@ $NEWS_MAP = array(
   'hacker'  => '/v2/hacker-news/top'
 );
 
+/* v233：WhatsHot（whatshot.top，github.com/alisen39/WhatsHot，MIT）免登录 RSS 榜单。
+   前端 ws 参数 → RSS 路径（只认白名单，同样防 SSRF）；这里把 RSS 的 <item> 解析成统一 JSON 数组。
+   上游 RSS 没有 CORS 头，浏览器不能直连，所以这一路只走同源代理，没有直连兜底。 */
+$WS_MAP = array(
+  'cls'      => 'cls?boardKey=type%3Dtelegraph',      /* 财联社 · 电报 */
+  'kr36'     => '36kr?boardKey=type%3Dhot',           /* 36氪 · 人气榜 */
+  'github'   => 'github?boardKey=type%3Ddaily',       /* GitHub · 日榜 */
+  'juejin'   => 'juejin?boardKey=type%3Dhot',         /* 稀土掘金 · 全站热榜 */
+  'v2ex'     => 'v2ex?boardKey=type%3Dhot',           /* V2EX · 最热主题 */
+  'bilibili' => 'bilibili?boardKey=type%3D0'          /* 哔哩哔哩 · 全站 */
+);
+
+function news_ent($s) {
+  $s = str_replace(array('&lt;', '&gt;', '&quot;', '&#39;', '&apos;', '&amp;'), array('<', '>', '"', "'", "'", '&'), $s);
+  return trim(preg_replace('/\s+/', ' ', strip_tags($s)));
+}
+
+/* RSS → [{title,link,desc,cat,at}]；SimpleXML 优先，没扩展就用正则兜底 */
+function news_parse_rss($xml) {
+  $items = array();
+  if (function_exists('simplexml_load_string')) {
+    $prev = libxml_use_internal_errors(true);
+    $x = simplexml_load_string($xml);
+    libxml_clear_errors();
+    libxml_use_internal_errors($prev);
+    if ($x !== false && isset($x->channel->item)) {
+      foreach ($x->channel->item as $it) {
+        $items[] = array(
+          'title' => trim((string)$it->title),
+          'link'  => trim((string)$it->link),
+          'desc'  => trim((string)$it->description),
+          'cat'   => trim((string)$it->category),
+          'at'    => trim((string)$it->pubDate)
+        );
+      }
+    }
+  }
+  if (!$items && preg_match_all('/<item>(.*?)<\/item>/s', $xml, $m)) {
+    $pairs = array('title' => 'title', 'link' => 'link', 'desc' => 'description', 'cat' => 'category', 'at' => 'pubDate');
+    foreach ($m[1] as $blk) {
+      $row = array('title' => '', 'link' => '', 'desc' => '', 'cat' => '', 'at' => '');
+      foreach ($pairs as $k => $tag) {
+        if (preg_match('/<' . $tag . '>(.*?)<\/' . $tag . '>/s', $blk, $mm)) {
+          $v = $mm[1];
+          if (preg_match('/^\s*<!\[CDATA\[(.*?)\]\]>\s*$/s', $v, $cc)) $v = $cc[1];
+          $row[$k] = news_ent($v);
+        }
+      }
+      if ($row['title'] !== '') $items[] = $row;
+    }
+  }
+  return $items;
+}
+
 function news_out($code, $message, $data) {
   echo json_encode(array('code' => $code, 'message' => $message, 'data' => $data));
   exit;
@@ -42,9 +97,16 @@ function news_out($code, $message, $data) {
 $method = isset($_SERVER['REQUEST_METHOD']) ? $_SERVER['REQUEST_METHOD'] : 'GET';
 if ($method !== 'GET') news_out(405, '只接受 GET', null);
 
+$ws = isset($_GET['ws']) ? (string)$_GET['ws'] : '';
 $p = isset($_GET['p']) ? (string)$_GET['p'] : '';
-if (!isset($NEWS_MAP[$p])) news_out(400, '不认识的新闻源', null);
-$url = NEWS_BASE . $NEWS_MAP[$p];
+$isWs = isset($_GET['ws']);
+if ($isWs) {
+  if (!isset($WS_MAP[$ws])) news_out(400, '不认识的新闻源', null);
+  $url = WS_BASE . $WS_MAP[$ws];
+} else {
+  if (!isset($NEWS_MAP[$p])) news_out(400, '不认识的新闻源', null);
+  $url = NEWS_BASE . $NEWS_MAP[$p];
+}
 
 $tmp = sys_get_temp_dir();
 $cacheFile = rtrim($tmp, '/\\') . '/xy_news_' . md5($url) . '.json';
@@ -92,6 +154,27 @@ for ($try = 0; $try < 2; $try++) {
   $limited = ($status === 429) || (is_array($jj) && isset($jj['code']) && (int)$jj['code'] === 429);
   if (!$limited) break;
   if ($try === 0) { $body = ''; usleep(1200000); }
+}
+
+/* v233：WhatsHot RSS —— 解析成 {code:200, message, data:[{title,link,desc,cat,at}]} 后按同样规则缓存 */
+if ($isWs) {
+  $items = $body !== '' ? news_parse_rss($body) : array();
+  if (!$items) {
+    if (is_file($cacheFile)) {
+      $old = @file_get_contents($cacheFile);
+      if ($old !== false && $old !== '') {
+        header('X-News-Cache: stale');
+        echo $old;
+        exit;
+      }
+    }
+    news_out(502, '新闻源暂时没响应', null);
+  }
+  $out = json_encode(array('code' => 200, 'message' => 'whatshot rss', 'data' => $items));
+  @file_put_contents($cacheFile, $out, LOCK_EX);
+  header('X-News-Cache: miss');
+  echo $out;
+  exit;
 }
 
 $j = $body !== '' ? @json_decode($body, true) : null;

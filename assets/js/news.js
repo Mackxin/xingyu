@@ -6,9 +6,11 @@
 
    内容从哪儿来：
      · 每日要闻（60 秒读懂世界）、历史上的今天
-     · 热榜多源同看（v232）：百度 / 微博 / 抖音 / 知乎 / 头条 / 贴吧 /
-       IT之家 / Hacker News
-     · 全部来自公开的 60s API（github.com/vikiboss/60s，MIT）
+     · 热榜多源同看（v232 / v233）：
+         - 60s API：百度 / 微博 / 抖音 / 知乎 / 头条 / 贴吧 / IT之家 / Hacker News
+         - WhatsHot（whatshot.top，MIT，免登录 RSS，v233）：财联社电报 / 36氪 / GitHub 日榜 /
+           稀土掘金 / V2EX / 哔哩哔哩
+     · 60s 来自 github.com/vikiboss/60s（MIT）；WhatsHot 来自 github.com/alisen39/WhatsHot（MIT）
    数据放哪儿：
      · 只放在这个模块的内存变量里，刷新页面即清；**不写 localStorage、不写 IndexedDB、
        不进站点数据** —— 「新闻只是看看」，不是收藏、不是剪藏。
@@ -28,16 +30,24 @@ window.XYNews = (function () {
   var TTL = 10 * 60 * 1000;                 /* 内存里的这份数据 10 分钟内复用 */
   var HOT_LIMIT = 15;                       /* 每个热榜源最多展示/朗读 15 条 */
   var HIST_LIMIT = 6;                       /* 「历史上的今天」默认露出几条 */
-  /* 多源热榜表：id 同时是 api/news.php 的 p 参数；path 是直连 60s 的路径（两边都要对齐） */
+  /* 多源热榜表：id 同时是 api/news.php 的参数；path 是直连 60s 的路径（两边都要对齐）。
+     ws: true 的源走 WhatsHot RSS（api/news.php?ws=<id>，上游无 CORS 头，只走同源代理、没有直连兜底） */
   var SOURCES = [
-    { id: 'baidu',   name: '百度热搜',    icon: '🔎', api: 'baidu',   path: 'baidu/hot' },
-    { id: 'weibo',   name: '微博热搜',    icon: '🌤', api: 'weibo',   path: 'weibo' },
-    { id: 'douyin',  name: '抖音热点',    icon: '🎵', api: 'douyin',  path: 'douyin' },
-    { id: 'zhihu',   name: '知乎热榜',    icon: '💡', api: 'zhihu',   path: 'zhihu' },
-    { id: 'toutiao', name: '今日头条',    icon: '📰', api: 'toutiao', path: 'toutiao' },
-    { id: 'tieba',   name: '贴吧热议',    icon: '💬', api: 'tieba',   path: 'baidu/tieba' },
-    { id: 'itnews',  name: 'IT之家',      icon: '💻', api: 'itnews',  path: 'it-news' },
-    { id: 'hacker',  name: 'Hacker News', icon: '🟠', api: 'hacker',  path: 'hacker-news/top' }
+    { id: 'baidu',    name: '百度热搜',    icon: '🔎', api: 'baidu',    path: 'baidu/hot' },
+    { id: 'weibo',    name: '微博热搜',    icon: '🌤', api: 'weibo',    path: 'weibo' },
+    { id: 'douyin',   name: '抖音热点',    icon: '🎵', api: 'douyin',   path: 'douyin' },
+    { id: 'zhihu',    name: '知乎热榜',    icon: '💡', api: 'zhihu',    path: 'zhihu' },
+    { id: 'toutiao',  name: '今日头条',    icon: '📰', api: 'toutiao',  path: 'toutiao' },
+    { id: 'tieba',    name: '贴吧热议',    icon: '💬', api: 'tieba',    path: 'baidu/tieba' },
+    { id: 'itnews',   name: 'IT之家',      icon: '💻', api: 'itnews',   path: 'it-news' },
+    { id: 'hacker',   name: 'Hacker News', icon: '🟠', api: 'hacker',   path: 'hacker-news/top' },
+    /* v233：WhatsHot 聚合源（whatshot.top，免登录 RSS，api/news.php?ws=xxx 转发并解析） */
+    { id: 'cls',      name: '财联社电报',  icon: '📈', api: 'cls',      path: '', ws: true },
+    { id: 'kr36',     name: '36氪',        icon: '🚀', api: 'kr36',     path: '', ws: true },
+    { id: 'github',   name: 'GitHub 日榜', icon: '🐙', api: 'github',   path: '', ws: true },
+    { id: 'juejin',   name: '稀土掘金',    icon: '⛏️', api: 'juejin',   path: '', ws: true },
+    { id: 'v2ex',     name: 'V2EX',        icon: '🌐', api: 'v2ex',     path: '', ws: true },
+    { id: 'bilibili', name: '哔哩哔哩',    icon: '📺', api: 'bilibili', path: '', ws: true }
   ];
   var SRC_MAP = {};
   SOURCES.forEach(function (s) { SRC_MAP[s.id] = s; });
@@ -72,6 +82,11 @@ window.XYNews = (function () {
   function hhmmss(ts) {
     var d = new Date(+ts || Date.now());
     return pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds());
+  }
+  /* RSS 的 pubDate（GMT 字符串）→ 本地 HH:MM；解析不了就空串 */
+  function rssTime(s) {
+    var d = new Date(String(s || ''));
+    return isNaN(d.getTime()) ? '' : pad2(d.getHours()) + ':' + pad2(d.getMinutes());
   }
   function fmtNum(v) {
     v = +v || 0;
@@ -124,12 +139,12 @@ window.XYNews = (function () {
       throw e;
     });
   }
-  /* 先同源代理，失败再直连 60s：api 是 api/news.php 的 p 参数，path 是直连路径 */
-  function loadKey(api, path) {
+  /* 先同源代理，失败再直连 60s：api 是 api/news.php 的 p / ws 参数，path 是直连路径。
+     ws=true（WhatsHot RSS）只走同源代理：上游 RSS 没 CORS 头，浏览器不能直连。 */
+  function loadKey(api, path, ws) {
     var viaProxy = !proxyDead;
-    var first = viaProxy
-      ? dl('api/news.php?p=' + encodeURIComponent(api))
-      : Promise.reject({ code: 405 });
+    var url = ws ? 'api/news.php?ws=' + encodeURIComponent(api) : 'api/news.php?p=' + encodeURIComponent(api);
+    var first = viaProxy ? dl(url) : Promise.reject({ code: 405 });
     return first.then(function (d) { return d; }, function (e) {
       /* 只有「这层代理本身不存在 / 坏了」才永久降级直连（本地预览没有 PHP、404、
          返回的不是 JSON）；502 是上游一时没响应或限流 —— 这次退回直连试试，
@@ -137,6 +152,7 @@ window.XYNews = (function () {
       if (viaProxy && e && (e.json === false || e.status === 404 || e.code === 405 || e.code === 400)) {
         proxyDead = true;
       }
+      if (ws) throw e;
       return dl(SRC_BASE + (path || api));
     });
   }
@@ -189,6 +205,8 @@ window.XYNews = (function () {
         else if (srcId === 'hacker') sub = (+x.score || 0) + ' points' + (x.author ? ' · ' + clean(x.author) : '');
         else if (x.score) sub = clean(x.score);
         else if (srcId === 'itnews' && x.created) sub = clean(x.created).slice(5, 16);
+        else if (x.at) sub = rssTime(x.at);          /* WhatsHot RSS：pubDate → HH:MM */
+        else if (x.cat) sub = clean(x.cat);          /* 没时间就显示分类/作者（如 GitHub owner、B站 UP 主） */
         return {
           n: +x.rank || (i + 1),
           title: clean(x.title || x.name || x.word || ''),
@@ -201,12 +219,12 @@ window.XYNews = (function () {
   }
 
   /* ---------- 加载 ---------- */
-  function pull(kind, api, path, srcId) {
+  function pull(kind, api, path, srcId, ws) {
     var key = kind === 'hot' ? 'hot:' + srcId : kind;
     state.busy[key] = true;
     delete state.err[key];
     paintCard(kind);
-    return loadKey(api, path).then(function (data) {
+    return loadKey(api, path, ws).then(function (data) {
       state.busy[key] = false;
       if (kind === 'feed') state.feed = normFeed(data);
       else if (kind === 'hist') state.hist = normHist(data);
@@ -237,7 +255,7 @@ window.XYNews = (function () {
       var s = SRC_MAP[id];
       if (!s) return;
       var hk = 'hot:' + id;
-      if (!state.hots[id] && !state.busy[hk] && !state.err[hk]) jobs.push(['hot', s.api, s.path, id]);
+      if (!state.hots[id] && !state.busy[hk] && !state.err[hk]) jobs.push(['hot', s.api, s.path, id, !!s.ws]);
     });
     if (!state.hist) jobs.push(['hist', 'history', 'today-in-history']);
     if (!jobs.length) return;
@@ -245,8 +263,8 @@ window.XYNews = (function () {
     var chain = Promise.resolve();
     jobs.forEach(function (j, i) {
       chain = chain.then(function () {
-        if (i === 0) return pull(j[0], j[1], j[2], j[3]);
-        return new Promise(function (r) { setTimeout(r, 300); }).then(function () { return pull(j[0], j[1], j[2], j[3]); });
+        if (i === 0) return pull(j[0], j[1], j[2], j[3], j[4]);
+        return new Promise(function (r) { setTimeout(r, 300); }).then(function () { return pull(j[0], j[1], j[2], j[3], j[4]); });
       });
     });
   }
@@ -524,10 +542,10 @@ window.XYNews = (function () {
         '<div class="page-head__main">' +
           '<span class="eyebrow">News · 今日新闻</span>' +
           '<h1>看看今天</h1>' +
-          '<p>每天 60 秒的天下大事、几个平台的实时热榜，还有历史上的今天。只看看标题，点一条再去原文细读；内容直接来自网上的公开接口，本站不保存。</p>' +
+          '<p>每天 60 秒的天下大事、十几个平台的实时热榜（60s + WhatsHot 聚合），还有历史上的今天。只看看标题，点一条再去原文细读；内容直接来自网上的公开接口，本站不保存。</p>' +
         '</div>' +
         '<div class="page-head__side">' +
-          '<span class="news-stamp" id="newsStamp">📡 来自 60s API · 不存本站</span>' +
+          '<span class="news-stamp" id="newsStamp">📡 来自 60s / WhatsHot · 不存本站</span>' +
           '<button class="btn btn--ghost news-refresh" type="button" data-news-act="voice-all" id="newsVoiceAll" aria-pressed="false">🔊 播报要闻</button>' +
           '<button class="btn btn--ghost news-refresh" type="button" data-news-act="refresh">↻ 刷新</button>' +
         '</div>' +
@@ -541,7 +559,7 @@ window.XYNews = (function () {
         '</div>' +
       '</div>' +
       '<div id="newsHot"></div>' +
-      '<p class="news-foot">新闻标题、热榜与历史上的今天来自 <a href="https://github.com/vikiboss/60s" target="_blank" rel="noopener">60s API</a> 公开接口（MIT），本站只做展示、不在本站存储；标题与链接版权归原平台所有。</p>' +
+      '<p class="news-foot">新闻标题、热榜与历史上的今天来自 <a href="https://github.com/vikiboss/60s" target="_blank" rel="noopener">60s API</a> 与 <a href="https://github.com/alisen39/WhatsHot" target="_blank" rel="noopener">WhatsHot</a> 公开接口（均 MIT），本站只做展示、不在本站存储；标题与链接版权归原平台所有。</p>' +
       '</section>';
   }
 
@@ -665,8 +683,8 @@ window.XYNews = (function () {
   function paintStamp() {
     var el = rootEl && rootEl.querySelector('#newsStamp');
     if (!el) return;
-    if (!state.at) { el.textContent = '📡 来自 60s API · 不存本站'; return; }
-    el.textContent = '📡 来自 60s API · 更新于 ' + hhmmss(state.at);
+    if (!state.at) { el.textContent = '📡 来自 60s / WhatsHot · 不存本站'; return; }
+    el.textContent = '📡 来自 60s / WhatsHot · 更新于 ' + hhmmss(state.at);
   }
 
   /* ---------- 交互 ---------- */
@@ -683,7 +701,7 @@ window.XYNews = (function () {
     state.hotSel.push(id);
     paintCard('hot');
     var key = 'hot:' + id;
-    if (!state.hots[id] && !state.busy[key]) pull('hot', s.api, s.path, id);
+    if (!state.hots[id] && !state.busy[key]) pull('hot', s.api, s.path, id, !!s.ws);
   }
 
   function onClick(e) {
@@ -703,7 +721,7 @@ window.XYNews = (function () {
       } else if (kind === 'hot') {
         var sid = t.getAttribute('data-src') || '';
         var s = SRC_MAP[sid];
-        if (s && !state.busy['hot:' + sid]) pull('hot', s.api, s.path, sid);
+        if (s && !state.busy['hot:' + sid]) pull('hot', s.api, s.path, sid, !!s.ws);
       }
       return;
     }
