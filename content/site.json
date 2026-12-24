@@ -16,13 +16,34 @@
     "showTopSpace": true,
     "showTopRefresh": true,
     "spaceWidgets": [
-      { "id": "quick", "on": true },
-      { "id": "date", "on": true },
-      { "id": "today", "on": true },
-      { "id": "stats", "on": true },
-      { "id": "recent", "on": true },
-      { "id": "common", "on": true },
-      { "id": "activity", "on": true }
+      {
+        "id": "quick",
+        "on": true
+      },
+      {
+        "id": "date",
+        "on": true
+      },
+      {
+        "id": "today",
+        "on": true
+      },
+      {
+        "id": "stats",
+        "on": true
+      },
+      {
+        "id": "recent",
+        "on": true
+      },
+      {
+        "id": "common",
+        "on": true
+      },
+      {
+        "id": "activity",
+        "on": true
+      }
     ],
     "showIcons": false,
     "showDesc": false,
@@ -190,7 +211,7 @@
         {
           "n": "今日新闻",
           "u": "#/news",
-          "d": "今日要闻 · 热搜榜 · 历史上的今天，只看看标题"
+          "d": "今日要闻 · 热搜榜 · 历史上的今天"
         },
         {
           "n": "从零安装系统",
@@ -1198,10 +1219,6 @@
           "u": "https://www.shinnku.com/"
         },
         {
-          "n": "airAnime",
-          "u": "https://air.tls.moe/"
-        },
-        {
           "n": "漫自由",
           "u": "https://mhx12.com/"
         },
@@ -1818,10 +1835,6 @@
           "u": "https://dribbble.com/"
         },
         {
-          "n": "Gitlab",
-          "u": "https://gitlab.com/"
-        },
-        {
           "n": "freebie",
           "u": "https://freebiesupply.com/"
         },
@@ -1844,10 +1857,6 @@
         {
           "n": "heroku",
           "u": "https://www.heroku.com/"
-        },
-        {
-          "n": "Netlify",
-          "u": "https://www.netlify.com/"
         },
         {
           "n": "w3schools",
@@ -2130,10 +2139,6 @@
           "u": "https://vol.moe/"
         },
         {
-          "n": "Komiic漫画",
-          "u": "https://komiic.com/"
-        },
-        {
           "n": "奇乐搜",
           "u": "https://www.qileso.com/"
         },
@@ -2312,10 +2317,6 @@
         {
           "n": "医学百科",
           "u": "https://www.yixue.com/"
-        },
-        {
-          "n": "术语在线",
-          "u": "https://www.termonline.cn/"
         },
         {
           "n": "中国医院排行榜",
@@ -2690,10 +2691,6 @@
           "u": "https://www.ear0.com/sound"
         },
         {
-          "n": "淘声网",
-          "u": "https://www.tosound.com/"
-        },
-        {
           "n": "小森平免费音效",
           "u": "https://taira-komori.jpn.org/freesoundcn.html"
         },
@@ -2904,10 +2901,6 @@
         {
           "n": "MyFreeMp3",
           "u": "https://tools.liumingye.cn/music/"
-        },
-        {
-          "n": "找歌谱",
-          "u": "https://www.zhaogepu.com/"
         },
         {
           "n": "中文播客网",
@@ -4054,10 +4047,6 @@
           "u": "http://www.pngmart.com/"
         },
         {
-          "n": "免版权图片搜索",
-          "u": "https://www.logosc.cn/so/"
-        },
-        {
           "n": "视觉狩猎",
           "u": "https://visualhunt.com/"
         },
@@ -4242,10 +4231,6 @@
           "u": "http://simpletool.cn/"
         },
         {
-          "n": "logo在线生成",
-          "u": "http://www.logosc.cn/"
-        },
-        {
           "n": "实时台风路径图",
           "u": "https://tf.istrongcloud.com/"
         },
@@ -4264,10 +4249,6 @@
         {
           "n": "源代码生成图片",
           "u": "https://codeimg.io/"
-        },
-        {
-          "n": "一键换证件照底色",
-          "u": "http://www.bgconverter.com/"
         },
         {
           "n": "ScreenToGif",
@@ -5054,10 +5035,6 @@
           "u": "http://codepen.io/tsuhre/full/BYbjyg"
         },
         {
-          "n": "镜像炫光生成器",
-          "u": "http://weavesilk.com/"
-        },
-        {
           "n": "渐变层生成器",
           "u": "http://codepen.io/pissang/full/geajpX"
         },
@@ -5798,10 +5775,6 @@
           "u": "https://codecombat.163.com/"
         },
         {
-          "n": "可视化全球风速预览",
-          "u": "https://earth.nullschool.net/"
-        },
-        {
           "n": "毒鸡汤",
           "u": "http://www.nows.fun/"
         },
@@ -5848,10 +5821,6 @@
         {
           "n": "渣男说话的艺术",
           "u": "https://lovelive.tools/"
-        },
-        {
-          "n": "产品搜寻",
-          "u": "https://www.producthunt.com/"
         },
         {
           "n": "能不能好好说话",
@@ -5920,10 +5889,6 @@
         {
           "n": "对战游戏",
           "u": "https://www.cubeslam.com/"
-        },
-        {
-          "n": "连线游戏",
-          "u": "https://lines.frvr.com/"
         },
         {
           "n": "鼠标粒子效果",
@@ -6094,10 +6059,6 @@
           "u": "https://teshuzi.com/zh/handwriting/"
         },
         {
-          "n": "智能简笔画",
-          "u": "https://www.autodraw.com/"
-        },
-        {
           "n": "网格背景制作",
           "u": "https://edui.fun/wangge/"
         },
@@ -6202,16 +6163,8 @@
           "u": "https://fuun.fun/top"
         },
         {
-          "n": "Neal",
-          "u": "https://neal.fun/"
-        },
-        {
           "n": "极简番茄",
           "u": "https://t.kuaitu.cc/"
-        },
-        {
-          "n": "Sinqi Tools",
-          "u": "https://sinqi.tools/zh"
         },
         {
           "n": "元素周期表Pro",
@@ -6264,10 +6217,6 @@
         {
           "n": "WiFi连接卡片",
           "u": "https://wificard.io/"
-        },
-        {
-          "n": "易条形",
-          "u": "https://www.1txm.com/"
         },
         {
           "n": "免费纸盒模型",
@@ -6330,10 +6279,6 @@
           "u": "http://chuangzaoshi.com/"
         },
         {
-          "n": "优波",
-          "u": "http://www.ubuuk.com/"
-        },
-        {
           "n": "优秀博客",
           "u": "http://www.youxiuboke.com/"
         },
@@ -6364,10 +6309,6 @@
         {
           "n": "大数据导航",
           "u": "http://hao.199it.com/"
-        },
-        {
-          "n": "国外网址推荐",
-          "u": "http://www.egouz.com/"
         },
         {
           "n": "只读",
@@ -6624,10 +6565,6 @@
         {
           "n": "Pdfcandy",
           "u": "https://pdfcandy.com/cn/"
-        },
-        {
-          "n": "Office-Converter",
-          "u": "https://cn.office-converter.com/"
         },
         {
           "n": "PickFrom",
@@ -6990,10 +6927,6 @@
           "u": "https://www.kolrank.com/"
         },
         {
-          "n": "36氪",
-          "u": "http://36kr.com/"
-        },
-        {
           "n": "PMCAFF",
           "u": "https://www.pmcaff.com/"
         },
@@ -7008,10 +6941,6 @@
         {
           "n": "鸟哥笔记",
           "u": "http://www.niaogebiji.com/"
-        },
-        {
-          "n": "搜外网",
-          "u": "https://www.seowhy.com/"
         },
         {
           "n": "数英网",
@@ -7176,10 +7105,6 @@
         {
           "n": "199IT",
           "u": "http://www.199it.com/"
-        },
-        {
-          "n": "大数据导航",
-          "u": "http://hao.199it.com/"
         },
         {
           "n": "二十次幂",
@@ -7690,10 +7615,6 @@
           "u": "https://jupage.taobao.com/wow/tttj/act/index"
         },
         {
-          "n": "爱运营",
-          "u": "http://www.iyunying.org/"
-        },
-        {
           "n": "开山网(女鞋货源)",
           "u": "http://www.k3.cn/"
         },
@@ -7900,6 +7821,11 @@
         {
           "n": "教辅百宝箱",
           "u": "https://edu.zmpai.com/"
+        },
+        {
+          "n": "字帖工坊",
+          "u": "https://copycraft.looplooptech.com/",
+          "d": ""
         }
       ]
     },
@@ -8072,10 +7998,6 @@
         {
           "n": "库问搜索",
           "u": "http://www.koovin.com/"
-        },
-        {
-          "n": "PubScholar公益学术",
-          "u": "https://pubscholar.cn/"
         }
       ]
     },
@@ -8100,10 +8022,6 @@
         {
           "n": "share AE",
           "u": "https://www.shareae.cn/"
-        },
-        {
-          "n": "PR模板网",
-          "u": "https://prmuban.com/"
         },
         {
           "n": "GFXdownloa",
@@ -8264,10 +8182,6 @@
         {
           "n": "YesChatAI",
           "u": "https://www.yeschat.ai/zh-CN/"
-        },
-        {
-          "n": "Kimi AI",
-          "u": "https://kimi.moonshot.cn/"
         },
         {
           "n": "微撰",
@@ -8434,16 +8348,8 @@
           "u": "https://macwk.cn/"
         },
         {
-          "n": "马可波罗",
-          "u": "https://www.macbl.com/"
-        },
-        {
           "n": "独立的好东西",
           "u": "https://indiegoodies.com/"
-        },
-        {
-          "n": "Xclient",
-          "u": "https://xclient.info/"
         },
         {
           "n": "GoFans",
@@ -8476,10 +8382,6 @@
         {
           "n": "麦禾软件",
           "u": "https://www.machub.cn/"
-        },
-        {
-          "n": "苹果软件盒子",
-          "u": "https://www.macappbox.com/"
         },
         {
           "n": "BetterAndBetter",
@@ -8573,6 +8475,246 @@
     }
   ],
   "feed": [
+    {
+      "date": "2026-12-24",
+      "title": "Rake",
+      "url": "https://jonasjoe233.github.io/rake-mac/",
+      "desc": "一款免费开源的 macOS 磁盘清理工具\n它最大的特色是将整个磁盘空间可视化为一张地图\n让你直观地看到每个文件夹占用了多少空间，快速定位存储空间的去向，再自主选择需要清理的内容",
+      "tags": []
+    },
+    {
+      "date": "2026-12-24",
+      "title": "Filewise",
+      "url": "https://filewise.gatheon.com/",
+      "desc": "一款 Mac 上的文件整理工具\n用来让下载的 PDF、发票、截图、扫描件自己改好名、归好类：本地 AI 读懂文件内容\nYoung纯本地运行、永不删除文件、每步可撤销；免费下载，源码开源",
+      "tags": [
+        "工具"
+      ]
+    },
+    {
+      "date": "2026-12-24",
+      "title": "NeoPan网盘批量管理工具",
+      "url": "https://neopan.cn/",
+      "desc": "跨平台桌面应用，支持 Windows 和 macOS\n批量转存、批量重命名、自动同步、广告清理、链接转换\n一个工具搞定夸克网盘、百度网盘、迅雷云盘、UC 网盘",
+      "tags": []
+    },
+    {
+      "date": "2026-12-24",
+      "title": "Leise",
+      "url": "https://leiseapp.com/zh/",
+      "desc": "一款专为 Mac 打造的轻量级语音输入工具\n把声音它将语音识别与系统快捷键结合，只需按下右 Option 键，就能开始语音输入\n无论是在写邮件、编辑文档、聊天，还是填写网页表单，都可以直接通过说话完成文字输入",
+      "tags": []
+    },
+    {
+      "date": "2026-12-24",
+      "title": "eSIM 选购导航",
+      "url": "https://youres.im/",
+      "desc": "一个实用的中文 eSIM 选购导航平台\n专门帮助用户查找和筛选不同类型的流量卡与号码卡\n让你告别繁杂的信息搜索，更高效地找到适合自己的通信服务",
+      "tags": []
+    },
+    {
+      "date": "2026-12-24",
+      "title": "气球待办",
+      "url": "https://balloon.lowpower.me/",
+      "desc": "把待办，放进一片天空\n热气球记待办，飞艇放长期计划\n再让一架广告飞机，按时提醒你",
+      "tags": [
+        "工具"
+      ]
+    },
+    {
+      "date": "2026-12-24",
+      "title": "小米许愿棒",
+      "url": "https://wand.lowpower.me/",
+      "desc": "一款由独立开发者打造的 macOS 效率工具\n可以将小米蓝牙遥控器与 Mac 连接起来，让原本用于遥控操作的设备拥有更多生产力用途\n无论是语音输入、浏览长页面，还是切换应用，都可以通过遥控器上的实体按键完成，让日常电脑操作更加轻松",
+      "tags": [
+        "工具",
+        "效率"
+      ]
+    },
+    {
+      "date": "2026-12-24",
+      "title": "会客",
+      "url": "https://huike.lowpower.me/",
+      "desc": "一款轻量实用的在线氛围视频工具\n通过精选不同主题的视频内容，将普通屏幕变成充满格调的背景展示空间\n让居家休闲、朋友聚会和独处放松都更有感觉",
+      "tags": [
+        "工具"
+      ]
+    },
+    {
+      "date": "2026-12-24",
+      "title": "蓝鲸录音",
+      "url": "https://lowpower.me/projects/lossless-recorder/",
+      "desc": "独立开发者蓝天 BlueSky 打造的一款 macOS 原生录音应用\n它最大的特点就是：只录制 Mac 正在播放的系统声音，不录制麦克风，也不录制屏幕画面\n 无论是保存在线课程、音乐片段，还是收集应用程序中的音频内容，都可以轻松完成",
+      "tags": [
+        "mac",
+        "录音"
+      ]
+    },
+    {
+      "date": "2026-12-24",
+      "title": "什么火了",
+      "url": "https://whatshot.top/",
+      "desc": "一款专注于全网热点聚合与趋势追踪的工具\n它将400多个网站的热搜榜单、新闻快讯等内容进行统一整理\n让你通过一个网站就能快速了解各个平台正在关注什么。不仅可以查看实时热点\n还能追溯历史热榜、分析热点走势，甚至将数据接入自己的 AI 助手和开发项目",
+      "tags": [
+        "工具"
+      ]
+    },
+    {
+      "date": "2026-12-24",
+      "title": "NABFOX",
+      "url": "https://nabfox.com/zh-cn/",
+      "desc": "一款便捷、免费的在线多媒体下载工具，专为需要保存社交媒体内容的用户打造\n无需注册账号，无需安装任何软件\n只需复制并粘贴内容链接，即可快速下载视频、提取 MP3 音频、保存图片以及 GIF 动图，让喜欢的精彩内容轻松保存到本地设备",
+      "tags": [
+        "下载",
+        "工具"
+      ]
+    },
+    {
+      "date": "2026-12-24",
+      "title": "FloatLens浮镜",
+      "url": "https://fcwenmingxing.github.io/floatlens/info.html",
+      "desc": "重要的内容，一直在眼前\n把窗口、桌面或一小块画面，变成随手可见的置顶浮窗\n专注手头的事，不错过另一边",
+      "tags": [
+        "软件",
+        "mac"
+      ]
+    },
+    {
+      "date": "2026-12-24",
+      "title": "红薯卡 CardCraft",
+      "url": "https://zidliu11-ops.github.io/cardcraft/",
+      "desc": "一款轻量、免费的在线卡片生成工具\n能够将 Markdown 文本快速转换为精美的图片卡片，无需复杂的设计软件\n也不需要掌握专业的排版技巧，就能轻松制作出具有杂志质感的视觉内容",
+      "tags": [
+        "工具孤单"
+      ]
+    },
+    {
+      "date": "2026-12-24",
+      "title": "AI 胡须滤镜",
+      "url": "https://beardstyles.org/zh",
+      "desc": "BeardStyles是一款在线 AI 胡须造型工具，无需下载软件\n只需上传一张个人照片，就能借助 AI 生成不同胡须风格的上脸效果\n无论是准备第一次留胡子，还是想改变现有造型，都可以提前预览，找到更适合自己的形象",
+      "tags": []
+    },
+    {
+      "date": "2026-12-24",
+      "title": "常新",
+      "url": "https://freshen.gatheon.com/",
+      "desc": "一款专为 macOS 打造的免费开源应用管理工具\n将软件更新、应用安装和彻底卸载整合到一个地方，让 Mac 软件管理变得简单、高效又安心\n它不仅能一次性检查电脑上所有应用的更新，还能帮助你发现优质 Mac 软件，并通过安全校验机制降低安装风险\n无论是日常维护电脑，还是寻找新的效率工具，都能派上用场",
+      "tags": [
+        "mac"
+      ]
+    },
+    {
+      "date": "2026-12-24",
+      "title": "Monlight Studio",
+      "url": "https://wuy165.github.io/monlight/",
+      "desc": "一款专为 Windows 打造的全局鼠标特效与桌面萌宠工具\n将 3D 光学星沙、钻石切面、流光轨迹和趣味桌面互动融为一体\n内置 192 款精致特效，无需庞大的图片素材库，便能让每一次鼠标移动、点击和桌面互动都变得充满视觉惊喜",
+      "tags": [
+        "工具"
+      ]
+    },
+    {
+      "date": "2026-12-24",
+      "title": "初雪",
+      "url": "https://chuxue.billpwchan.art/",
+      "desc": "把一年的节令搬到你的 Mac 桌面上\n冬天雪积在 Dock 和窗口上，雪人住进来\n春天落樱花，夏天放烟花，节日到了那一天自己会来",
+      "tags": []
+    },
+    {
+      "date": "2026-12-24",
+      "title": "swoop",
+      "url": "https://swoop.muffin.xin/",
+      "desc": "轻量、快速的下载管理器\nRust 原生构建，让下载更快，让日常更轻",
+      "tags": [
+        "下载",
+        "mac"
+      ]
+    },
+    {
+      "date": "2026-12-24",
+      "title": "图片压缩 / 格式转换",
+      "url": "https://ka-ggg.github.io/image-compress/",
+      "desc": "批量压缩图片、JPG / PNG / WebP 互转，可调质量、限制最大边长\n或压到指定 KB 以内（适合报名照、附件限大小等场景）\n纯浏览器本地处理，图片不上传服务器，免注册，打开即用",
+      "tags": [
+        "图片",
+        "格式"
+      ]
+    },
+    {
+      "date": "2026-12-24",
+      "title": "CopyCraft字帖工坊",
+      "url": "https://copycraft.looplooptech.com/",
+      "desc": "一款免费开源的个性化字帖生成工具，专为儿童练字、家庭教育和学校教学设计\n无需复杂的排版操作，只需输入想要练习的内容，选择字体、字号和格子样式，就能快速生成适合打印的专属字帖",
+      "tags": [
+        "学习"
+      ]
+    },
+    {
+      "date": "2026-12-24",
+      "title": "视频转实况照片",
+      "url": "https://videotolive.app/zh/",
+      "desc": "把短视频做成 iPhone 实况照片或安卓动态照片，在浏览器里完成\n单文件转换永久免费不限次 · 无需注册 · 无水印\n文件在本机处理，绝不上传",
+      "tags": [
+        "在线",
+        "工具"
+      ]
+    },
+    {
+      "date": "2026-12-24",
+      "title": "CropImages",
+      "url": "https://cropimages.app/zh/",
+      "desc": "一款轻量便捷的在线批量图片裁剪工具\n无需下载安装软件，打开浏览器即可使用，帮助你快速完成图片裁剪与整理",
+      "tags": [
+        "图片",
+        "工具"
+      ]
+    },
+    {
+      "date": "2026-12-24",
+      "title": "Tactile 妙触",
+      "url": "https://app.needai.top/",
+      "desc": "为 macOS 带来媲美原生、丝滑顺畅的高级多指触控与手势增强体验\n独创 120Hz ProMotion 单次触发防异响引擎，集成字符轨迹绘制识别、触控板高级多指轻扫、单指驻留滑动、妙控鼠标 Pro 全表面手势以及场景预设与独立应用绑定\n具备极速省电模式与屏幕休眠自动挂起特性，闲置 0.0% CPU 占用\n采用 Metal GPU 硬件加速与事件驱动模型，彻底告别后台耗电\n原生 Universal 2 架构全面适配 Apple Silicon (M1/M2/M3/M4) 与 Intel 架构 Mac，最低支持 macOS 12 Monterey",
+      "tags": [
+        "mac",
+        "软件"
+      ]
+    },
+    {
+      "date": "2026-12-24",
+      "title": "求原图",
+      "url": "https://ynvan.com/",
+      "desc": "把视频定格成 GIF、实况与原图\n粘贴抖音、小红书、即梦、豆包、YouTube 或 X 的分享文字\n核对预览后，保存图片、下载视频，或选一段做成动图",
+      "tags": []
+    },
+    {
+      "date": "2026-12-24",
+      "title": "SnowAir",
+      "url": "https://github.com/CM-idea/SnowAir",
+      "desc": "SnowAir轻雪是一款轻量化效率工具\n涵盖截图、长截图、录屏、演示、白板、标注、贴图、OCR 识别、翻译、剪切板、图片编辑\n提供 Lite 版与功能更完整的专业版",
+      "tags": [
+        "工具",
+        "软件"
+      ]
+    },
+    {
+      "date": "2026-12-24",
+      "title": "Kiri",
+      "url": "https://kiri.yuxino.cn/zh/",
+      "desc": "截图、录屏和文字识别\n可以截图、录屏，复制图片里的文字，也能识别二维码\n截图后可以加上标注，保存的图片和视频都能在素材库里找到",
+      "tags": [
+        "截图",
+        "软件"
+      ]
+    },
+    {
+      "date": "2026-12-24",
+      "title": "Bug票雷达",
+      "url": "https://errorfareradar.com/zh/",
+      "desc": "机票特价与错误票价追踪网站，专门收集全球各地的 Bug 票、漏油票及优惠机票\n展示出发地、目的地、参考价格、航空公司和可出行日期，并按地区分类筛选，支持邮件订阅\n新发现符合条件的低价票后会发送提醒，普通促销、过期及待审核报价不会推送\n每条信息附有原始来源链接，免费使用，无需注册，订阅后需确认邮箱，支持随时退订",
+      "tags": [
+        "羊毛"
+      ]
+    },
     {
       "date": "2026-12-21",
       "title": "FrameCut",
@@ -14088,13 +14230,6 @@
       "title": "网盘俱乐部",
       "url": "https://pan.club/",
       "desc": "高质量百度网盘搜索引擎",
-      "tags": []
-    },
-    {
-      "date": "2026-02-13",
-      "title": "网盘俱乐部",
-      "url": "https://quark.pan.club/",
-      "desc": "夸克网盘资源搜引擎",
       "tags": []
     },
     {

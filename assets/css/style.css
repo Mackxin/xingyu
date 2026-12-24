@@ -6540,9 +6540,9 @@ html[data-route="space"] #spaceBtn{ color:var(--text); background:var(--glass-hi
 }
 .news-refresh{ flex:0 0 auto; }
 
-/* 两栏：左边要闻 + 历史上的今天，右边热榜 */
+/* 两栏：左边要闻，右边历史上的今天；热榜多源同看单独铺在下面一整块 */
 .news-grid{
-  display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,.9fr);
+  display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);
   gap:18px; align-items:start;
 }
 .news-col{ display:flex; flex-direction:column; gap:18px; min-width:0; }
@@ -6616,6 +6616,26 @@ a.news-hist__t:hover{ color:var(--ink-a1); }
 }
 .news-tab:hover{ color:var(--text); background:var(--glass-hi); }
 .news-tab.is-active{ background:var(--grad); color:#fff; }
+/* 热榜 · 多源同看（v232）：上面一排多选源胶囊，下面每个源一张卡自适应铺列 */
+.news-board{ margin-top:18px; }
+.news-board__head{
+  padding:16px 20px 14px; margin-bottom:16px;
+  background:var(--glass); border-radius:var(--r-lg);
+}
+.news-board__head .news-head{ margin-bottom:10px; }
+.news-tabs--multi{ margin-bottom:0; }
+.news-board__grid{
+  display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr));
+  gap:16px; align-items:start;
+}
+.news-hotcard{ padding:16px 18px; }
+.news-hotcard .news-head{ margin-bottom:8px; }
+.news-hotcard h3{
+  margin:0; font-size:14.5px; font-weight:700; letter-spacing:.02em;
+  display:inline-flex; align-items:center; gap:5px;
+}
+.news-hotcard__ico{ font-size:14px; }
+.news-hotcard .news-hot li{ padding:7px 0; }
 .news-hot{ list-style:none; margin:0; padding:0; }
 .news-hot li{
   display:flex; align-items:flex-start; gap:10px;
@@ -6695,11 +6715,36 @@ a.news-hist__t:hover{ color:var(--ink-a1); }
 }
 .news-voice__btn:hover{ background:var(--grad); color:#080a12; }
 html[data-theme="light"] .news-voice__btn:hover{ color:#080a12; }
+/* 播报音量（v232）：滑块只改朗读音量（utterance.volume），不动系统音量 */
+.news-vol{
+  flex:0 0 auto; display:inline-flex; align-items:center; gap:5px;
+  font-size:11.5px; color:var(--text-dim); line-height:1;
+}
+.news-vol input[type="range"]{
+  -webkit-appearance:none; appearance:none; width:64px; height:4px;
+  border-radius:99px; background:var(--glass-2); outline:none; cursor:pointer;
+}
+.news-vol input[type="range"]::-webkit-slider-thumb{
+  -webkit-appearance:none; appearance:none; width:12px; height:12px;
+  border-radius:50%; background:var(--ink-a1); border:none; cursor:pointer;
+}
+.news-vol input[type="range"]::-moz-range-thumb{
+  width:12px; height:12px; border-radius:50%; background:var(--ink-a1); border:none; cursor:pointer;
+}
+.news-vol em{
+  font-style:normal; min-width:32px; text-align:right;
+  font-variant-numeric:tabular-nums; color:var(--text-mute);
+}
+.news-voice__btn--go{ color:var(--ink-a1); }
 
 @media (max-width:760px){
   /* 手机端底部有主导航胶囊（.dock），播报条要抬到它上面 */
-  .news-voice{ bottom:calc(74px + env(safe-area-inset-bottom, 0px)); gap:6px; padding:8px 9px 8px 14px; }
-  .news-voice__btn{ padding:0 10px; }
+  .news-voice{ bottom:calc(74px + env(safe-area-inset-bottom, 0px)); gap:5px; padding:8px 8px 8px 12px; }
+  .news-voice__btn{ padding:0 8px; font-size:11.5px; }
+  .news-voice__label{ font-size:12px; }
+  .news-vol{ gap:3px; }
+  .news-vol input[type="range"]{ width:44px; }
+  .news-vol em{ display:none; }
 }
 
 @media (max-width:900px){

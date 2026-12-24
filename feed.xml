@@ -5,213 +5,208 @@
     <link>https://mackxin.github.io/xingyu/</link>
     <description>壹号为栈，随处可归 —— 每天一小条，记录遇见的工具、灵感与小发现，也写点长一点的文章。</description>
     <language>zh-cn</language>
-    <lastBuildDate>Mon, 21 Dec 2026 09:00:00 GMT</lastBuildDate>
+    <lastBuildDate>Thu, 24 Dec 2026 09:00:00 GMT</lastBuildDate>
     <generator>YIHAOZHAN gen-feed</generator>
     <atom:link href="https://mackxin.github.io/xingyu/feed.xml" rel="self" type="application/rss+xml" />
   <item>
-    <title>FrameCut</title>
-    <link>https://github.com/lidedongsn/frame-cut</link>
-    <guid isPermaLink="true">https://github.com/lidedongsn/frame-cut</guid>
-    <pubDate>Mon, 21 Dec 2026 09:00:00 GMT</pubDate>
-    <description>为 Apple 芯片 Mac 打造的 vlog 剪辑软件
-免费 · 无水印 · 全部本地运行 · 安装包不到 3 MB</description>
+    <title>Rake</title>
+    <link>https://jonasjoe233.github.io/rake-mac/</link>
+    <guid isPermaLink="true">https://jonasjoe233.github.io/rake-mac/</guid>
+    <pubDate>Thu, 24 Dec 2026 09:00:00 GMT</pubDate>
+    <description>一款免费开源的 macOS 磁盘清理工具
+它最大的特色是将整个磁盘空间可视化为一张地图
+让你直观地看到每个文件夹占用了多少空间，快速定位存储空间的去向，再自主选择需要清理的内容</description>
+  </item>
+  <item>
+    <title>Filewise</title>
+    <link>https://filewise.gatheon.com/</link>
+    <guid isPermaLink="true">https://filewise.gatheon.com/</guid>
+    <pubDate>Thu, 24 Dec 2026 09:00:00 GMT</pubDate>
+    <description>一款 Mac 上的文件整理工具
+用来让下载的 PDF、发票、截图、扫描件自己改好名、归好类：本地 AI 读懂文件内容
+Young纯本地运行、永不删除文件、每步可撤销；免费下载，源码开源</description>
+    <category>工具</category>
+  </item>
+  <item>
+    <title>NeoPan网盘批量管理工具</title>
+    <link>https://neopan.cn/</link>
+    <guid isPermaLink="true">https://neopan.cn/</guid>
+    <pubDate>Thu, 24 Dec 2026 09:00:00 GMT</pubDate>
+    <description>跨平台桌面应用，支持 Windows 和 macOS
+批量转存、批量重命名、自动同步、广告清理、链接转换
+一个工具搞定夸克网盘、百度网盘、迅雷云盘、UC 网盘</description>
+  </item>
+  <item>
+    <title>Leise</title>
+    <link>https://leiseapp.com/zh/</link>
+    <guid isPermaLink="true">https://leiseapp.com/zh/</guid>
+    <pubDate>Thu, 24 Dec 2026 09:00:00 GMT</pubDate>
+    <description>一款专为 Mac 打造的轻量级语音输入工具
+把声音它将语音识别与系统快捷键结合，只需按下右 Option 键，就能开始语音输入
+无论是在写邮件、编辑文档、聊天，还是填写网页表单，都可以直接通过说话完成文字输入</description>
+  </item>
+  <item>
+    <title>eSIM 选购导航</title>
+    <link>https://youres.im/</link>
+    <guid isPermaLink="true">https://youres.im/</guid>
+    <pubDate>Thu, 24 Dec 2026 09:00:00 GMT</pubDate>
+    <description>一个实用的中文 eSIM 选购导航平台
+专门帮助用户查找和筛选不同类型的流量卡与号码卡
+让你告别繁杂的信息搜索，更高效地找到适合自己的通信服务</description>
+  </item>
+  <item>
+    <title>气球待办</title>
+    <link>https://balloon.lowpower.me/</link>
+    <guid isPermaLink="true">https://balloon.lowpower.me/</guid>
+    <pubDate>Thu, 24 Dec 2026 09:00:00 GMT</pubDate>
+    <description>把待办，放进一片天空
+热气球记待办，飞艇放长期计划
+再让一架广告飞机，按时提醒你</description>
+    <category>工具</category>
+  </item>
+  <item>
+    <title>小米许愿棒</title>
+    <link>https://wand.lowpower.me/</link>
+    <guid isPermaLink="true">https://wand.lowpower.me/</guid>
+    <pubDate>Thu, 24 Dec 2026 09:00:00 GMT</pubDate>
+    <description>一款由独立开发者打造的 macOS 效率工具
+可以将小米蓝牙遥控器与 Mac 连接起来，让原本用于遥控操作的设备拥有更多生产力用途
+无论是语音输入、浏览长页面，还是切换应用，都可以通过遥控器上的实体按键完成，让日常电脑操作更加轻松</description>
+    <category>工具</category>
+    <category>效率</category>
+  </item>
+  <item>
+    <title>会客</title>
+    <link>https://huike.lowpower.me/</link>
+    <guid isPermaLink="true">https://huike.lowpower.me/</guid>
+    <pubDate>Thu, 24 Dec 2026 09:00:00 GMT</pubDate>
+    <description>一款轻量实用的在线氛围视频工具
+通过精选不同主题的视频内容，将普通屏幕变成充满格调的背景展示空间
+让居家休闲、朋友聚会和独处放松都更有感觉</description>
+    <category>工具</category>
+  </item>
+  <item>
+    <title>蓝鲸录音</title>
+    <link>https://lowpower.me/projects/lossless-recorder/</link>
+    <guid isPermaLink="true">https://lowpower.me/projects/lossless-recorder/</guid>
+    <pubDate>Thu, 24 Dec 2026 09:00:00 GMT</pubDate>
+    <description>独立开发者蓝天 BlueSky 打造的一款 macOS 原生录音应用
+它最大的特点就是：只录制 Mac 正在播放的系统声音，不录制麦克风，也不录制屏幕画面
+ 无论是保存在线课程、音乐片段，还是收集应用程序中的音频内容，都可以轻松完成</description>
+    <category>mac</category>
+    <category>录音</category>
+  </item>
+  <item>
+    <title>什么火了</title>
+    <link>https://whatshot.top/</link>
+    <guid isPermaLink="true">https://whatshot.top/</guid>
+    <pubDate>Thu, 24 Dec 2026 09:00:00 GMT</pubDate>
+    <description>一款专注于全网热点聚合与趋势追踪的工具
+它将400多个网站的热搜榜单、新闻快讯等内容进行统一整理
+让你通过一个网站就能快速了解各个平台正在关注什么。不仅可以查看实时热点
+还能追溯历史热榜、分析热点走势，甚至将数据接入自己的 AI 助手和开发项目</description>
+    <category>工具</category>
+  </item>
+  <item>
+    <title>NABFOX</title>
+    <link>https://nabfox.com/zh-cn/</link>
+    <guid isPermaLink="true">https://nabfox.com/zh-cn/</guid>
+    <pubDate>Thu, 24 Dec 2026 09:00:00 GMT</pubDate>
+    <description>一款便捷、免费的在线多媒体下载工具，专为需要保存社交媒体内容的用户打造
+无需注册账号，无需安装任何软件
+只需复制并粘贴内容链接，即可快速下载视频、提取 MP3 音频、保存图片以及 GIF 动图，让喜欢的精彩内容轻松保存到本地设备</description>
+    <category>下载</category>
+    <category>工具</category>
+  </item>
+  <item>
+    <title>FloatLens浮镜</title>
+    <link>https://fcwenmingxing.github.io/floatlens/info.html</link>
+    <guid isPermaLink="true">https://fcwenmingxing.github.io/floatlens/info.html</guid>
+    <pubDate>Thu, 24 Dec 2026 09:00:00 GMT</pubDate>
+    <description>重要的内容，一直在眼前
+把窗口、桌面或一小块画面，变成随手可见的置顶浮窗
+专注手头的事，不错过另一边</description>
     <category>软件</category>
     <category>mac</category>
   </item>
   <item>
-    <title>Voltip</title>
-    <link>https://voltip.firlab.app/zh/</link>
-    <guid isPermaLink="true">https://voltip.firlab.app/zh/</guid>
-    <pubDate>Sun, 20 Dec 2026 09:00:00 GMT</pubDate>
-    <description>开源的语音输入工具，文字出现在任意应用的光标处
-识别可以用本机模型离线完成，也可以交给内置服务或你自己的服务商
-AI 润色按你选择的预设整理措辞
-支持Windows、macOS、Linux 和 Android</description>
-    <category>语音</category>
+    <title>红薯卡 CardCraft</title>
+    <link>https://zidliu11-ops.github.io/cardcraft/</link>
+    <guid isPermaLink="true">https://zidliu11-ops.github.io/cardcraft/</guid>
+    <pubDate>Thu, 24 Dec 2026 09:00:00 GMT</pubDate>
+    <description>一款轻量、免费的在线卡片生成工具
+能够将 Markdown 文本快速转换为精美的图片卡片，无需复杂的设计软件
+也不需要掌握专业的排版技巧，就能轻松制作出具有杂志质感的视觉内容</description>
+    <category>工具孤单</category>
+  </item>
+  <item>
+    <title>AI 胡须滤镜</title>
+    <link>https://beardstyles.org/zh</link>
+    <guid isPermaLink="true">https://beardstyles.org/zh</guid>
+    <pubDate>Thu, 24 Dec 2026 09:00:00 GMT</pubDate>
+    <description>BeardStyles是一款在线 AI 胡须造型工具，无需下载软件
+只需上传一张个人照片，就能借助 AI 生成不同胡须风格的上脸效果
+无论是准备第一次留胡子，还是想改变现有造型，都可以提前预览，找到更适合自己的形象</description>
+  </item>
+  <item>
+    <title>常新</title>
+    <link>https://freshen.gatheon.com/</link>
+    <guid isPermaLink="true">https://freshen.gatheon.com/</guid>
+    <pubDate>Thu, 24 Dec 2026 09:00:00 GMT</pubDate>
+    <description>一款专为 macOS 打造的免费开源应用管理工具
+将软件更新、应用安装和彻底卸载整合到一个地方，让 Mac 软件管理变得简单、高效又安心
+它不仅能一次性检查电脑上所有应用的更新，还能帮助你发现优质 Mac 软件，并通过安全校验机制降低安装风险
+无论是日常维护电脑，还是寻找新的效率工具，都能派上用场</description>
+    <category>mac</category>
+  </item>
+  <item>
+    <title>Monlight Studio</title>
+    <link>https://wuy165.github.io/monlight/</link>
+    <guid isPermaLink="true">https://wuy165.github.io/monlight/</guid>
+    <pubDate>Thu, 24 Dec 2026 09:00:00 GMT</pubDate>
+    <description>一款专为 Windows 打造的全局鼠标特效与桌面萌宠工具
+将 3D 光学星沙、钻石切面、流光轨迹和趣味桌面互动融为一体
+内置 192 款精致特效，无需庞大的图片素材库，便能让每一次鼠标移动、点击和桌面互动都变得充满视觉惊喜</description>
     <category>工具</category>
   </item>
   <item>
-    <title>vivyTV</title>
-    <link>https://vivyv.com/</link>
-    <guid isPermaLink="true">https://vivyv.com/</guid>
-    <pubDate>Sun, 20 Dec 2026 09:00:00 GMT</pubDate>
-    <description>在线看动漫网站，收录热门新番、经典动画及剧场版
-支持搜索和按类型、年份、评分、连载状态进行筛选，还提供新番时间表和排行榜
-支持多个播放源切换、倍速播放以及弹幕开关，整体界面看着还是比较舒服的
-视频加载速度也很快，动漫追番爱好者可以体验一下，免费观看，无需注册</description>
-    <category>动漫</category>
+    <title>初雪</title>
+    <link>https://chuxue.billpwchan.art/</link>
+    <guid isPermaLink="true">https://chuxue.billpwchan.art/</guid>
+    <pubDate>Thu, 24 Dec 2026 09:00:00 GMT</pubDate>
+    <description>把一年的节令搬到你的 Mac 桌面上
+冬天雪积在 Dock 和窗口上，雪人住进来
+春天落樱花，夏天放烟花，节日到了那一天自己会来</description>
   </item>
   <item>
-    <title>sky-tv</title>
-    <link>https://github.com/sky22333/sky-tv/</link>
-    <guid isPermaLink="true">https://github.com/sky22333/sky-tv/</guid>
-    <pubDate>Sat, 19 Dec 2026 09:00:00 GMT</pubDate>
-    <description>一个现代化的跨平台视频播放器空壳应用
-支持导入用户自己的影视源和 IPTV 直播源
-用于搜索、分类、播放、收藏和继续观看</description>
-    <category>软件</category>
+    <title>swoop</title>
+    <link>https://swoop.muffin.xin/</link>
+    <guid isPermaLink="true">https://swoop.muffin.xin/</guid>
+    <pubDate>Thu, 24 Dec 2026 09:00:00 GMT</pubDate>
+    <description>轻量、快速的下载管理器
+Rust 原生构建，让下载更快，让日常更轻</description>
+    <category>下载</category>
+    <category>mac</category>
   </item>
   <item>
-    <title>蚂蚁数科大模型服务平台</title>
-    <link>https://maas.antdigital.com/invite/XY5QQ4UW</link>
-    <guid isPermaLink="true">https://maas.antdigital.com/invite/XY5QQ4UW</guid>
-    <pubDate>Sat, 19 Dec 2026 09:00:00 GMT</pubDate>
-    <description>邀请好友或被好友邀请再送2000Credits
-支持国产大模型，模型也非常全，图像、视频、文本、语音全部都支持
-邀请获得的2000Credits，仅限30天内使用
-推荐码：XY5QQ4UW</description>
-    <category>限时活动</category>
+    <title>图片压缩 / 格式转换</title>
+    <link>https://ka-ggg.github.io/image-compress/</link>
+    <guid isPermaLink="true">https://ka-ggg.github.io/image-compress/</guid>
+    <pubDate>Thu, 24 Dec 2026 09:00:00 GMT</pubDate>
+    <description>批量压缩图片、JPG / PNG / WebP 互转，可调质量、限制最大边长
+或压到指定 KB 以内（适合报名照、附件限大小等场景）
+纯浏览器本地处理，图片不上传服务器，免注册，打开即用</description>
+    <category>图片</category>
+    <category>格式</category>
   </item>
   <item>
-    <title>Wokwi</title>
-    <link>https://wokwi.com/</link>
-    <guid isPermaLink="true">https://wokwi.com/</guid>
-    <pubDate>Wed, 16 Dec 2026 09:00:00 GMT</pubDate>
-    <description>世界上最先进的 ESP32 模拟器
-使用 Wokwi，你可以在浏览器中直接创建和模拟数字电路</description>
-    <category>ESP32</category>
-  </item>
-  <item>
-    <title>How Its Wired</title>
-    <link>https://howitswired.org/zh-Hans</link>
-    <guid isPermaLink="true">https://howitswired.org/zh-Hans</guid>
-    <pubDate>Wed, 16 Dec 2026 09:00:00 GMT</pubDate>
-    <description>把家里的电箱拆开来玩
-需要收费的哦</description>
-    <category>电路</category>
-  </item>
-  <item>
-    <title>ESP32</title>
-    <link>https://learn-esp32.vercel.app/</link>
-    <guid isPermaLink="true">https://learn-esp32.vercel.app/</guid>
-    <pubDate>Wed, 16 Dec 2026 09:00:00 GMT</pubDate>
-    <description>一款小巧而强大的微控制器，内置 Wi-Fi 和蓝牙
-这块 DevKit 把它装在一块带 USB-C 和两排引脚的开发板上，随时可以接进你的电路</description>
-    <category>电路</category>
-    <category>ESP32</category>
-  </item>
-  <item>
-    <title>图盒 Tubox</title>
-    <link>https://tubox.top/</link>
-    <guid isPermaLink="true">https://tubox.top/</guid>
-    <pubDate>Tue, 15 Dec 2026 09:00:00 GMT</pubDate>
-    <description>在线图片处理工具箱，支持批量压缩、调整尺寸、添加水印、AI 抠图、高清放大、证件照换底、图片标注打码及 EXIF 隐私清除
-还可进行长图拼接、自由拼图、九宫格切图、小红书封面排版、GIF 制作、视频转 GIF 和二维码生成
-支持 JPG、PNG、WebP、AVIF 格式，所有处理均在浏览器本地进行，免费使用，无需注册</description>
-    <category>工具</category>
-  </item>
-  <item>
-    <title>西瓜影视</title>
-    <link>https://www.kanmovie.com.cn/</link>
-    <guid isPermaLink="true">https://www.kanmovie.com.cn/</guid>
-    <pubDate>Tue, 15 Dec 2026 09:00:00 GMT</pubDate>
-    <description>在线影视聚合站，覆盖电影、电视剧、动漫、综艺，以及美剧、日剧、韩剧、泰剧等内容
-支持按片名搜索，也可通过分类、地区、年份、规格、热度、好评等筛选浏览
-最棒的是内置了 30 条播放线路，且无需播放即可自动检测延迟，亲测速度快到飞起
-可以说是目前最棒的影视站之一了，免费使用，无需注册</description>
-    <category>影视</category>
-  </item>
-  <item>
-    <title>嘟嘟噜</title>
-    <link>https://dudulu.moe/</link>
-    <guid isPermaLink="true">https://dudulu.moe/</guid>
-    <pubDate>Tue, 15 Dec 2026 09:00:00 GMT</pubDate>
-    <description>二次元追番管理工具，支持与 bangumi 双向同步，可记录想看、在看、已完结、搁置和弃坑等状态
-可通过进度格子或滑块标记观看集数，并查看最新更新动态与每周放送日程
-内置综合番剧排行榜，结合 Bangumi、豆瓣、MAL 等多源评分与追番热度，免费使用，需要注册</description>
-    <category>二次元</category>
-  </item>
-  <item>
-    <title>GitHub 中文化</title>
-    <link>https://github.com/setube/github-chinese</link>
-    <guid isPermaLink="true">https://github.com/setube/github-chinese</guid>
-    <pubDate>Tue, 15 Dec 2026 09:00:00 GMT</pubDate>
-    <description>把 GitHub 界面翻译成简体中文、繁体中文的浏览器扩展，支持企业版站点
-附带下载加速、搜索净化、自动加载、图片预览、下载次数、新标签页打开、下载文件夹、中文自述文件、更新时间着色（Chrome、Edge、Firefox、Safari）</description>
-    <category>github</category>
-  </item>
-  <item>
-    <title>山·日语</title>
-    <link>https://gzh.tingtalk.online/</link>
-    <guid isPermaLink="true">https://gzh.tingtalk.online/</guid>
-    <pubDate>Tue, 15 Dec 2026 09:00:00 GMT</pubDate>
-    <description>面向日语学习者的在线学习网站，收录《大家的日语》和《新标日》教材文字内容
-涵盖会话、例句、语法和词汇，暂不包含练习题，还提供五十音图、日文输入教程、动词活用讲解及活用变形器
-可分步骤查看词形变化过程，具备音频后台播放、屏幕常亮和日文分词功能，完全免费，若要使用 AI 功能则需要注册</description>
-    <category>日语</category>
+    <title>CopyCraft字帖工坊</title>
+    <link>https://copycraft.looplooptech.com/</link>
+    <guid isPermaLink="true">https://copycraft.looplooptech.com/</guid>
+    <pubDate>Thu, 24 Dec 2026 09:00:00 GMT</pubDate>
+    <description>一款免费开源的个性化字帖生成工具，专为儿童练字、家庭教育和学校教学设计
+无需复杂的排版操作，只需输入想要练习的内容，选择字体、字号和格子样式，就能快速生成适合打印的专属字帖</description>
     <category>学习</category>
-  </item>
-  <item>
-    <title>MyDouyin</title>
-    <link>https://mydouyin.pages.dev/</link>
-    <guid isPermaLink="true">https://mydouyin.pages.dev/</guid>
-    <pubDate>Tue, 15 Dec 2026 09:00:00 GMT</pubDate>
-    <description>基于 Go 与 MyGo 构建的开源原生七合一视频桌面端，支持 macOS 13 Ventura 及以上（Apple Silicon / Intel）与 Windows 10/11
-无需 Electron、安卓模拟器、FFmpeg、Node 或 yt-dlp，单窗硬解畅看六大平台
-以及你自己添加的 TVBox 订阅、网盘与直播源；国内平台直连，海外平台走代理</description>
-    <category>软件</category>
-  </item>
-  <item>
-    <title>重要更新</title>
-    <link>http://yihaozhan.bond</link>
-    <guid isPermaLink="true">http://yihaozhan.bond</guid>
-    <pubDate>Tue, 08 Dec 2026 09:00:00 GMT</pubDate>
-    <description>保存好这域名，再有一个星期网站将迁移到此域名
-现在的这个域名将不在使用
-看到的就是有缘</description>
-  </item>
-  <item>
-    <title>SimplyKit</title>
-    <link>https://simplykit.cn/</link>
-    <guid isPermaLink="true">https://simplykit.cn/</guid>
-    <pubDate>Mon, 07 Dec 2026 09:00:00 GMT</pubDate>
-    <description>免费在线多功能工具集
-图片 · 视频 · PDF · 颜色 · 实用工具
-无需下载，浏览器即用
-一站式解决图片处理、视频压缩转换、文档转换、设计取色与日常办公需求</description>
-    <category>pdf</category>
-    <category>工具</category>
-  </item>
-  <item>
-    <title>罗码术</title>
-    <link>https://www.luomashu.com/</link>
-    <guid isPermaLink="true">https://www.luomashu.com/</guid>
-    <pubDate>Mon, 07 Dec 2026 09:00:00 GMT</pubDate>
-    <description>提供 180+ 种免费在线测试工具，涵盖反应速度、记忆力、专注力等认知基准测试
-MBTI、大五人格、九型人格等权威心理测评，以及多种趣味互动实验与休闲游戏</description>
-    <category>工具</category>
-  </item>
-  <item>
-    <title>JadeAI</title>
-    <link>https://jadeai.cturing.cn/zh</link>
-    <guid isPermaLink="true">https://jadeai.cturing.cn/zh</guid>
-    <pubDate>Mon, 07 Dec 2026 09:00:00 GMT</pubDate>
-    <description>用 AI 打造你的完美简历
-几分钟内创建专业、ATS 友好的简历
-AI 驱动，助你脱颖而出，拿下理想 Offer</description>
-    <category>简历</category>
-  </item>
-  <item>
-    <title>电台随身听</title>
-    <link>https://www.zhaotab.com/radio</link>
-    <guid isPermaLink="true">https://www.zhaotab.com/radio</guid>
-    <pubDate>Mon, 07 Dec 2026 09:00:00 GMT</pubDate>
-    <description>全国 FM 广播在线收听，涵盖中央台、香港电台及各省市地方近 1000 个频道
-包括音乐、新闻、交通、文艺等类型，采用复古收音机界面，可通过调频旋钮切换频道
-也支持按省份筛选、关键词搜索和随机播放
-支持收藏电台、睡眠定时及遇到无声频道时自动切换
-免费使用，无需注册。</description>
-  </item>
-  <item>
-    <title>拾码 · Shima QR</title>
-    <link>https://github.com/60ke/shima-qr</link>
-    <guid isPermaLink="true">https://github.com/60ke/shima-qr</guid>
-    <pubDate>Mon, 07 Dec 2026 09:00:00 GMT</pubDate>
-    <description>一款在本机识别二维码的免费 Chrome 扩展
-点开工具栏图标，就能从当前网页的可见画面中读出网址
-也支持共享窗口、图片与摄像头</description>
-    <category>工具</category>
-    <category>扩展</category>
   </item>
   </channel>
 </rss>

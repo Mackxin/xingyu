@@ -5,7 +5,9 @@
    站点自带页各自成模块，挂 window.XYNews，app.js 只负责喊 render() / bind()。
 
    内容从哪儿来：
-     · 每日要闻（60 秒读懂世界）、历史上的今天、百度 / 微博 / 抖音热榜
+     · 每日要闻（60 秒读懂世界）、历史上的今天
+     · 热榜多源同看（v232）：百度 / 微博 / 抖音 / 知乎 / 头条 / 贴吧 /
+       IT之家 / Hacker News
      · 全部来自公开的 60s API（github.com/vikiboss/60s，MIT）
    数据放哪儿：
      · 只放在这个模块的内存变量里，刷新页面即清；**不写 localStorage、不写 IndexedDB、
@@ -13,33 +15,51 @@
    怎么拉：
      · 先走同源 api/news.php?p=xxx（服务器只读转发 + 临时目录缓存 10 分钟，全站共用，
        避开 60s 按 IP 限流）；本地预览没有 PHP，404 后自动退回浏览器直连 60s（CORS 全开）。
-     · 三个来源按顺序拉、中间隔 300ms，不并发；429 会等 1.5 秒重试一次。
+     · 任务按顺序拉、中间隔 300ms，不并发；429 会等 1.5 秒重试一次。
+   语音播报（v231，v232 增强）：
+     · 浏览器自带的 Web Speech API（speechSynthesis），不引第三方、不联网。
+     · 播报条挂在 body 上（#newsVoice）：离开新闻页也继续念，其他页面底部有一个悬浮
+       播报条，可暂停/继续、切语速、拖音量、停止、一键回到新闻页。
    ========================================================= */
 window.XYNews = (function () {
   'use strict';
 
-  var SRC = 'https://60s.viki.moe/v2/';
+  var SRC_BASE = 'https://60s.viki.moe/v2/';
   var TTL = 10 * 60 * 1000;                 /* 内存里的这份数据 10 分钟内复用 */
-  /* 键必须跟 api/news.php 的 $NEWS_MAP 对齐（60s 那边的 baidu/hot 由 PHP 拼） */
-  var HOT_API = { baidu: 'baidu', weibo: 'weibo', douyin: 'douyin' };
-  var HOT_TABS = [['baidu', '百度热搜', '🔎'], ['weibo', '微博热搜', '🌤'], ['douyin', '抖音热点', '🎵']];
+  var HOT_LIMIT = 15;                       /* 每个热榜源最多展示/朗读 15 条 */
   var HIST_LIMIT = 6;                       /* 「历史上的今天」默认露出几条 */
+  /* 多源热榜表：id 同时是 api/news.php 的 p 参数；path 是直连 60s 的路径（两边都要对齐） */
+  var SOURCES = [
+    { id: 'baidu',   name: '百度热搜',    icon: '🔎', api: 'baidu',   path: 'baidu/hot' },
+    { id: 'weibo',   name: '微博热搜',    icon: '🌤', api: 'weibo',   path: 'weibo' },
+    { id: 'douyin',  name: '抖音热点',    icon: '🎵', api: 'douyin',  path: 'douyin' },
+    { id: 'zhihu',   name: '知乎热榜',    icon: '💡', api: 'zhihu',   path: 'zhihu' },
+    { id: 'toutiao', name: '今日头条',    icon: '📰', api: 'toutiao', path: 'toutiao' },
+    { id: 'tieba',   name: '贴吧热议',    icon: '💬', api: 'tieba',   path: 'baidu/tieba' },
+    { id: 'itnews',  name: 'IT之家',      icon: '💻', api: 'itnews',  path: 'it-news' },
+    { id: 'hacker',  name: 'Hacker News', icon: '🟠', api: 'hacker',  path: 'hacker-news/top' }
+  ];
+  var SRC_MAP = {};
+  SOURCES.forEach(function (s) { SRC_MAP[s.id] = s; });
+  var DEFAULT_SEL = ['baidu', 'weibo', 'douyin'];
 
   /* v231：语音播报 —— 用浏览器自带的 Web Speech API（speechSynthesis），不引第三方、不联网。
      支持情况：Chrome / Edge / Safari 桌面与安卓都有系统语音；不支持的浏览器（或无中文语音）
-     点按钮只给一句提示，不影响看新闻。状态全在内存，离开页面即停。 */
+     点按钮只给一句提示，不影响看新闻。状态全在内存，离开页面继续播。 */
   var HAS_TTS = typeof window !== 'undefined' && 'speechSynthesis' in window &&
     typeof window.SpeechSynthesisUtterance !== 'undefined';
   var RATES = [1, 1.25, 1.5, 0.8];          /* 语速档位：点了依次切 */
+  var volDefault = 0.8;                     /* 播报音量（0~1），跟系统音量无关，只影响朗读 */
   var voiceSeq = 0;                         /* cancel 后延迟开口的防重入票号 */
 
   /* 全部是内存状态：不落任何本地存储 */
   var state = {
-    feed: null, hist: null, hots: {}, hotTab: 'baidu',
+    feed: null, hist: null, hots: {}, hotSel: DEFAULT_SEL.slice(),
     at: 0, busy: {}, err: {}, histOpen: false,
-    voice: { list: [], i: -1, playing: false, paused: false, rate: 1, scope: '', cur: null, msg: '', msgTimer: 0 }
+    voice: { list: [], i: -1, playing: false, paused: false, rate: 1, vol: volDefault, scope: '', cur: null, msg: '', msgTimer: 0 }
   };
   var rootEl = null;
+  var barEl = null;
   var proxyDead = false;                    /* 没有 api/news.php（本地预览 / 纯静态托管）时置真 */
 
   function esc(s) {
@@ -104,11 +124,11 @@ window.XYNews = (function () {
       throw e;
     });
   }
-  /* 先同源代理，失败再直连 60s */
-  function loadKey(p) {
+  /* 先同源代理，失败再直连 60s：api 是 api/news.php 的 p 参数，path 是直连路径 */
+  function loadKey(api, path) {
     var viaProxy = !proxyDead;
     var first = viaProxy
-      ? dl('api/news.php?p=' + encodeURIComponent(p))
+      ? dl('api/news.php?p=' + encodeURIComponent(api))
       : Promise.reject({ code: 405 });
     return first.then(function (d) { return d; }, function (e) {
       /* 只有「这层代理本身不存在 / 坏了」才永久降级直连（本地预览没有 PHP、404、
@@ -117,7 +137,7 @@ window.XYNews = (function () {
       if (viaProxy && e && (e.json === false || e.status === 404 || e.code === 405 || e.code === 400)) {
         proxyDead = true;
       }
-      return dl(SRC + p);
+      return dl(SRC_BASE + (path || api));
     });
   }
 
@@ -150,33 +170,47 @@ window.XYNews = (function () {
       }).filter(function (x) { return x.title; })
     };
   }
-  function normHot(list) {
-    if (!Array.isArray(list)) return [];
-    return list.map(function (x, i) {
-      x = x || {};
-      var sub = '';
-      if (x.score_desc) sub = clean(x.score_desc);
-      else if (x.hot_value || x.hot) sub = fmtNum(x.hot_value || x.hot);
-      return {
-        n: +x.rank || (i + 1),
-        title: clean(x.title || x.name || ''),
-        sub: sub,
-        url: safeUrl(x.url || x.link || x.mobileUrl)
-      };
-    }).filter(function (x) { return x.title; }).slice(0, 30);
+  /* 热榜/资讯统一成 {n,title,sub,url}：兼容各源的字段名（60s 的 zhihu/toutiao/... 各不相同） */
+  function normHot(srcId, data) {
+    var out = [];
+    if (data && !Array.isArray(data) && Array.isArray(data.news)) {
+      /* AI 资讯：{date, news:[{title, detail, link, source}]} */
+      out = data.news.map(function (x, i) {
+        x = x || {};
+        return { n: i + 1, title: clean(x.title || ''), sub: clean(x.source || ''), url: safeUrl(x.link || '') };
+      });
+    } else if (Array.isArray(data)) {
+      out = data.map(function (x, i) {
+        x = x || {};
+        var sub = '';
+        if (x.score_desc) sub = clean(x.score_desc);
+        else if (x.hot_value_desc) sub = clean(x.hot_value_desc);
+        else if (x.hot_value || x.hot) sub = fmtNum(x.hot_value || x.hot);
+        else if (srcId === 'hacker') sub = (+x.score || 0) + ' points' + (x.author ? ' · ' + clean(x.author) : '');
+        else if (x.score) sub = clean(x.score);
+        else if (srcId === 'itnews' && x.created) sub = clean(x.created).slice(5, 16);
+        return {
+          n: +x.rank || (i + 1),
+          title: clean(x.title || x.name || x.word || ''),
+          sub: sub,
+          url: safeUrl(x.url || x.link || x.mobileUrl)
+        };
+      });
+    }
+    return out.filter(function (x) { return x.title; }).slice(0, HOT_LIMIT);
   }
 
   /* ---------- 加载 ---------- */
-  function pull(kind, api, tab) {
-    var key = kind === 'hot' ? 'hot:' + tab : kind;
+  function pull(kind, api, path, srcId) {
+    var key = kind === 'hot' ? 'hot:' + srcId : kind;
     state.busy[key] = true;
     delete state.err[key];
     paintCard(kind);
-    return loadKey(api).then(function (data) {
+    return loadKey(api, path).then(function (data) {
       state.busy[key] = false;
       if (kind === 'feed') state.feed = normFeed(data);
       else if (kind === 'hist') state.hist = normHist(data);
-      else state.hots[tab] = { at: Date.now(), list: normHot(data) };
+      else state.hots[srcId] = { at: Date.now(), list: normHot(srcId, data) };
       paintCard(kind);
     }, function (e) {
       state.busy[key] = false;
@@ -198,19 +232,21 @@ window.XYNews = (function () {
     state.at = Date.now();
     paintStamp();
     var jobs = [];
-    if (!state.feed) jobs.push(['feed', '60s']);
-    var hk = 'hot:' + state.hotTab;
-    if (!state.hots[state.hotTab] && !state.busy[hk] && !state.err[hk]) {
-      jobs.push(['hot', HOT_API[state.hotTab], state.hotTab]);
-    }
-    if (!state.hist) jobs.push(['hist', 'history']);
+    if (!state.feed) jobs.push(['feed', '60s', '60s']);
+    state.hotSel.forEach(function (id) {
+      var s = SRC_MAP[id];
+      if (!s) return;
+      var hk = 'hot:' + id;
+      if (!state.hots[id] && !state.busy[hk] && !state.err[hk]) jobs.push(['hot', s.api, s.path, id]);
+    });
+    if (!state.hist) jobs.push(['hist', 'history', 'today-in-history']);
     if (!jobs.length) return;
-    /* 一条一条按顺序发（中间隔 350ms）：60s 有短时限流，一上来三个并发更容易 429 */
+    /* 一条一条按顺序发（中间隔 300ms）：60s 有短时限流，一上来并发更容易 429 */
     var chain = Promise.resolve();
     jobs.forEach(function (j, i) {
       chain = chain.then(function () {
-        if (i === 0) return pull(j[0], j[1], j[2]);
-        return new Promise(function (r) { setTimeout(r, 350); }).then(function () { return pull(j[0], j[1], j[2]); });
+        if (i === 0) return pull(j[0], j[1], j[2], j[3]);
+        return new Promise(function (r) { setTimeout(r, 300); }).then(function () { return pull(j[0], j[1], j[2], j[3]); });
       });
     });
   }
@@ -238,10 +274,25 @@ window.XYNews = (function () {
 
   function voiceRateLabel(r) { return String(r) + '×'; }
 
-  /* 把朗读状态同步到三处：底部播报条、页头按钮文案、要闻当前条高亮 */
+  /* 全局播报条：挂在 body 上，翻页不会被 app.js 重画掉 —— 离开新闻页也能接着念 */
+  function ensureBar() {
+    if (barEl && barEl.parentNode) return barEl;
+    if (typeof document === 'undefined' || !document.body) return null;
+    barEl = document.createElement('div');
+    barEl.id = 'newsVoice';
+    barEl.className = 'news-voice';
+    barEl.hidden = true;
+    barEl.addEventListener('click', onClick);
+    barEl.addEventListener('input', onBarInput);
+    barEl.addEventListener('change', onBarInput);
+    document.body.appendChild(barEl);
+    return barEl;
+  }
+
+  /* 把朗读状态同步到三处：底部/全局播报条、页头按钮文案、要闻当前条高亮 */
   function voicePaint() {
     var v = state.voice;
-    var bar = rootEl && rootEl.querySelector('#newsVoice');
+    var bar = ensureBar();
     var show = !!(v.playing || v.msg);
     if (bar) {
       if (!show) {
@@ -250,16 +301,21 @@ window.XYNews = (function () {
       } else {
         bar.hidden = false;
         var label = v.playing
-          ? (v.paused ? '⏸ 已暂停' : '🔊 播报中') + ' ' + (v.i + 1) + ' / ' + v.list.length
+          ? (v.paused ? '⏸ 已暂停' : (v.scope === 'all' ? '🔊 播报要闻' : '🔊 单条朗读')) + ' ' + (v.i + 1) + ' / ' + v.list.length
           : v.msg;
+        var pct = Math.round(v.vol * 100);
         bar.innerHTML = '<span class="news-voice__label">' + esc(label) + '</span>' +
           (v.playing
-            ? '<button class="news-voice__btn" type="button" data-news-act="voice-toggle">' +
+            ? '<label class="news-vol" title="播报音量（只影响朗读，不动系统音量）">🔊' +
+                '<input type="range" min="0" max="100" step="5" value="' + pct + '" data-news-vol="1" aria-label="播报音量">' +
+                '<em>' + pct + '%</em></label>' +
+              '<button class="news-voice__btn" type="button" data-news-act="voice-toggle">' +
                 (v.paused ? '▶ 继续' : '⏸ 暂停') + '</button>' +
               '<button class="news-voice__btn" type="button" data-news-act="voice-rate" title="切换语速">' +
                 voiceRateLabel(v.rate) + '</button>' +
-              '<button class="news-voice__btn" type="button" data-news-act="voice-stop">⏹ 停止</button>'
-            : '<button class="news-voice__btn" type="button" data-news-act="voice-dismiss" aria-label="关闭提示">知道了</button>');
+              '<button class="news-voice__btn" type="button" data-news-act="voice-stop">⏹ 停止</button>' +
+              (!rootEl ? '<button class="news-voice__btn news-voice__btn--go" type="button" data-news-act="voice-open" title="回到今日新闻">📰 新闻</button>' : '')
+            : '<button class="news-voice__btn" type="button" data-news-act="voice-dismiss">知道了</button>');
       }
     }
     var btn = rootEl && rootEl.querySelector('#newsVoiceAll');
@@ -341,6 +397,7 @@ window.XYNews = (function () {
     catch (e) { stopVoice(); return; }
     u.lang = 'zh-CN';
     u.rate = v.rate;
+    u.volume = Math.max(0, Math.min(1, v.vol));   /* v232 音量控制：只影响朗读，不动系统音量 */
     var zv = zhVoice();
     if (zv) u.voice = zv;
     v.cur = u;
@@ -441,6 +498,25 @@ window.XYNews = (function () {
     }
   }
 
+  /* 音量滑块：拖动只改数，不重画整条（不然滑块会被重建，手指一松就跳）；
+     新音量对接下来念的句子立即生效，正在念的这句不打断。 */
+  function onBarInput(e) {
+    var t = e.target;
+    if (!t || !t.getAttribute || t.getAttribute('data-news-vol') !== '1') return;
+    var pct = Math.max(0, Math.min(100, +t.value || 0));
+    state.voice.vol = Math.round(pct) / 100;
+    var box = t.parentNode;
+    var em = box && box.querySelector ? box.querySelector('em') : null;
+    if (em) em.textContent = Math.round(pct) + '%';
+    if (state.voice.cur) { try { state.voice.cur.volume = state.voice.vol; } catch (err) {} }
+  }
+
+  /* 从其他页面点播报条上的「新闻」回到 #/news */
+  function voiceOpen() {
+    if (rootEl) return;
+    try { window.location.hash = '#/news'; } catch (e) {}
+  }
+
   /* ---------- 渲染：整页壳 ---------- */
   function render() {
     return '<section class="page news-page">' +
@@ -448,7 +524,7 @@ window.XYNews = (function () {
         '<div class="page-head__main">' +
           '<span class="eyebrow">News · 今日新闻</span>' +
           '<h1>看看今天</h1>' +
-          '<p>每天 60 秒的天下大事、大家正在搜的热榜，还有历史上的今天。只看看标题，点一条再去原文细读；内容直接来自网上的公开接口，本站不保存。</p>' +
+          '<p>每天 60 秒的天下大事、几个平台的实时热榜，还有历史上的今天。只看看标题，点一条再去原文细读；内容直接来自网上的公开接口，本站不保存。</p>' +
         '</div>' +
         '<div class="page-head__side">' +
           '<span class="news-stamp" id="newsStamp">📡 来自 60s API · 不存本站</span>' +
@@ -456,33 +532,33 @@ window.XYNews = (function () {
           '<button class="btn btn--ghost news-refresh" type="button" data-news-act="refresh">↻ 刷新</button>' +
         '</div>' +
       '</div>' +
-      '<div class="news-voice" id="newsVoice" hidden></div>' +
       '<div class="news-grid">' +
         '<div class="news-col">' +
           '<section class="news-card" id="newsFeed"></section>' +
+        '</div>' +
+        '<div class="news-col">' +
           '<section class="news-card" id="newsHist"></section>' +
         '</div>' +
-        '<aside class="news-col news-col--side">' +
-          '<section class="news-card" id="newsHot"></section>' +
-        '</aside>' +
       '</div>' +
+      '<div id="newsHot"></div>' +
       '<p class="news-foot">新闻标题、热榜与历史上的今天来自 <a href="https://github.com/vikiboss/60s" target="_blank" rel="noopener">60s API</a> 公开接口（MIT），本站只做展示、不在本站存储；标题与链接版权归原平台所有。</p>' +
       '</section>';
   }
 
-  /* ---------- 渲染：三张卡片 ---------- */
+  /* ---------- 渲染：卡片 ---------- */
   function skHtml(n) {
     var s = '';
     for (var i = 0; i < (n || 6); i++) s += '<i></i>';
     return '<div class="news-sk">' + s + '</div>';
   }
-  function emptyHtml(kind, err) {
+  function emptyHtml(kind, err, srcId) {
     var busy = err === 'busy';
     return '<div class="news-empty"><b>' + (busy ? '⏳' : '📡') + '</b>' +
       '<p>' + (busy
         ? '新闻接口有点忙（它按 IP 限流），等几秒再拉一次就好。'
         : '没拉到内容，可能是网络或接口临时抽风。') + '</p>' +
-      '<button class="news-more" type="button" data-news-act="retry" data-kind="' + kind + '">↻ 再试一次</button></div>';
+      '<button class="news-more" type="button" data-news-act="retry" data-kind="' + kind + '"' +
+        (srcId ? ' data-src="' + srcId + '"' : '') + '>↻ 再试一次</button></div>';
   }
 
   function feedCard() {
@@ -530,31 +606,53 @@ window.XYNews = (function () {
         : '');
   }
 
-  function hotCard() {
-    var tab = state.hotTab;
-    var key = 'hot:' + tab;
-    var err = state.err[key];
-    var cur = state.hots[tab];
-    var tabsHtml = '<div class="news-tabs">' + HOT_TABS.map(function (t) {
-      return '<button class="news-tab' + (t[0] === tab ? ' is-active' : '') + '" type="button" ' +
-        'data-news-act="hot-tab" data-tab="' + t[0] + '">' + t[2] + ' ' + t[1] + '</button>';
-    }).join('') + '</div>';
-    var head = '<div class="news-head"><h2>🔥 热搜榜</h2>' +
-      (cur && cur.at ? '<em>看个热闹 · ' + hhmmss(cur.at) + ' 拉的</em>' : '<em>大家正在搜什么</em>') + '</div>';
-    if (!cur) return head + tabsHtml + (err ? emptyHtml('hot', err) : skHtml(8));
-    if (!cur.list.length) return head + tabsHtml + emptyHtml('hot', 'fail');
-    return head + tabsHtml +
-      '<ol class="news-hot">' + cur.list.map(function (it) {
-        var tl = it.url
-          ? '<a href="' + esc(it.url) + '" target="_blank" rel="noopener">' + esc(it.title) + '</a>'
-          : '<span class="news-hot__t">' + esc(it.title) + '</span>';
-        return '<li><span class="news-rank">' + esc(it.n) + '</span>' +
-          '<div class="news-hot__main">' + tl + (it.sub ? '<em>' + esc(it.sub) + '</em>' : '') + '</div></li>';
-      }).join('') + '</ol>';
+  /* 热榜：多选源 + 每源一卡同时展示（v232 从单选三页签改成多选同看） */
+  function hotBoard() {
+    var sel = state.hotSel;
+    var chips = SOURCES.map(function (s) {
+      var on = sel.indexOf(s.id) >= 0;
+      return '<button class="news-tab' + (on ? ' is-active' : '') + '" type="button" ' +
+        'data-news-act="hot-toggle" data-src="' + s.id + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
+        s.icon + ' ' + esc(s.name) + '</button>';
+    }).join('');
+    var cols = sel.map(function (id) {
+      var s = SRC_MAP[id];
+      if (!s) return '';
+      var key = 'hot:' + id;
+      var cur = state.hots[id];
+      var err = state.err[key];
+      var busy = state.busy[key];
+      var body;
+      if (!cur) {
+        body = err ? emptyHtml('hot', err, id) : skHtml(8);
+      } else if (!cur.list.length) {
+        body = emptyHtml('hot', 'fail', id);
+      } else {
+        body = '<ol class="news-hot">' + cur.list.map(function (it) {
+          var tl = it.url
+            ? '<a href="' + esc(it.url) + '" target="_blank" rel="noopener">' + esc(it.title) + '</a>'
+            : '<span class="news-hot__t">' + esc(it.title) + '</span>';
+          return '<li><span class="news-rank">' + esc(it.n) + '</span>' +
+            '<div class="news-hot__main">' + tl + (it.sub ? '<em>' + esc(it.sub) + '</em>' : '') + '</div></li>';
+        }).join('') + '</ol>';
+      }
+      return '<section class="news-card news-hotcard" data-hot-src="' + id + '">' +
+        '<div class="news-head"><h3><span class="news-hotcard__ico">' + s.icon + '</span>' + esc(s.name) + '</h3>' +
+        '<em>' + (cur && cur.at ? hhmmss(cur.at) + ' 拉的' : (busy ? '正在拉取…' : '看个热闹')) + '</em></div>' +
+        body + '</section>';
+    }).join('');
+    return '<div class="news-board">' +
+      '<div class="news-board__head">' +
+        '<div class="news-head"><h2>🔥 热榜 · 多源同看</h2>' +
+          '<em>点一下选源，可以同时看多家（已选 ' + sel.length + ' / ' + SOURCES.length + '）</em></div>' +
+        '<div class="news-tabs news-tabs--multi">' + chips + '</div>' +
+      '</div>' +
+      '<div class="news-board__grid" id="newsBoardGrid">' + cols + '</div>' +
+    '</div>';
   }
 
   function cardHtml(kind) {
-    return kind === 'feed' ? feedCard() : kind === 'hist' ? histCard() : hotCard();
+    return kind === 'feed' ? feedCard() : kind === 'hist' ? histCard() : hotBoard();
   }
   function paintCard(kind) {
     if (!rootEl) return;
@@ -572,42 +670,51 @@ window.XYNews = (function () {
   }
 
   /* ---------- 交互 ---------- */
-  function switchHot(tab) {
-    if (tab === state.hotTab || !HOT_API[tab]) return;
-    state.hotTab = tab;
+  function toggleHot(id) {
+    var s = SRC_MAP[id];
+    if (!s) return;
+    var i = state.hotSel.indexOf(id);
+    if (i >= 0) {
+      if (state.hotSel.length <= 1) return;   /* 至少留一个源，不然整块空掉 */
+      state.hotSel.splice(i, 1);
+      paintCard('hot');
+      return;
+    }
+    state.hotSel.push(id);
     paintCard('hot');
-    var c = state.hots[tab];
-    if (c && c.at && Date.now() - c.at < TTL) return;
-    if (state.busy['hot:' + tab]) return;
-    pull('hot', HOT_API[tab], tab);
+    var key = 'hot:' + id;
+    if (!state.hots[id] && !state.busy[key]) pull('hot', s.api, s.path, id);
   }
 
   function onClick(e) {
     var t = e.target && e.target.closest ? e.target.closest('[data-news-act]') : null;
-    if (!t || !rootEl || !rootEl.contains(t)) return;
+    if (!t) return;
+    if (!((rootEl && rootEl.contains(t)) || (barEl && barEl.contains(t)))) return;
     var act = t.getAttribute('data-news-act');
     if (act === 'refresh') {
-      if (state.busy.feed || state.busy.hist || state.busy['hot:' + state.hotTab]) return;
+      if (state.busy.feed || state.busy.hist) return;
       ensure(true);
       return;
     }
     if (act === 'retry') {
       var kind = t.getAttribute('data-kind') || '';
       if (kind === 'feed' || kind === 'hist') {
-        if (!state.busy[kind]) pull(kind, kind === 'feed' ? '60s' : 'history');
+        if (!state.busy[kind]) pull(kind, kind === 'feed' ? '60s' : 'history', kind === 'feed' ? '60s' : 'today-in-history');
       } else if (kind === 'hot') {
-        var tb = state.hotTab;
-        if (!state.busy['hot:' + tb]) pull('hot', HOT_API[tb], tb);
+        var sid = t.getAttribute('data-src') || '';
+        var s = SRC_MAP[sid];
+        if (s && !state.busy['hot:' + sid]) pull('hot', s.api, s.path, sid);
       }
       return;
     }
-    if (act === 'hot-tab') { switchHot(t.getAttribute('data-tab')); return; }
+    if (act === 'hot-toggle') { toggleHot(t.getAttribute('data-src')); return; }
     if (act === 'hist-more') { state.histOpen = !state.histOpen; paintCard('hist'); return; }
     if (act === 'voice-all') { voiceAll(); return; }
     if (act === 'voice-item') { voiceOne(+t.getAttribute('data-i')); return; }
     if (act === 'voice-toggle') { voiceTogglePause(); return; }
     if (act === 'voice-rate') { voiceRate(); return; }
     if (act === 'voice-stop') { stopVoice(); return; }
+    if (act === 'voice-open') { voiceOpen(); return; }
     if (act === 'voice-dismiss') { voiceDismiss(); return; }
   }
 
@@ -626,10 +733,10 @@ window.XYNews = (function () {
   }
 
   function leave() {
-    /* 离开页面立刻停掉朗读：声音不该跟着人跑到别的页 */
-    stopVoice();
-    /* 只断引用：state 留着（10 分钟内回来不重拉）；没有定时器、没有连接要收 */
+    /* v232：离开新闻页**不停播** —— 声音继续，播报条挂在 body 上跟着去别的页面；
+       想停用播报条上的「停止」，回来看点播报条上的「📰 新闻」。 */
     rootEl = null;
+    voicePaint();
   }
 
   return { render: render, bind: bind, leave: leave };
