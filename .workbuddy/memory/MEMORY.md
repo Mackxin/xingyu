@@ -1,8 +1,8 @@
 # 壹号栈 · 长期记忆
 
-零依赖静态 SPA（hash 路由 + 原生 JS）。站点 **v237**，App **2.9.38（code 79）**，站名「壹号栈」。
+零依赖静态 SPA（hash 路由 + 原生 JS）。站点 **v238**，App **2.9.38（code 79）**，站名「壹号栈」。
 主域 `http://yihaozhan.bond/`（仅 http；旧 .xyz 仅兼容）。Pages `mackxin.github.io/xingyu/`（301 到主域）。
-App 仓 `Mackxin/yihaozhan-app`；**仓库公开**。**动代码前先读** `GOTCHAS-SITE.md`（171）/ `GOTCHAS-APP.md`（166）。
+App 仓 `Mackxin/yihaozhan-app`；**仓库公开**。**动代码前先读** `GOTCHAS-SITE.md`（172）/ `GOTCHAS-APP.md`（166）。
 
 ## 红线
 
@@ -52,6 +52,7 @@ compileSdk 34 / minSdk 26。构建：JAVA_HOME=openjdk@17 `./gradlew :app:assemb
 
 ## 拐点与环境
 
+- v238 后台「上线完成」弹窗日志框加高（运行态 min(46vh,320px)、结束态 min(54vh,400px)、移动 300px）+ 卡片加宽 462→560px，完成态日志多带行（slice -160）。
 - v237 本地草稿带烘焙指纹 `rev`（`site-data.js`，nav+feed+posts sha1 前 10；草稿 `snap` 对不上 / 无 snap 老草稿自动清掉）→ 修「本地预览被旧草稿 `xingyu.draft.v1` 盖住、看不到线上新分享」；`loadPack` 的 `&b=` 改用 `rev` 防同日内容更新被 SW 缓存。
 - v236 今日要闻宽屏两列 + 条数可选 15/20/30（默认 30；60s 固定 15 条，多出用 Horizon 多 entry 去重补到 cnt，`xingyu.news.cnt` 记偏好，语音按显示列表）；App 2.9.38(79) 同款 + SharedPreferences `newsCnt` + 宽屏 ≥600dp 两列（BoxWithConstraints 的 else 分支要包 Column，不然条目叠一块）。
 - v235 今日新闻去掉「历史上的今天」（小宝：不需要）：网页删 hist 模块与 `#newsHist`、`.news-grid` 改单栏满宽，App 删 `HistData/parseHist/loadHist/item(hist)`，导航描述改「今日要闻 · 15 家热榜 · AI 速递」（content/site.json + build-content 重烘 + app.js ensureNewsEntry）；`api/news.php` 未动；

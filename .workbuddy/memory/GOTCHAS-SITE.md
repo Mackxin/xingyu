@@ -1654,3 +1654,16 @@
      · 发版：v237（index.html `?v=` ×7 + sw.js VERSION +1）；sync 传 5 个文件（镜像 51/51、Pages 202612261327）；
        线上 5 文件 sha256 全一致；生产域 puppeteer（/tmp/xy237/prod.js）：788 条、今日 4 条、无 ghost、`rev=38c44f6952`、
        `site-feed.js?v=237&b=38c44f6952`、0 pageerror。
+
+172. **站点 v238：后台「发布/上线完成」弹窗日志框加高加宽**（小宝：「这个框可以显示多一点内容」）。
+     · 原来是 `.xyd__card` 宽 `min(462px,100%)`；`.xyd__log` 运行态 `max-height:172px`、结束态 `.xyd.is-done .xyd__log` 只有 `118px`/`10.4px` 字，只露 4~5 行；完成态日志还只带 `slice(-40)` 行。
+     · 改：新增 `.xyd__card--run{ width:min(560px,100%) }`；`.xyd__log{ flex:0 1 auto; min-height:0; max-height:min(46vh,320px); font-size:11.2px }`；
+       `.xyd.is-done .xyd__log{ max-height:min(54vh,400px); font-size:11.4px; opacity:.94 }`；
+       移动端 `@media(max-width:520px)` 里 `.xyd__log{max-height:min(40vh,240px)}`、`.xyd.is-done .xyd__log{max-height:min(46vh,300px)}`
+       （媒体查询在 done 规则之后，特指性 `.xyd.is-done .xyd__log` 更高，所以移动端 done 必须再写一条）。
+     · `admin.js`：`xydRunDone` 三处（没发出去 / 试跑通过 / 上线完成）日志 `slice(-40)` → `slice(-160)`。
+     · 验收 `/tmp/xy238/web.js`（预览 8351；口令门 `#adminPass` 填 `xingyu` 提交 `#adminLogin` 的 submit 事件；CLI 注入 `.xyd` 仿完成态/运行态）：
+       1280×1100 完成态卡片 560px、日志 390px 显 19 行全见；运行态 269px 显 13 行；390×844 移动 300px 显 14 行、卡片 362px；0 pageerror。
+       ⚠️ puppeteer `setViewport({isMobile:true})` 会重载页面，注入的 DOM 会没；要重新塞。
+     · 发版：v238（index.html `?v=` ×7 + sw.js VERSION）；提交 `36485fd`；sync 只传 4 个文件（style.css/admin.js/index.html/sw.js），镜像 52/52 一致；
+       线上 4 文件 sha256 全一致；Pages build 202612261433。
