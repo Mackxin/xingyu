@@ -9,6 +9,15 @@
     <generator>YIHAOZHAN gen-feed</generator>
     <atom:link href="https://mackxin.github.io/xingyu/feed.xml" rel="self" type="application/rss+xml" />
   <item>
+    <title>服务器升级预告</title>
+    <link>https://mackxin.github.io/xingyu/</link>
+    <guid isPermaLink="true">https://mackxin.github.io/xingyu/</guid>
+    <pubDate>Sat, 26 Dec 2026 09:00:00 GMT</pubDate>
+    <description>群里有些人说访问网站慢，现在也不是能用
+现开放服务器赞助，赞助将用来服务器升级，可以让访问更稳定
+感谢支持，有能力的可以支持，不支持网站也是可以访问的，不影响</description>
+  </item>
+  <item>
     <title>APK 搜索器</title>
     <link>https://apk.pixcat.cn/</link>
     <guid isPermaLink="true">https://apk.pixcat.cn/</guid>
@@ -198,16 +207,6 @@ Young纯本地运行、永不删除文件、每步可撤销；免费下载，源
 它不仅能一次性检查电脑上所有应用的更新，还能帮助你发现优质 Mac 软件，并通过安全校验机制降低安装风险
 无论是日常维护电脑，还是寻找新的效率工具，都能派上用场</description>
     <category>mac</category>
-  </item>
-  <item>
-    <title>Monlight Studio</title>
-    <link>https://wuy165.github.io/monlight/</link>
-    <guid isPermaLink="true">https://wuy165.github.io/monlight/</guid>
-    <pubDate>Thu, 24 Dec 2026 09:00:00 GMT</pubDate>
-    <description>一款专为 Windows 打造的全局鼠标特效与桌面萌宠工具
-将 3D 光学星沙、钻石切面、流光轨迹和趣味桌面互动融为一体
-内置 192 款精致特效，无需庞大的图片素材库，便能让每一次鼠标移动、点击和桌面互动都变得充满视觉惊喜</description>
-    <category>工具</category>
   </item>
   </channel>
 </rss>
