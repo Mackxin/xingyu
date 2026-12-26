@@ -1625,3 +1625,32 @@
        30 条两列、`news.js?v=236`、切 15/回 30 正常、0 pageerror；9 文件线上 sha256 全一致（app.pub 生产 http 域无 serviceWorker，`navigator.serviceWorker` 是 undefined）。
      · 发布：`6ce72fc`（站点 v236 + APK，hook 自动重烘 app.json）→ `b191029`（`gen-app-json --plain --force` build 202612261327 + gzip 重压）；
        sync 传 9 文件（3 批）镜像 51/51、Pages build 202612261327；`gh release create v2.9.38`。
+
+171. **本地预览少了线上新分享：旧草稿 `xingyu.draft.v1` 在预览里盖住烘焙数据**（v237 修）。
+     · 现象（2026-12-26）：线上 `#/share` 2026-12-26 已有 4 条新分享、788 条；
+       小宝本地 `127.0.0.1:8326` 预览只有 785 条，「那年今日」还挂着一条仓库里根本不存在的
+       「服务器升级预告」。仓库 `site-feed.js` / `site-data.js` / `content/site.json` 都是 788（4 条齐全）。
+     · 原因：`config.js` 的 `Store.feed()` / `dataCategories()` / `posts()` 在 `previewOrigin()`
+       （127.0.0.1 / localhost）下**无条件优先读 localStorage 草稿** `xingyu.draft.v1` 的对应数组；
+       草稿是以前后台改的（785 条那一版），一直没清，于是本地预览拿旧草稿盖住新烘焙包。
+       线上真实域名不读草稿，所以线上是对的。
+     · 处置口径：在**同一个端口**（localStorage 按 origin 隔离）的 Console 执行
+       `localStorage.removeItem('xingyu.draft.v1'); location.reload()`；或 `#/admin` 顶部「🗑 丢弃草稿」；
+       或换端口 / 无痕窗口预览（新 origin 没有草稿）。左下角「草稿预览」小胶囊就是草稿在生效的信号。
+     · v237 根治：`tools/build-content.js` 给 `site-data.js` 加 `rev`（nav+feed+posts 的 sha1 前 10 位，
+       内容不变则不变）；`config.js` 的 `draft()` 增加指纹校验 —— 草稿 `snap !== bakedRev()`
+       （含没有 snap 的老草稿）当场 `localStorage.removeItem` + 置 `Store.draftDropped`，
+       预览回到线上最新；`app.js` `paintDraftBar()` 首帧 toast 一次「旧草稿已过期，已自动丢弃」。
+       `draftSet()` 每次写草稿都记 `snap = bakedRev()`；指纹对得上的新草稿照常预览（顶部仍有草稿条）。
+       注意：这是**整份**丢弃（nav/feed/posts 同一指纹），过期草稿里的未发布改动会一起没；
+       要留就先 `copy(localStorage.getItem('xingyu.draft.v1'))`。
+     · 顺带：`loadPack()` 的缓存指纹 `&b=` 原来用 `builtAt`（只有日期，同一天改内容不变 →
+       SW 缓存优先会把旧包喂回来），v237 改优先用 `rev`（没有 rev 才退回 builtAt）。
+     · 验收（预览 8350 `python3 tools/preview.py --port 8350 --no-open --no-publish` + puppeteer `/tmp/xy237/web.js`）：
+       基线 788/今日 4 条；塞一份无 snap 的 785 条老草稿（含「服务器升级预告」）→ 刷新后自动清掉、显示 788、
+       ghost 不出现、草稿条不出现；塞 `snap=rev` 的新草稿 → 789 条 + 草稿条照常；塞 `snap=deadbeef00` →
+       788 条草稿被清；`site-feed.js?v=237&b=38c44f6952`；0 pageerror；`/tmp/xy237/admin.js` 确认
+       `#/admin` 无报错、`XYStore.setFeed` 建的新草稿带 `snap=38c44f6952`。
+     · 发版：v237（index.html `?v=` ×7 + sw.js VERSION +1）；sync 传 5 个文件（镜像 51/51、Pages 202612261327）；
+       线上 5 文件 sha256 全一致；生产域 puppeteer（/tmp/xy237/prod.js）：788 条、今日 4 条、无 ghost、`rev=38c44f6952`、
+       `site-feed.js?v=237&b=38c44f6952`、0 pageerror。
