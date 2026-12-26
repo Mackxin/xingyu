@@ -1062,3 +1062,20 @@
      · 模拟器网络这次开机 `Wifi is not connected`（Active default network: none）→ `adb shell cmd wifi connect-network AndroidWifi open` 等 6 秒就好了；
        否则新闻全"没拉到"。点新源要先横滑 `HeadPill` 行（设备 y≈337，`input swipe 950 337 150 337 400`）才露出来；
        点完 V2EX 后滚到底可见 10 条标题+时间，截图 `/tmp/xy233/b6_v2ex.png`。
+
+164. **App 2.9.36（code 77）：今日新闻加 Horizon 源（共 15 源）**：
+     · `HotSource(..., hz: Boolean = false)`；`HotSource("horizon","Horizon 速递","🌅","", hz = true)`。
+       `path=""` 但 `HOT_SRC_PATH` 里是空串（不是 null），`HOT_SRC_PATH[id] == null` 守卫能过。
+     · `NewsRepo.load(key, ws, hz)`：**第一行 `if (hz) return loadHorizon()`**，绕过同源代理/60s 兜底
+       （也别让它撞代理 400 把 `proxyDead` 弄脏）；`loadHorizon()` 用 `httpText(HZ_FEED)` 拉
+       `https://thysrael.github.io/Horizon/feed-zh.xml`（`private const val HZ_FEED`，Atom，CORS `*`）。
+     · `parseHorizonFeed(xml)`：和网页同构，纯正则 —— `<entry>…</entry>` 第 1 个 → date `(\d{4}-\d{2}-\d{2})` →
+       `<content…><![CDATA[ … ]]></content>` → `Regex("<(h2|h3)[^>]*>(.*?)</\\1>", DOT_MATCHES_ALL)` 逐个匹配，
+       h2 当分类、h3 抠 `<a href>` 标题 + `(\d+(?:\.\d+)?)\s*/\s*10` 分数，下个 h2/h3 之前那段抠 `\d+月\d+日\s*\d{1,2}:\d{2}` 时间；
+       链接要 `.replace("&amp;", "&")`（微信链接带 `&amp;`）；输出 `{date, news:[{title, source, link}]}` 给现成的 `parseHot` `{news:[…]}` 分支。
+     · `HotData` 加 `val meta: String = ""`；`loadHot` 里 horizon 的 meta = `"$date · AI 精选 ${list.size} 条"`；
+       卡片头 `cur.meta.isNotBlank()` 时优先用它，没加载时 `s.hz -> "AI 每日精选"`。
+     · 模拟器实测：安装后进导航 → 今日新闻 → 上滑到「🔥 热榜 · 多源同看（已选 3 / 15）」→ 源胶囊行（y≈730）左滑 3 次露出
+       「🌅 Horizon 速递」→ 点后计数 4 / 15，下滚可见卡片「2026-12-25 · AI 精选 8 条」8 条带「科技新闻 · ⭐ 9.0/10 · 12月25日 04:40」，
+       点标题能开原文阅读页（`/tmp/xy234/c4_horizon.png`、`c5_open.png`）。
+     · 本次 `/tmp/xy232/tap.py` 被清掉了 → 重写 `/tmp/xy234/tap.py`（dump 文本 + content-desc，按 bounds 中点 tap）。

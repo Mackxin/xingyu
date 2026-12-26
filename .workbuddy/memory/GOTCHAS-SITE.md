@@ -1571,3 +1571,20 @@
        别在 TTL 内看到 10 条就以为 count 没生效（`X-News-Cache: hit`）。生产 puppeteer 测主域要加
        `--disable-features=HttpsUpgrades,HttpsFirstBalancedModeAutoEnable`，否则 `ERR_BLOCKED_BY_CLIENT`。
      · 试过但不可用/别用：allorigins（520/408）、codetabs（521）、corsproxy.io（401 要 key）、cors.eu.org（429）、cors.x2u.in、corsfix.com（404）。
+
+168. **站点 v234（App 2.9.36 / code 77 同步）：今日新闻接入 Horizon AI 每日速递（第 15 源）**：
+     · 源：`SOURCES` 里 `{ id:'horizon', name:'Horizon 速递', icon:'🌅', api:'', path:'', hz:true }`；
+       **不走 `api/news.php`**（主机老 TLS 连不上 github.io；GitHub Pages 自带 `access-control-allow-origin: *`）——
+       `news.js` 直接 `fetch('https://thysrael.github.io/Horizon/feed-zh.xml')`（`fetchText` 12 秒超时）。
+     · `pull(kind, api, path, srcId, ws, hz)` 加第 6 参；`hz` 时走 `loadHz()`（= `fetchText` + `parseHorizon`），
+       `ensure()`/`toggleHot`/retry 都传 `!!s.hz`。
+     · `parseHorizon(xml)`：DOMParser 按 `text/xml` 取第 0 个 `<entry>`（**feed 只有 7 条、第 0 条就是最新一天**），
+       title 里抠 `2026-12-25` 当 date，`<content>` 的 CDATA 再按 `text/html` 解析：`h2`=分类、`h3`=标题
+       （里面 `<a href>` 原文链接，textContent 里 `⭐ 9.0/10` 抠分数）、紧跟的 `p` 里正则 `\d+月\d+日\s*\d{1,2}:\d{2}` 当来源时间；
+       输出 `{date, news:[{title, link, source:'分类 · ⭐ 9.0/10 · 12月25日 04:40'}]}`，**形状和旧 60s AI 资讯一样，`normHot` 的 `data.news` 分支直接吃**。
+     · `state.hots[id]` 多存一个 `meta`（Horizon 放 `data.date`）；卡片头：`cur.meta ? cur.meta + ' · 精选 N 条' : hhmmss(at)+' 拉的'`。
+     · 坑：`.githooks/pre-commit`（`core.hooksPath=.githooks`）只要暂存区里有 index.html 之类就自动重烘 `api/app.json` 并一起进 commit；
+       GitHub Actions 的自动重烘 bot 还会推 `自动重烘：…` 提交（只改 `api/app.json.gz`），**sync 的 push 会被拒** →
+       `git fetch` + `git merge origin/main`（只有 `app.json.gz` 二进制冲突，用 `gzip.compress(open('api/app.json','rb').read(),9,mtime=0)` 重新压一份再 commit）。
+     · 验收：`curl --noproxy '*' "http://yihaozhan.bond/assets/js/news.js" | grep -c thysrael` = 2；生产 puppeteer
+       （加 `--disable-features=HttpsUpgrades,HttpsFirstBalancedModeAutoEnable`）`#newsHot .news-tab` = 15、点 horizon 出 8 条。
