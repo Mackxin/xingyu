@@ -1,8 +1,8 @@
 {
-  "versionCode": 77,
-  "versionName": "2.9.36",
+  "versionCode": 78,
+  "versionName": "2.9.37",
   "size": 3288577,
-  "sha256": "25802ad60defe490f77d4db9f836c2a5a8b989aa836e43cf19a905a37a561b74",
-  "notes": "今日新闻新增 Horizon（AI 每日速递）源：每天精选 8 条左右科技新闻/博客，带 AI 评分与来源时间；热榜共 15 源可多选同看",
+  "sha256": "0495718bea5a5e0a2f841eb6aeab157670d1df7d114bf775c7b791cd24901a61",
+  "notes": "今日新闻精简：去掉「历史上的今天」区块，网页端与 App 同步；每日要闻铺满整宽，15 家热榜/AI 速递多源同看保持不变",
   "updated": "2026-12-26"
 }
