@@ -2387,6 +2387,8 @@ body.is-dragging-row, body.is-dragging-row *{ cursor:grabbing !important; }
   content:''; position:absolute; left:0; right:0; top:0; height:2px;
   background:var(--grad); opacity:.85;
 }
+/* v238：发布/完成弹窗带日志，比普通确认框宽一点（462 → 560），长句少折几行 */
+.xyd__card--run{ width:min(560px,100%); }
 .xyd__card--danger::before{ background:linear-gradient(90deg,#e0524f,#f0916b); }
 .xyd__card--ok::before{ background:linear-gradient(90deg,#2bb673,#5ad6a6); }
 .xyd__card--bad::before{ background:linear-gradient(90deg,#d94a4a,#f07070); }
@@ -2575,15 +2577,17 @@ body.is-dragging-row, body.is-dragging-row *{ cursor:grabbing !important; }
 @keyframes xydPulse{ 0%,100%{ opacity:.35; transform:scale(.85); } 50%{ opacity:1; transform:scale(1); } }
 .xyd.is-done .xyd__stage::before{ display:none; }
 .xyd__log{
-  margin:14px 0 0; padding:11px 13px; max-height:172px; overflow:auto;
+  margin:14px 0 0; padding:11px 13px;
+  flex:0 1 auto; min-height:0;            /* 卡片撞到视口上限时先收日志框，不裁别的 */
+  max-height:min(46vh,320px); overflow:auto;
   border-radius:13px; background:color-mix(in srgb, #0f1218 96%, transparent);
   color:#cfd6e4; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-  font-size:10.9px; line-height:1.7; white-space:pre-wrap; word-break:break-word;
+  font-size:11.2px; line-height:1.7; white-space:pre-wrap; word-break:break-word;
   overscroll-behavior:contain;
 }
 .xyd__log:empty{ display:none; }
-/* 结束态日志只是「留个凭据」，不用占半屏 */
-.xyd.is-done .xyd__log{ max-height:118px; font-size:10.4px; opacity:.9; }
+/* v238：结束态也给足高度（原来 118px 只露 4~5 行）；字稍微放大到 11.4px 更好读 */
+.xyd.is-done .xyd__log{ max-height:min(54vh,400px); font-size:11.4px; opacity:.94; }
 
 @media (max-width:520px){
   .xyd{ padding:14px; align-items:flex-end; }
@@ -2595,7 +2599,8 @@ body.is-dragging-row, body.is-dragging-row *{ cursor:grabbing !important; }
   .xyd__stat b{ font-size:17px; }
   .xyd__acts{ margin-top:16px; }
   .xyd__btn{ flex:1 1 0; justify-content:center; }
-  .xyd__log{ max-height:132px; }
+  .xyd__log{ max-height:min(40vh,240px); }
+  .xyd.is-done .xyd__log{ max-height:min(46vh,300px); }
 }
 @media (prefers-reduced-motion:reduce){
   .xyd__card, .xyd__veil, .xyd__bar > i{ transition:none; }

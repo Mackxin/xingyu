@@ -4183,7 +4183,7 @@
       toast('发布没走完，看日志');
       xydRunDone(false, dry ? '试跑没通过' : '没发出去',
         '原因在日志里（带 ✗ 的那行）。' + (dry ? '' : '草稿还在，改完再点一次就行。'),
-        (PUB_STATE.all || []).slice(-40).join('\n'));
+        (PUB_STATE.all || []).slice(-160).join('\n'));   /* v238：日志框加高了，多带些行，滚一滚能看到整段 */
       return;
     }
     if (dry) {
@@ -4192,7 +4192,7 @@
       toast('试跑通过，远端没动');
       xydRunDone(true, '试跑通过',
         '内容没问题，仓库里的文件已还原成原样，远端一个字都没动。',
-        (PUB_STATE.all || []).slice(-40).join('\n'));
+        (PUB_STATE.all || []).slice(-160).join('\n'));
       return;
     }
     Store.draftClear();
@@ -4220,7 +4220,7 @@
     xydRunDone(true, '上线完成',
       '用时 ' + used + ' · ' + (j.warn ? j.warn + ' 处待补（见日志 ✗ 那几行）' : '逐项核对全过') +
       ' · 网页 ⌘⇧R、App 切后台再回来',
-      (PUB_STATE.all || []).slice(-40).join('\n'));
+      (PUB_STATE.all || []).slice(-160).join('\n'));
   }
 
   /* 面板会反复重绘，委托只挂一次 */
