@@ -1,5 +1,14 @@
 [
   {
+    "code": 77,
+    "version": "2.9.36",
+    "date": "2026-12-26",
+    "items": [
+      "今日新闻新增 Horizon（AI 每日速递）源：每天精选 8 条左右科技新闻/博客，带 AI 评分与来源时间，热榜变 15 源可多选同看（网页与 App 同步）",
+      "Horizon 直连 GitHub Pages 的 Atom（CORS 全开，不走 api/news.php；数据缓存 10 分钟），无需 API Key"
+    ]
+  },
+  {
     "code": 76,
     "version": "2.9.35",
     "date": "2026-12-24",

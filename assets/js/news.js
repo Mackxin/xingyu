@@ -6,11 +6,14 @@
 
    内容从哪儿来：
      · 每日要闻（60 秒读懂世界）、历史上的今天
-     · 热榜多源同看（v232 / v233）：
+     · 热榜多源同看（v232 / v233 / v234）：
          - 60s API：百度 / 微博 / 抖音 / 知乎 / 头条 / 贴吧 / IT之家 / Hacker News
          - WhatsHot（whatshot.top，MIT，免登录 RSS，v233）：财联社电报 / 36氪 / GitHub 日榜 /
            稀土掘金 / V2EX / 哔哩哔哩
-     · 60s 来自 github.com/vikiboss/60s（MIT）；WhatsHot 来自 github.com/alisen39/WhatsHot（MIT）
+         - Horizon（thysrael.github.io/Horizon，MIT，v234）：AI 每日速递（直接拉 GitHub Pages
+           的 Atom，CORS 全开，不走 api/news.php）
+     · 60s 来自 github.com/vikiboss/60s（MIT）；WhatsHot 来自 github.com/alisen39/WhatsHot（MIT）；
+       Horizon 来自 github.com/Thysrael/Horizon（MIT）
    数据放哪儿：
      · 只放在这个模块的内存变量里，刷新页面即清；**不写 localStorage、不写 IndexedDB、
        不进站点数据** —— 「新闻只是看看」，不是收藏、不是剪藏。
@@ -27,6 +30,7 @@ window.XYNews = (function () {
   'use strict';
 
   var SRC_BASE = 'https://60s.viki.moe/v2/';
+  var HZ_FEED = 'https://thysrael.github.io/Horizon/feed-zh.xml';   /* v234：Horizon 中文 Atom */
   var TTL = 10 * 60 * 1000;                 /* 内存里的这份数据 10 分钟内复用 */
   var HOT_LIMIT = 15;                       /* 每个热榜源最多展示/朗读 15 条 */
   var HIST_LIMIT = 6;                       /* 「历史上的今天」默认露出几条 */
@@ -47,7 +51,9 @@ window.XYNews = (function () {
     { id: 'github',   name: 'GitHub 日榜', icon: '🐙', api: 'github',   path: '', ws: true },
     { id: 'juejin',   name: '稀土掘金',    icon: '⛏️', api: 'juejin',   path: '', ws: true },
     { id: 'v2ex',     name: 'V2EX',        icon: '🌐', api: 'v2ex',     path: '', ws: true },
-    { id: 'bilibili', name: '哔哩哔哩',    icon: '📺', api: 'bilibili', path: '', ws: true }
+    { id: 'bilibili', name: '哔哩哔哩',    icon: '📺', api: 'bilibili', path: '', ws: true },
+    /* v234：Horizon AI 每日速递（GitHub Pages 带 CORS，浏览器直接拉 Atom；hz: true） */
+    { id: 'horizon',  name: 'Horizon 速递', icon: '🌅', api: '',        path: '', hz: true }
   ];
   var SRC_MAP = {};
   SOURCES.forEach(function (s) { SRC_MAP[s.id] = s; });
@@ -158,6 +164,96 @@ window.XYNews = (function () {
     });
   }
 
+  /* ---------- Horizon 每日速递（v234） ----------
+     直接拉 thysrael.github.io 的 Atom（GitHub Pages 返回 CORS *，不用过 api/news.php；
+     站点主机是老 OpenSSL，也未必连得上）。取最新一天的条目，从正文 HTML 里拆出每条：
+     分类 + 标题（带原文链接）+ AI 评分 + 来源时间，拼成跟 60s 一样的 {news:[…]} 形状。 */
+  function fetchText(url, ms) {
+    return new Promise(function (resolve, reject) {
+      var done = false;
+      var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+      var timer = setTimeout(function () { fin(reject, { code: 0, timeout: true }); }, ms || 12000);
+      function fin(fn, v) {
+        if (done) return;
+        done = true; clearTimeout(timer);
+        try { if (ctl) ctl.abort(); } catch (e) {}
+        fn(v);
+      }
+      try {
+        fetch(url, { method: 'GET', cache: 'no-store', signal: ctl ? ctl.signal : undefined })
+          .then(function (res) {
+            if (res.status !== 200) return fin(reject, { code: res.status || -1, status: res.status });
+            return res.text().then(function (t) { fin(resolve, t); });
+          }).catch(function () { fin(reject, { code: 0, net: true }); });
+      } catch (e) { fin(reject, { code: 0, net: true }); }
+    });
+  }
+
+  function parseHorizon(xml) {
+    if (typeof DOMParser === 'undefined') return null;
+    var doc;
+    try { doc = new DOMParser().parseFromString(xml, 'text/xml'); } catch (e) { return null; }
+    if (!doc) return null;
+    var entries = doc.getElementsByTagName('entry');
+    if (!entries || !entries.length) return null;
+    var e0 = entries[0];
+    var titleEl = e0.getElementsByTagName('title')[0];
+    var rawTitle = clean(titleEl ? titleEl.textContent : '');
+    var date = (rawTitle.match(/(\d{4}-\d{2}-\d{2})/) || [])[1] || '';
+    var contentEl = e0.getElementsByTagName('content')[0];
+    var html = contentEl ? contentEl.textContent : '';
+    if (!html) return null;
+    var hdoc;
+    try { hdoc = new DOMParser().parseFromString(html, 'text/html'); } catch (e2) { return null; }
+    var body = hdoc && hdoc.body;
+    if (!body) return null;
+    var kids = body.children, news = [], cat = '', cur = null;
+    for (var i = 0; i < kids.length; i++) {
+      var el = kids[i];
+      var tag = String(el.tagName || '').toLowerCase();
+      if (tag === 'h2') { cat = clean(el.textContent); cur = null; continue; }
+      if (tag === 'h3') {
+        var a = el.querySelector('a');
+        var t = clean(a ? a.textContent : el.textContent).replace(/\s*⭐.*$/, '');
+        if (!t) { cur = null; continue; }
+        var score = (clean(el.textContent).match(/(\d+(?:\.\d+)?)\s*\/\s*10/) || [])[1] || '';
+        cur = {
+          title: t,
+          url: safeUrl(a ? a.getAttribute('href') : ''),
+          cat: cat,
+          score: score,
+          at: ''
+        };
+        news.push(cur);
+        continue;
+      }
+      /* 紧跟 h3 的 p：第一条是摘要，然后是一条「来源 · 作者 · 12月25日 04:40 · 社区讨论」 */
+      if (tag === 'p' && cur && !cur.at) {
+        var m = clean(el.textContent).match(/\d+月\d+日\s*\d{1,2}:\d{2}/);
+        if (m) cur.at = m[0];
+      }
+    }
+    if (!news.length) return null;
+    return {
+      date: date,
+      news: news.map(function (x) {
+        return {
+          title: x.title,
+          link: x.url,
+          source: [x.cat, x.score ? '⭐ ' + x.score + '/10' : '', x.at].filter(Boolean).join(' · ')
+        };
+      })
+    };
+  }
+
+  function loadHz() {
+    return fetchText(HZ_FEED, 12000).then(function (txt) {
+      var d = parseHorizon(txt);
+      if (!d) throw { code: -1, json: false };
+      return d;
+    });
+  }
+
   /* ---------- 规整数据 ---------- */
   function normFeed(d) {
     d = d || {};
@@ -220,16 +316,21 @@ window.XYNews = (function () {
   }
 
   /* ---------- 加载 ---------- */
-  function pull(kind, api, path, srcId, ws) {
+  function pull(kind, api, path, srcId, ws, hz) {
     var key = kind === 'hot' ? 'hot:' + srcId : kind;
     state.busy[key] = true;
     delete state.err[key];
     paintCard(kind);
-    return loadKey(api, path, ws).then(function (data) {
+    var job = hz ? loadHz() : loadKey(api, path, ws);
+    return job.then(function (data) {
       state.busy[key] = false;
       if (kind === 'feed') state.feed = normFeed(data);
       else if (kind === 'hist') state.hist = normHist(data);
-      else state.hots[srcId] = { at: Date.now(), list: normHot(srcId, data) };
+      else {
+        /* meta：Horizon 显示日报日期（2026-12-25），其他源留空（显示拉的时刻） */
+        var meta = hz && data && data.date ? clean(data.date) : '';
+        state.hots[srcId] = { at: Date.now(), list: normHot(srcId, data), meta: meta };
+      }
       paintCard(kind);
     }, function (e) {
       state.busy[key] = false;
@@ -256,7 +357,7 @@ window.XYNews = (function () {
       var s = SRC_MAP[id];
       if (!s) return;
       var hk = 'hot:' + id;
-      if (!state.hots[id] && !state.busy[hk] && !state.err[hk]) jobs.push(['hot', s.api, s.path, id, !!s.ws]);
+      if (!state.hots[id] && !state.busy[hk] && !state.err[hk]) jobs.push(['hot', s.api, s.path, id, !!s.ws, !!s.hz]);
     });
     if (!state.hist) jobs.push(['hist', 'history', 'today-in-history']);
     if (!jobs.length) return;
@@ -264,8 +365,8 @@ window.XYNews = (function () {
     var chain = Promise.resolve();
     jobs.forEach(function (j, i) {
       chain = chain.then(function () {
-        if (i === 0) return pull(j[0], j[1], j[2], j[3], j[4]);
-        return new Promise(function (r) { setTimeout(r, 300); }).then(function () { return pull(j[0], j[1], j[2], j[3], j[4]); });
+        if (i === 0) return pull(j[0], j[1], j[2], j[3], j[4], j[5]);
+        return new Promise(function (r) { setTimeout(r, 300); }).then(function () { return pull(j[0], j[1], j[2], j[3], j[4], j[5]); });
       });
     });
   }
@@ -543,10 +644,10 @@ window.XYNews = (function () {
         '<div class="page-head__main">' +
           '<span class="eyebrow">News · 今日新闻</span>' +
           '<h1>看看今天</h1>' +
-          '<p>每天 60 秒的天下大事、十几个平台的实时热榜（60s + WhatsHot 聚合），还有历史上的今天。只看看标题，点一条再去原文细读；内容直接来自网上的公开接口，本站不保存。</p>' +
+          '<p>每天 60 秒的天下大事、十几个平台的实时热榜（60s + WhatsHot 聚合）、Horizon 的 AI 每日精选，还有历史上的今天。只看看标题，点一条再去原文细读；内容直接来自网上的公开接口，本站不保存。</p>' +
         '</div>' +
         '<div class="page-head__side">' +
-          '<span class="news-stamp" id="newsStamp">📡 来自 60s / WhatsHot · 不存本站</span>' +
+          '<span class="news-stamp" id="newsStamp">📡 来自 60s / WhatsHot / Horizon · 不存本站</span>' +
           '<button class="btn btn--ghost news-refresh" type="button" data-news-act="voice-all" id="newsVoiceAll" aria-pressed="false">🔊 播报要闻</button>' +
           '<button class="btn btn--ghost news-refresh" type="button" data-news-act="refresh">↻ 刷新</button>' +
         '</div>' +
@@ -560,7 +661,7 @@ window.XYNews = (function () {
         '</div>' +
       '</div>' +
       '<div id="newsHot"></div>' +
-      '<p class="news-foot">新闻标题、热榜与历史上的今天来自 <a href="https://github.com/vikiboss/60s" target="_blank" rel="noopener">60s API</a> 与 <a href="https://github.com/alisen39/WhatsHot" target="_blank" rel="noopener">WhatsHot</a> 公开接口（均 MIT），本站只做展示、不在本站存储；标题与链接版权归原平台所有。</p>' +
+      '<p class="news-foot">新闻标题、热榜与历史上的今天来自 <a href="https://github.com/vikiboss/60s" target="_blank" rel="noopener">60s API</a>、<a href="https://github.com/alisen39/WhatsHot" target="_blank" rel="noopener">WhatsHot</a> 与 <a href="https://github.com/Thysrael/Horizon" target="_blank" rel="noopener">Horizon</a> 公开接口（均 MIT），本站只做展示、不在本站存储；标题与链接版权归原平台所有。</p>' +
       '</section>';
   }
 
@@ -655,9 +756,12 @@ window.XYNews = (function () {
             '<div class="news-hot__main">' + tl + (it.sub ? '<em>' + esc(it.sub) + '</em>' : '') + '</div></li>';
         }).join('') + '</ol>';
       }
+      var headMeta = cur && cur.at
+        ? (cur.meta ? cur.meta + ' · 精选 ' + cur.list.length + ' 条' : hhmmss(cur.at) + ' 拉的')
+        : (busy ? '正在拉取…' : (s.hz ? 'AI 每日精选' : '看个热闹'));
       return '<section class="news-card news-hotcard" data-hot-src="' + id + '">' +
         '<div class="news-head"><h3><span class="news-hotcard__ico">' + s.icon + '</span>' + esc(s.name) + '</h3>' +
-        '<em>' + (cur && cur.at ? hhmmss(cur.at) + ' 拉的' : (busy ? '正在拉取…' : '看个热闹')) + '</em></div>' +
+        '<em>' + headMeta + '</em></div>' +
         body + '</section>';
     }).join('');
     return '<div class="news-board">' +
@@ -684,8 +788,8 @@ window.XYNews = (function () {
   function paintStamp() {
     var el = rootEl && rootEl.querySelector('#newsStamp');
     if (!el) return;
-    if (!state.at) { el.textContent = '📡 来自 60s / WhatsHot · 不存本站'; return; }
-    el.textContent = '📡 来自 60s / WhatsHot · 更新于 ' + hhmmss(state.at);
+    if (!state.at) { el.textContent = '📡 来自 60s / WhatsHot / Horizon · 不存本站'; return; }
+    el.textContent = '📡 来自 60s / WhatsHot / Horizon · 更新于 ' + hhmmss(state.at);
   }
 
   /* ---------- 交互 ---------- */
@@ -702,7 +806,7 @@ window.XYNews = (function () {
     state.hotSel.push(id);
     paintCard('hot');
     var key = 'hot:' + id;
-    if (!state.hots[id] && !state.busy[key]) pull('hot', s.api, s.path, id, !!s.ws);
+    if (!state.hots[id] && !state.busy[key]) pull('hot', s.api, s.path, id, !!s.ws, !!s.hz);
   }
 
   function onClick(e) {
@@ -722,7 +826,7 @@ window.XYNews = (function () {
       } else if (kind === 'hot') {
         var sid = t.getAttribute('data-src') || '';
         var s = SRC_MAP[sid];
-        if (s && !state.busy['hot:' + sid]) pull('hot', s.api, s.path, sid, !!s.ws);
+        if (s && !state.busy['hot:' + sid]) pull('hot', s.api, s.path, sid, !!s.ws, !!s.hz);
       }
       return;
     }
