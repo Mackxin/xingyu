@@ -6540,9 +6540,9 @@ html[data-route="space"] #spaceBtn{ color:var(--text); background:var(--glass-hi
 }
 .news-refresh{ flex:0 0 auto; }
 
-/* 两栏：左边要闻，右边历史上的今天；热榜多源同看单独铺在下面一整块 */
+/* 要闻一整块铺满；热榜多源同看单独铺在下面 */
 .news-grid{
-  display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);
+  display:grid; grid-template-columns:minmax(0,1fr);
   gap:18px; align-items:start;
 }
 .news-col{ display:flex; flex-direction:column; gap:18px; min-width:0; }
@@ -6584,28 +6584,6 @@ html[data-route="space"] #spaceBtn{ color:var(--text); background:var(--glass-hi
   margin:14px 0 0; padding:10px 12px; border-radius:12px;
   background:var(--glass-2); font-size:12.5px; line-height:1.65; color:var(--text-dim);
 }
-
-/* 历史上的今天：年份胶囊 + 标题 + 两行描述（展开后全显） */
-.news-hist{ list-style:none; margin:0; padding:0; }
-.news-hist li{
-  display:flex; align-items:flex-start; gap:10px;
-  padding:9px 0; border-bottom:1px solid var(--glass-2);
-}
-.news-hist li:last-child{ border-bottom:none; }
-.news-year{
-  flex:0 0 auto; min-width:48px; padding:2px 7px; border-radius:8px;
-  background:var(--glass-2); color:var(--ink-a1);
-  font-size:11.5px; font-weight:700; text-align:center;
-  font-variant-numeric:tabular-nums;
-}
-.news-hist__body{ min-width:0; flex:1 1 auto; }
-.news-hist__t{ font-size:14px; font-weight:600; line-height:1.55; color:var(--text); text-decoration:none; }
-a.news-hist__t:hover{ color:var(--ink-a1); }
-.news-hist__d{
-  margin:4px 0 0; font-size:12.5px; line-height:1.65; color:var(--text-mute);
-  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
-}
-.news-hist__body.is-open .news-hist__d{ display:block; -webkit-line-clamp:unset; }
 
 /* 热榜：三平台页签 + 名次 + 标题 + 热度 */
 .news-tabs{ display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px; }
@@ -6747,9 +6725,6 @@ html[data-theme="light"] .news-voice__btn:hover{ color:#080a12; }
   .news-vol em{ display:none; }
 }
 
-@media (max-width:900px){
-  .news-grid{ grid-template-columns:minmax(0,1fr); }
-}
 @media (max-width:640px){
   .news-card{ padding:15px 16px; }
   .page-head--news h1{ font-size:28px; }

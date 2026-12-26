@@ -5,7 +5,7 @@
    站点自带页各自成模块，挂 window.XYNews，app.js 只负责喊 render() / bind()。
 
    内容从哪儿来：
-     · 每日要闻（60 秒读懂世界）、历史上的今天
+     · 每日要闻（60 秒读懂世界）
      · 热榜多源同看（v232 / v233 / v234）：
          - 60s API：百度 / 微博 / 抖音 / 知乎 / 头条 / 贴吧 / IT之家 / Hacker News
          - WhatsHot（whatshot.top，MIT，免登录 RSS，v233）：财联社电报 / 36氪 / GitHub 日榜 /
@@ -33,7 +33,6 @@ window.XYNews = (function () {
   var HZ_FEED = 'https://thysrael.github.io/Horizon/feed-zh.xml';   /* v234：Horizon 中文 Atom */
   var TTL = 10 * 60 * 1000;                 /* 内存里的这份数据 10 分钟内复用 */
   var HOT_LIMIT = 15;                       /* 每个热榜源最多展示/朗读 15 条 */
-  var HIST_LIMIT = 6;                       /* 「历史上的今天」默认露出几条 */
   /* 多源热榜表：id 同时是 api/news.php 的参数；path 是直连 60s 的路径（两边都要对齐）。
      ws: true 的源走 WhatsHot RSS（api/news.php?ws=<id>，上游无 CORS 头，只走同源代理、没有直连兜底） */
   var SOURCES = [
@@ -70,8 +69,8 @@ window.XYNews = (function () {
 
   /* 全部是内存状态：不落任何本地存储 */
   var state = {
-    feed: null, hist: null, hots: {}, hotSel: DEFAULT_SEL.slice(),
-    at: 0, busy: {}, err: {}, histOpen: false,
+    feed: null, hots: {}, hotSel: DEFAULT_SEL.slice(),
+    at: 0, busy: {}, err: {},
     voice: { list: [], i: -1, playing: false, paused: false, rate: 1, vol: volDefault, scope: '', cur: null, msg: '', msgTimer: 0 }
   };
   var rootEl = null;
@@ -267,22 +266,6 @@ window.XYNews = (function () {
       link: safeUrl(d.link)
     };
   }
-  function normHist(d) {
-    d = d || {};
-    var items = Array.isArray(d.items) ? d.items : [];
-    return {
-      date: String(d.date || ''),
-      items: items.map(function (x) {
-        x = x || {};
-        return {
-          year: String(x.year || ''),
-          title: clean(x.title || ''),
-          desc: clean(x.description || ''),
-          link: safeUrl(x.link)
-        };
-      }).filter(function (x) { return x.title; })
-    };
-  }
   /* 热榜/资讯统一成 {n,title,sub,url}：兼容各源的字段名（60s 的 zhihu/toutiao/... 各不相同） */
   function normHot(srcId, data) {
     var out = [];
@@ -325,7 +308,6 @@ window.XYNews = (function () {
     return job.then(function (data) {
       state.busy[key] = false;
       if (kind === 'feed') state.feed = normFeed(data);
-      else if (kind === 'hist') state.hist = normHist(data);
       else {
         /* meta：Horizon 显示日报日期（2026-12-25），其他源留空（显示拉的时刻） */
         var meta = hz && data && data.date ? clean(data.date) : '';
@@ -342,10 +324,10 @@ window.XYNews = (function () {
   function ensure(force) {
     if (force) {
       stopVoice();                         /* 刷新重拉：正在念的旧内容先停掉 */
-      state.feed = null; state.hist = null; state.hots = {};
-      state.err = {}; state.busy = {}; state.at = 0; state.histOpen = false;
+      state.feed = null; state.hots = {};
+      state.err = {}; state.busy = {}; state.at = 0;
       if (rootEl) {
-        ['feed', 'hist', 'hot'].forEach(function (k) { paintCard(k); });
+        ['feed', 'hot'].forEach(function (k) { paintCard(k); });
       }
     }
     if (state.at && Date.now() - state.at < TTL) return;
@@ -359,7 +341,6 @@ window.XYNews = (function () {
       var hk = 'hot:' + id;
       if (!state.hots[id] && !state.busy[hk] && !state.err[hk]) jobs.push(['hot', s.api, s.path, id, !!s.ws, !!s.hz]);
     });
-    if (!state.hist) jobs.push(['hist', 'history', 'today-in-history']);
     if (!jobs.length) return;
     /* 一条一条按顺序发（中间隔 300ms）：60s 有短时限流，一上来并发更容易 429 */
     var chain = Promise.resolve();
@@ -644,7 +625,7 @@ window.XYNews = (function () {
         '<div class="page-head__main">' +
           '<span class="eyebrow">News · 今日新闻</span>' +
           '<h1>看看今天</h1>' +
-          '<p>每天 60 秒的天下大事、十几个平台的实时热榜（60s + WhatsHot 聚合）、Horizon 的 AI 每日精选，还有历史上的今天。只看看标题，点一条再去原文细读；内容直接来自网上的公开接口，本站不保存。</p>' +
+          '<p>每天 60 秒的天下大事、十几个平台的实时热榜（60s + WhatsHot 聚合）、Horizon 的 AI 每日精选。只看看标题，点一条再去原文细读；内容直接来自网上的公开接口，本站不保存。</p>' +
         '</div>' +
         '<div class="page-head__side">' +
           '<span class="news-stamp" id="newsStamp">📡 来自 60s / WhatsHot / Horizon · 不存本站</span>' +
@@ -656,12 +637,9 @@ window.XYNews = (function () {
         '<div class="news-col">' +
           '<section class="news-card" id="newsFeed"></section>' +
         '</div>' +
-        '<div class="news-col">' +
-          '<section class="news-card" id="newsHist"></section>' +
-        '</div>' +
       '</div>' +
       '<div id="newsHot"></div>' +
-      '<p class="news-foot">新闻标题、热榜与历史上的今天来自 <a href="https://github.com/vikiboss/60s" target="_blank" rel="noopener">60s API</a>、<a href="https://github.com/alisen39/WhatsHot" target="_blank" rel="noopener">WhatsHot</a> 与 <a href="https://github.com/Thysrael/Horizon" target="_blank" rel="noopener">Horizon</a> 公开接口（均 MIT），本站只做展示、不在本站存储；标题与链接版权归原平台所有。</p>' +
+      '<p class="news-foot">新闻标题与热榜来自 <a href="https://github.com/vikiboss/60s" target="_blank" rel="noopener">60s API</a>、<a href="https://github.com/alisen39/WhatsHot" target="_blank" rel="noopener">WhatsHot</a> 与 <a href="https://github.com/Thysrael/Horizon" target="_blank" rel="noopener">Horizon</a> 公开接口（均 MIT），本站只做展示、不在本站存储；标题与链接版权归原平台所有。</p>' +
       '</section>';
   }
 
@@ -700,30 +678,6 @@ window.XYNews = (function () {
           '<button class="news-say" type="button" data-news-act="voice-item" data-i="' + i + '" aria-label="朗读第 ' + (i + 1) + ' 条" title="朗读这条">🔊</button></li>';
       }).join('') + '</ol>' +
       (state.feed.tip ? '<p class="news-tip">💬 ' + esc(state.feed.tip) + '</p>' : '');
-  }
-
-  function histCard() {
-    var err = state.err.hist;
-    var head = '<div class="news-head"><h2>🕰 历史上的今天</h2>' +
-      '<em>' + (state.hist && state.hist.date ? esc(state.hist.date) + ' · 奇闻与旧事' : '翻翻旧日历') + '</em></div>';
-    if (!state.hist) return head + (err ? emptyHtml('hist', err) : skHtml(5));
-    if (!state.hist.items.length) return head + emptyHtml('hist', 'fail');
-    var list = state.hist.items;
-    var open = state.histOpen;
-    var shown = open ? list : list.slice(0, HIST_LIMIT);
-    return head +
-      '<ol class="news-hist">' + shown.map(function (it) {
-        var t = it.link
-          ? '<a class="news-hist__t" href="' + esc(it.link) + '" target="_blank" rel="noopener">' + esc(it.title) + '</a>'
-          : '<span class="news-hist__t">' + esc(it.title) + '</span>';
-        return '<li><span class="news-year">' + esc(it.year || '—') + '</span>' +
-          '<div class="news-hist__body' + (open ? ' is-open' : '') + '">' + t +
-          (it.desc ? '<p class="news-hist__d">' + esc(it.desc) + '</p>' : '') + '</div></li>';
-      }).join('') + '</ol>' +
-      (list.length > HIST_LIMIT
-        ? '<button class="news-more" type="button" data-news-act="hist-more">' +
-          (open ? '收起，只看前 ' + HIST_LIMIT + ' 条' : '展开全部 ' + list.length + ' 条') + '</button>'
-        : '');
   }
 
   /* 热榜：多选源 + 每源一卡同时展示（v232 从单选三页签改成多选同看） */
@@ -775,11 +729,11 @@ window.XYNews = (function () {
   }
 
   function cardHtml(kind) {
-    return kind === 'feed' ? feedCard() : kind === 'hist' ? histCard() : hotBoard();
+    return kind === 'feed' ? feedCard() : hotBoard();
   }
   function paintCard(kind) {
     if (!rootEl) return;
-    var el = rootEl.querySelector(kind === 'feed' ? '#newsFeed' : kind === 'hist' ? '#newsHist' : '#newsHot');
+    var el = rootEl.querySelector(kind === 'feed' ? '#newsFeed' : '#newsHot');
     if (!el) return;
     el.innerHTML = cardHtml(kind);
     paintStamp();
@@ -815,14 +769,14 @@ window.XYNews = (function () {
     if (!((rootEl && rootEl.contains(t)) || (barEl && barEl.contains(t)))) return;
     var act = t.getAttribute('data-news-act');
     if (act === 'refresh') {
-      if (state.busy.feed || state.busy.hist) return;
+      if (state.busy.feed) return;
       ensure(true);
       return;
     }
     if (act === 'retry') {
       var kind = t.getAttribute('data-kind') || '';
-      if (kind === 'feed' || kind === 'hist') {
-        if (!state.busy[kind]) pull(kind, kind === 'feed' ? '60s' : 'history', kind === 'feed' ? '60s' : 'today-in-history');
+      if (kind === 'feed') {
+        if (!state.busy.feed) pull('feed', '60s', '60s');
       } else if (kind === 'hot') {
         var sid = t.getAttribute('data-src') || '';
         var s = SRC_MAP[sid];
@@ -831,7 +785,6 @@ window.XYNews = (function () {
       return;
     }
     if (act === 'hot-toggle') { toggleHot(t.getAttribute('data-src')); return; }
-    if (act === 'hist-more') { state.histOpen = !state.histOpen; paintCard('hist'); return; }
     if (act === 'voice-all') { voiceAll(); return; }
     if (act === 'voice-item') { voiceOne(+t.getAttribute('data-i')); return; }
     if (act === 'voice-toggle') { voiceTogglePause(); return; }
@@ -849,7 +802,7 @@ window.XYNews = (function () {
       rootEl.addEventListener('click', onClick);
     }
     /* 先按当前内存状态画一遍（切回本页 10 分钟内直接出，不再打扰接口），再决定要不要拉 */
-    ['feed', 'hist', 'hot'].forEach(paintCard);
+    ['feed', 'hot'].forEach(paintCard);
     paintStamp();
     voicePaint();
     ensure(false);

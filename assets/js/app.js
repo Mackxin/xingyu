@@ -517,7 +517,7 @@
       if (String((target.links[j] || {}).u || '') === '#/share') { at = j + 1; break; }
     }
     if (at < 0) at = target.links.length ? 1 : 0;
-    target.links.splice(at, 0, { n: '今日新闻', u: '#/news', d: '今日要闻 · 热搜榜 · 历史上的今天' });
+    target.links.splice(at, 0, { n: '今日新闻', u: '#/news', d: '今日要闻 · 15 家热榜 · AI 速递' });
     return cats;
   }
   /**
