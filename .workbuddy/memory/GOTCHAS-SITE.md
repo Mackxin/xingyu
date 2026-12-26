@@ -1588,3 +1588,13 @@
        `git fetch` + `git merge origin/main`（只有 `app.json.gz` 二进制冲突，用 `gzip.compress(open('api/app.json','rb').read(),9,mtime=0)` 重新压一份再 commit）。
      · 验收：`curl --noproxy '*' "http://yihaozhan.bond/assets/js/news.js" | grep -c thysrael` = 2；生产 puppeteer
        （加 `--disable-features=HttpsUpgrades,HttpsFirstBalancedModeAutoEnable`）`#newsHot .news-tab` = 15、点 horizon 出 8 条。
+
+169. **站点 v235（App 2.9.37 / code 78 同步）：今日新闻删掉「历史上的今天」**：
+     · 小宝看图说「这个不需要」——去掉了整个 hist 模块（`HIST_LIMIT`、`state.hist/histOpen`、`normHist`、`histCard`、
+       `#newsHist` 挂载点、`hist-more` 动作、`ensure` 里的 `['hist']` 队列与 jobs.push、`busy.hist` 判重）。
+     · `.news-grid` 从两栏 `1.15fr .85fr` 改成单栏 `1fr`（要闻铺满整宽），删掉 `.news-hist*` / `.news-year` 样式与 900px 断点；
+       `.news-more` 还兼着「↻ 再试一次」按钮，别删。
+     · 入口描述文案两处一起改：`content/site.json` 的 `今日新闻.d`（"今日要闻 · 15 家热榜 · AI 速递"）→ `node tools/build-content.js`
+       重烘 `site-nav.js`；`app.js` 的 `ensureNewsEntry` 默认描述同步。**`api/news.php` 没动**（`history` 白名单留着，前端不再请求）。
+     · 验收：本地 puppeteer 0 个 pageerror、无 `#newsHist`、无「历史上的今天」文案、要闻 15 条、热榜 15 胶囊、网格 `1213px` 单列满宽；
+       生产 10 个文件 sha256 与本地一致；sync 后镜像/Pages 均 build `202612261041`，镜像 51/51。

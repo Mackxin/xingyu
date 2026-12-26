@@ -1079,3 +1079,11 @@
        「🌅 Horizon 速递」→ 点后计数 4 / 15，下滚可见卡片「2026-12-25 · AI 精选 8 条」8 条带「科技新闻 · ⭐ 9.0/10 · 12月25日 04:40」，
        点标题能开原文阅读页（`/tmp/xy234/c4_horizon.png`、`c5_open.png`）。
      · 本次 `/tmp/xy232/tap.py` 被清掉了 → 重写 `/tmp/xy234/tap.py`（dump 文本 + content-desc，按 bounds 中点 tap）。
+
+165. **App 2.9.37（code 78）：今日新闻删掉「历史上的今天」**：
+     · 删掉 `HistItem/HistData`、`NewsCache.hist`、`parseHist`、`directPath` 的 `"history"` 分支、页内 `hist/histOpen/histErr/histBusy`
+       与 `loadHist()`、`LaunchedEffect` 里 `loadHist()` 那一行、`item(key = "hist")` 整块、页头/页脚文案里的「历史上的今天」。
+     · 坑：Python 按 8 空格子串 `        hist = null` 去删会连 `            hist = null`（12 空格）一起命中；改用
+       `re.compile(r'^        hist = null\n', re.M)` 精确按行删。
+     · 验收：模拟器装 2.9.37(78)，今日新闻首屏是「今日要闻」15 条，滚到底热榜卡片 + 页脚（无历史）；APK dex 里
+       `grep -a -c '历史上的今天'` = 0、`loadHist` = 0；APK 3,288,577 B / sha256 `0495718b…`。
