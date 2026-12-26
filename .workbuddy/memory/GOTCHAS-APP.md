@@ -1087,3 +1087,22 @@
        `re.compile(r'^        hist = null\n', re.M)` 精确按行删。
      · 验收：模拟器装 2.9.37(78)，今日新闻首屏是「今日要闻」15 条，滚到底热榜卡片 + 页脚（无历史）；APK dex 里
        `grep -a -c '历史上的今天'` = 0、`loadHist` = 0；APK 3,288,577 B / sha256 `0495718b…`。
+
+166. **App 2.9.38（code 79）：今日要闻条数可选 15 / 20 / 30 + Horizon 速递补源，宽屏两列**：
+     · `Prefs.kt`：`var newsCnt by mutableStateOf(sp.getInt("newsCnt", 30)…合法 15/20/30 否则 30)` + `updateNewsCnt(v)`（存 `yihaozhan.prefs`）。
+     · `NewsScreen.kt`：`FeedEntry(title,url,sub)`、`titleKey()`、`feedEntries(f, extra, cnt)`（60s 前 15 条 + extra 去重补齐到 cnt）。
+       `NewsCache.feedHz`（reset 清）；`parseHorizonFeed` 重构出 `parseHorizonEntryNews(entry): List<HotItem>`，`parseHorizonFeed` 转回 JSONObject；
+       `parseHorizonAll(xml)` 摊平所有 entry 去重最多 20 条；`loadHorizonAll()` + `NewsRepo.loadHzExtra()`。
+       `NewsScreen`：`val prefs = remember { Prefs.of(LocalContext.current) }`；`var hzExtra`（初值 `NewsCache.feedHz`）、`hzBusy`、`hzErr`；
+       `loadHzExtra()` 写 `hzExtra`/`NewsCache.feedHz`；`LaunchedEffect(reloadKey)` 在 loadFeed 后 `if (prefs.newsCnt > 15 && hzExtra == null && !hzBusy && !hzErr) loadHzExtra()`；
+       force/expired 时 `hzExtra = null; hzErr = false`；`speakAllNews()` 用 `feedEntries(...)` 的 title。
+       卡片内容：第一行 `HeadPill("$n 条", active=...)`（15/20/30）+ `Text("共 N 条")`；列表外包 `BoxWithConstraints`：
+       `maxWidth >= 600.dp` → Row + 两个 Column（单数左/双数右，`FeedItemRow`），否则 `Column { entries.forEachIndexed { FeedItemRow(...) } }`；
+       底部 note（失败重试 / 补源中 / 「第 16 条起来自 Horizon 每日速递（共补 N 条）」）。
+       新顶层 `FeedItemRow(idx, e, spk, onOpen)`：序号、Column(标题 + sub)、喇叭（scope `item:$idx`，`spk.speak(e.title)`）；有 url 时标题可点 `onOpen(e.url)`。
+     · **坑（必记）**：`BoxWithConstraints` 是 Box —— else 分支若直接写多个 `FeedItemRow` 会全叠在同一位置（截图黑块），
+       必须包一层 `Column(Modifier.fillMaxWidth())`。模拟器 411dp 单列；横屏（user_rotation=1，宽约 914dp）时两列（07/08 同一行）。
+     · 实测模拟器 fmmusic：装 2.9.38(79)，进「导航→今日新闻」，先看到「共 15 条」（升级前选的 15 被记住），第一条起 01/02/03 正常；
+       点「30 条」→「共 30 条」，下滑第 16 条起 Horizon（科技新闻 · ⭐ 8.0/10 · 12月24日 11:33），序号连续 19~28；force-stop 重开仍是「共 30 条」；
+       横屏两列正常。收尾恢复 user_rotation=0 / accelerometer_rotation=1 / pm enable com.xiaobao.suishoulu / adb emu kill。
+     · APK 3,288,577 B / sha256 `251363c238211ac364d05463d70b67ace3614bd39a33a5f5994a076a8b68c7bb`。

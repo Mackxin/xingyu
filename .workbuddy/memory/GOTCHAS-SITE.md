@@ -1598,3 +1598,30 @@
        重烘 `site-nav.js`；`app.js` 的 `ensureNewsEntry` 默认描述同步。**`api/news.php` 没动**（`history` 白名单留着，前端不再请求）。
      · 验收：本地 puppeteer 0 个 pageerror、无 `#newsHist`、无「历史上的今天」文案、要闻 15 条、热榜 15 胶囊、网格 `1213px` 单列满宽；
        生产 10 个文件 sha256 与本地一致；sync 后镜像/Pages 均 build `202612261041`，镜像 51/51。
+
+170. **站点 v236（App 2.9.38 / code 79 同步）：今日要闻宽屏两列 + 条数可选 15 / 20 / 30（Horizon 速递补源）**：
+     · 起因：小宝截图「这里可以分两列，显示三十个，或者可以自定义显示多少数量的新闻」；实测 60s `/v2/60s` 每日固定 15 条
+       （`?count=30` / `?limit=30` 仍 15 条），问过后选「补源到 30 条」：60s 15 条 + Horizon 每日速递最新几天（去重）补足。
+     · `news.js`：常量 `CNT_KEY='xingyu.news.cnt'`、`CNTS=[15,20,30]`、`FEED_BASE=15`、`HZ_EXTRA_MAX=20`；`loadCnt()`/`saveCnt()`
+       （默认 30，只记偏好不存新闻）；`state.cnt`、`state.feedHz`；`titleKey()` 去重键。
+       `parseHorizon` 拆出 `parseHorizonEntry(e)` + `hzEntries(xml)`；热榜卡片仍用 `parseHorizon`（第 0 个 entry）；
+       `parseHorizonAll(xml)` 摊平全部 entry（去重、最多 20 条）。
+       `pullHzExtra()` 走 `fetchText(HZ_FEED, 12000)`（不经过 api/news.php）；`needExtra()=state.cnt>FEED_BASE`；
+       `ensure()` 的 jobs 在 feed 后插 `['feedHz']`，循环里 `j[0]==='feedHz' ? pullHzExtra() : pull(...)`；force 时清 feedHz。
+       `feedExtra()/feedList()`：`[{title,url,sub}]` = 前 15 条 60s（无链接）+ Horizon 补到 cnt 条。
+       `feedCard()` 头右侧 `.news-head__tools`（数量胶囊 `.news-cnt`/`.news-cnt__btn` 15/20/30 条 + 原文 ↗）；
+       `<ol class="news-feed">`；Horizon 条目 `<a>` + `<small class="news-sub">`；note `.news-note`（补源中 / 失败 `retry-extra` 重试 /
+       「第 16 条起来自 Horizon 每日速递（共补 N 条）」）；`onClick` 加 `feed-cnt`（改偏好、整篇朗读中先 stopVoice、paintCard + ensureExtra）。
+       语音 `voiceAll()`/`voiceOne(i)` 改读 `feedList()`（高亮 data-news-item 索引一致）。
+     · 样式 `style.css`：`.news-feed{display:grid;grid-template-columns:minmax(0,1fr)}`、`@media(min-width:900px)` 两列
+       `repeat(2,minmax(0,1fr))` column-gap 26px + `li:nth-last-child(-n+2){border-bottom:none}`；`.news-head__tools`、`.news-cnt*`、
+       `.news-feed p a`、`.news-sub`、`.news-note`、`.news-inline-btn`。
+     · 坑 1：本地 `python3 -m http.server` 下 `api/news.php` 返回源码 200 → JSON 解析失败走直连；60s 连发多次会 429 导致 puppeteer
+       等 15 条 40 秒超时（`waitForFunction` 默认 rAF 轮询在 headless 也可能不跑，传 `polling: 500`）；
+       最稳：`page.setRequestInterception(true)` 把 `api/news.php?p=60s` 换成本地 fixture（`/tmp/xy236/feed60s.json`）、其余 news.php 回
+       `{code:200,data:[]}`，Horizon 直连 GitHub Pages 仍真拉；还要 `setBypassServiceWorker(true)` + 先 unregister SW（8331 旧 SW 会喂 v235 旧脚本）。
+     · 验收：本地 `/tmp/xy236/web.js`：默认 30 条两列（572.7px ×2 同一行）、15 sub/15 链接、note、切 15→15 条无 sub、
+       20→20 条 5 sub、重载记住 20、390px 单列、0 pageerror；生产 `/tmp/xy236/prod.js`（加 `--disable-features=HttpsUpgrades,HttpsFirstBalancedModeAutoEnable`）：
+       30 条两列、`news.js?v=236`、切 15/回 30 正常、0 pageerror；9 文件线上 sha256 全一致（app.pub 生产 http 域无 serviceWorker，`navigator.serviceWorker` 是 undefined）。
+     · 发布：`6ce72fc`（站点 v236 + APK，hook 自动重烘 app.json）→ `b191029`（`gen-app-json --plain --force` build 202612261327 + gzip 重压）；
+       sync 传 9 文件（3 批）镜像 51/51、Pages build 202612261327；`gh release create v2.9.38`。

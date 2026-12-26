@@ -1,8 +1,8 @@
 # 壹号栈 · 长期记忆
 
-零依赖静态 SPA（hash 路由 + 原生 JS）。站点 **v235**，App **2.9.37（code 78）**，站名「壹号栈」。
+零依赖静态 SPA（hash 路由 + 原生 JS）。站点 **v236**，App **2.9.38（code 79）**，站名「壹号栈」。
 主域 `http://yihaozhan.bond/`（仅 http；旧 .xyz 仅兼容）。Pages `mackxin.github.io/xingyu/`（301 到主域）。
-App 仓 `Mackxin/yihaozhan-app`；**仓库公开**。**动代码前先读** `GOTCHAS-SITE.md`（169）/ `GOTCHAS-APP.md`（165）。
+App 仓 `Mackxin/yihaozhan-app`；**仓库公开**。**动代码前先读** `GOTCHAS-SITE.md`（170）/ `GOTCHAS-APP.md`（166）。
 
 ## 红线
 
@@ -52,6 +52,7 @@ compileSdk 34 / minSdk 26。构建：JAVA_HOME=openjdk@17 `./gradlew :app:assemb
 
 ## 拐点与环境
 
+- v236 今日要闻宽屏两列 + 条数可选 15/20/30（默认 30；60s 固定 15 条，多出用 Horizon 多 entry 去重补到 cnt，`xingyu.news.cnt` 记偏好，语音按显示列表）；App 2.9.38(79) 同款 + SharedPreferences `newsCnt` + 宽屏 ≥600dp 两列（BoxWithConstraints 的 else 分支要包 Column，不然条目叠一块）。
 - v235 今日新闻去掉「历史上的今天」（小宝：不需要）：网页删 hist 模块与 `#newsHist`、`.news-grid` 改单栏满宽，App 删 `HistData/parseHist/loadHist/item(hist)`，导航描述改「今日要闻 · 15 家热榜 · AI 速递」（content/site.json + build-content 重烘 + app.js ensureNewsEntry）；`api/news.php` 未动；
 - v234 今日新闻接入 Horizon AI 每日速递（thysrael.github.io/Horizon，MIT，第 15 源）：网页 `news.js` 的 `hz` 源与 App `hz = true` 直接拉 GitHub Pages 的 `feed-zh.xml`（Atom，CORS `*`，不走 `api/news.php`）；第 0 个 entry 的 date + content HTML 拆成 `{date, news:[{title, link, source}]}`（h2=分类、h3=标题/链接/⭐x/10、紧跟 p 的来源时间），卡片头「2026-12-25 · 精选 8 条」；`.githooks/pre-commit` 自动重烘 app.json、Actions 自动重烘 bot 的提交会让 sync push 被拒（merge 后重压 app.json.gz 即可）；- v233 今日新闻热榜接入 WhatsHot（whatshot.top，MIT）6 源：财联社电报/36氪/GitHub 日榜/稀土掘金/V2EX/哔哩哔哩，共 14 源可多选（App 2.9.35 同步）；`api/news.php?ws=<id>` 白名单转发 RSS（`boardKey=type%3Dxxx`），**主机老 OpenSSL 只能 TLS1.0，直连 api.whatshot.top 失败就退 rss2json（`&count=30`）**，10 分钟缓存；前端 ws 源超时 16 秒且无直连兜底；rss2json pubDate 是 UTC 串要在 PHP 转 RFC822；v232 今日新闻升级：播报音量控制（网页 0~100% 滑块默认 80%，`utterance.volume`；App 30/50/70/100% 胶囊默认 70%，`KEY_PARAM_VOLUME`，只改朗读不动系统音量，改音量/语速从当前段 `queueParts` 重排）+ 后台播放（网页 `#newsVoice` 挂 body、`leave()` 不停，带「📰 新闻」回页按钮；App `Speaker` 提到 `AppRoot` 全局 + `MiniNewsBar` 底栏上方迷你条）+ 热榜 8 源多选同看（baidu/weibo/douyin/zhihu/toutiao/tieba/itnews/hacker，各一卡，`api/news.php` 扩 10 key + 429 重试 1.2s；bili/rednote/ai-news 上游坏已剔除）；v231 今日新闻语音播报（网页 Web Speech API：页头播报要闻 + 每条小喇叭 + 底部条暂停/语速/停止 + 当前条高亮；App 2.9.33 用现有 Speaker 整篇/单条朗读 + VoiceChips 语速定时）；v230 后台「我的空间 · 总览模块」统一配置空间模块顺序/显隐（`site.spaceWidgets` → `space.js` 网页总览 + `gen-app-json` 透传 `space.widgets` + App `SpaceScreen` 本机可覆盖），App 空间对齐网页端 8 页签（总览/收集箱/笔记/创作/待办/剪藏/时间线/标签，`SpaceTabs.kt` + `Clips.kt` + `TimelineStore.kt`），快速记录第一、卡片间距 12dp，启动可停在空间；v229 空间日期卡时钟到秒（`hms`）+ 每日一句（`DAILY_HINTS` 45 句按天取模，跨零点换）；新增「今日新闻」`#/news`（`assets/js/news.js` + `api/news.php` 同源转发 10 分钟临时缓存，60s API 的每日要闻/历史上的今天/百度+微博+抖音热榜，内存态不落盘；入口在导航「万物归一」+ `ensureNewsEntry` 补位 + 命令面板）；v228 个人空间铺满屏幕 + 总览 4 列 Bento（quick 占 2 列，预设补满尾行）+ 页签数字角标 + 顶栏前移空间入口（`#spaceBtn` 六颗键）+ 后台「顶栏显示」可逐颗隐藏聊天/足迹/空间/刷新（`showTopChat/Foot/Space/Refresh`）；v227 网页 2.0-a~d 个人空间 `#/space`（IndexedDB 数据层/备份/统一搜索/发布前检查）；App 2.9.29(70) 3.0 本地私人数据（Room `space_items` v7/图片分享/快速记录/快捷记录组件/自动备份/同步接口预留）。v226 分享缩略图/广告图点击放大（复用 `.xy-zoom` 浮层，捕获阶段拦 `<a>` 跳转）；v225 分享置顶 + 卡片缩略图 + 分享页顶部广告条（`site.ad`，后台「广告」；图片烘焙外置 `assets/feed` / `assets/ad`）；v224 电池页主题；v223 工具统计；v222 看板；v221 密码；v220 主题三态；v219 统计；v218 .bond；v217-212 骰子+抽烟；v211 聊天室。更早见日志/GOTCHAS。
 - bash `grep` 常空 → 用 Grep 或 python；curl 加 `--noproxy '*'`。puppeteer DOM 过 evaluate 变 `{}`（SITE 114）。
