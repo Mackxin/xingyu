@@ -1,8 +1,8 @@
 {
-  "versionCode": 76,
-  "versionName": "2.9.35",
+  "versionCode": 77,
+  "versionName": "2.9.36",
   "size": 3288577,
-  "sha256": "6ebe7ba90e1da4332dfb7439a96468975f662ddad55910a86a9e94c9c1e5ee64",
-  "notes": "今日新闻新增 WhatsHot 6 个热榜源：财联社电报、36氪、GitHub 日榜、稀土掘金、V2EX、哔哩哔哩，共 14 源可多选同看",
-  "updated": "2026-12-24"
+  "sha256": "25802ad60defe490f77d4db9f836c2a5a8b989aa836e43cf19a905a37a561b74",
+  "notes": "今日新闻新增 Horizon（AI 每日速递）源：每天精选 8 条左右科技新闻/博客，带 AI 评分与来源时间；热榜共 15 源可多选同看",
+  "updated": "2026-12-26"
 }
