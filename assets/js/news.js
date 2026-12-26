@@ -5,7 +5,8 @@
    站点自带页各自成模块，挂 window.XYNews，app.js 只负责喊 render() / bind()。
 
    内容从哪儿来：
-     · 每日要闻（60 秒读懂世界）
+     · 每日要闻（60 秒读懂世界）—— v236：宽屏两列，可选 15 / 20 / 30 条；60s 每天只给 15 条，
+       多出来的用 Horizon 每日速递补（feed-zh.xml 多个 entry 摊平、去重，点标题看原文）
      · 热榜多源同看（v232 / v233 / v234）：
          - 60s API：百度 / 微博 / 抖音 / 知乎 / 头条 / 贴吧 / IT之家 / Hacker News
          - WhatsHot（whatshot.top，MIT，免登录 RSS，v233）：财联社电报 / 36氪 / GitHub 日榜 /
@@ -33,6 +34,11 @@ window.XYNews = (function () {
   var HZ_FEED = 'https://thysrael.github.io/Horizon/feed-zh.xml';   /* v234：Horizon 中文 Atom */
   var TTL = 10 * 60 * 1000;                 /* 内存里的这份数据 10 分钟内复用 */
   var HOT_LIMIT = 15;                       /* 每个热榜源最多展示/朗读 15 条 */
+  /* v236：今日要闻可选 15 / 20 / 30 条；60s 每天固定只给 15 条，多出来的用 Horizon 每日速递补 */
+  var CNT_KEY = 'xingyu.news.cnt';          /* 只记住「显示多少条」这个偏好，不存新闻内容 */
+  var CNTS = [15, 20, 30];
+  var FEED_BASE = 15;                       /* 60s 今日要闻固定 15 条 */
+  var HZ_EXTRA_MAX = 20;                    /* Horizon 补源最多取 20 条（去重后） */
   /* 多源热榜表：id 同时是 api/news.php 的参数；path 是直连 60s 的路径（两边都要对齐）。
      ws: true 的源走 WhatsHot RSS（api/news.php?ws=<id>，上游无 CORS 头，只走同源代理、没有直连兜底） */
   var SOURCES = [
@@ -67,9 +73,9 @@ window.XYNews = (function () {
   var volDefault = 0.8;                     /* 播报音量（0~1），跟系统音量无关，只影响朗读 */
   var voiceSeq = 0;                         /* cancel 后延迟开口的防重入票号 */
 
-  /* 全部是内存状态：不落任何本地存储 */
+  /* 全部是内存状态：不落任何本地存储（v236 只把「显示多少条」这一个偏好放 localStorage） */
   var state = {
-    feed: null, hots: {}, hotSel: DEFAULT_SEL.slice(),
+    feed: null, feedHz: null, cnt: loadCnt(), hots: {}, hotSel: DEFAULT_SEL.slice(),
     at: 0, busy: {}, err: {},
     voice: { list: [], i: -1, playing: false, paused: false, rate: 1, vol: volDefault, scope: '', cur: null, msg: '', msgTimer: 0 }
   };
@@ -103,6 +109,17 @@ window.XYNews = (function () {
     u = String(u || '').trim();
     return /^https?:\/\//i.test(u) ? u : '';
   }
+  /* v236：要闻显示条数偏好（15 / 20 / 30，默认 30），存 localStorage 的 xingyu.news.cnt */
+  function loadCnt() {
+    var v = 0;
+    try { v = +localStorage.getItem(CNT_KEY) || 0; } catch (e) {}
+    return CNTS.indexOf(v) >= 0 ? v : 30;
+  }
+  function saveCnt(n) {
+    try { localStorage.setItem(CNT_KEY, String(n)); } catch (e) {}
+  }
+  /* 标题去重键：去掉空白 + 小写，用来把 Horizon 里跟 60s 重复的条目剔掉 */
+  function titleKey(t) { return clean(t).replace(/\s+/g, '').toLowerCase(); }
 
   /* ---------- 取数 ---------- */
   /* 一个 JSON GET，默认 9 秒超时（WhatsHot 转发冷缓存要 5~8 秒，ws 传 16 秒）；
@@ -188,14 +205,8 @@ window.XYNews = (function () {
     });
   }
 
-  function parseHorizon(xml) {
-    if (typeof DOMParser === 'undefined') return null;
-    var doc;
-    try { doc = new DOMParser().parseFromString(xml, 'text/xml'); } catch (e) { return null; }
-    if (!doc) return null;
-    var entries = doc.getElementsByTagName('entry');
-    if (!entries || !entries.length) return null;
-    var e0 = entries[0];
+  function parseHorizonEntry(e0) {
+    if (!e0) return null;
     var titleEl = e0.getElementsByTagName('title')[0];
     var rawTitle = clean(titleEl ? titleEl.textContent : '');
     var date = (rawTitle.match(/(\d{4}-\d{2}-\d{2})/) || [])[1] || '';
@@ -243,6 +254,36 @@ window.XYNews = (function () {
         };
       })
     };
+  }
+  function hzEntries(xml) {
+    if (typeof DOMParser === 'undefined') return [];
+    var doc;
+    try { doc = new DOMParser().parseFromString(xml, 'text/xml'); } catch (e) { return []; }
+    if (!doc) return [];
+    var es = doc.getElementsByTagName('entry');
+    return es && es.length ? es : [];
+  }
+  /* 热榜卡片用：只取第 0 个 entry（最新一天） */
+  function parseHorizon(xml) {
+    var es = hzEntries(xml);
+    return es.length ? parseHorizonEntry(es[0]) : null;
+  }
+  /* v236 要闻补源：把 feed 里最近几天 entry 摊平（按标题去重），最多取 HZ_EXTRA_MAX 条 */
+  function parseHorizonAll(xml) {
+    var es = hzEntries(xml), out = [], seen = {}, i, j;
+    for (i = 0; i < es.length; i++) {
+      var r = parseHorizonEntry(es[i]);
+      if (!r) continue;
+      for (j = 0; j < r.news.length; j++) {
+        var it = r.news[j];
+        var k = titleKey(it.title);
+        if (!k || seen[k]) continue;
+        seen[k] = 1;
+        out.push(it);
+        if (out.length >= HZ_EXTRA_MAX) return out;
+      }
+    }
+    return out;
   }
 
   function loadHz() {
@@ -321,10 +362,57 @@ window.XYNews = (function () {
     });
   }
 
+  /* ---------- v236：要闻补源（Horizon 每日速递） ---------- */
+  function needExtra() { return state.cnt > FEED_BASE; }
+  function pullHzExtra() {
+    state.busy.feedHz = true;
+    delete state.err.feedHz;
+    paintCard('feed');
+    return fetchText(HZ_FEED, 12000).then(function (txt) {
+      state.busy.feedHz = false;
+      var list = parseHorizonAll(txt);
+      if (!list.length) { state.err.feedHz = 'fail'; state.feedHz = null; }
+      else state.feedHz = list;
+      paintCard('feed');
+    }, function () {
+      state.busy.feedHz = false;
+      state.err.feedHz = 'fail';
+      paintCard('feed');
+    });
+  }
+  function ensureExtra() {
+    if (!needExtra()) return;
+    if (state.feedHz || state.busy.feedHz || state.err.feedHz) return;
+    pullHzExtra();
+  }
+  /* Horizon 补源列表：去掉跟 60s 要闻同标题的 */
+  function feedExtra() {
+    var seen = {}, out = [];
+    (state.feed ? state.feed.news : []).forEach(function (t) { seen[titleKey(t)] = 1; });
+    (state.feedHz || []).forEach(function (x) {
+      var k = titleKey(x.title);
+      if (!k || seen[k]) return;
+      seen[k] = 1;
+      out.push(x);
+    });
+    return out;
+  }
+  /* 当前展示的完整要闻列表：[{title, url, sub}] = 60s 要闻 + Horizon 速递，补到 state.cnt 条 */
+  function feedList() {
+    var f = state.feed;
+    if (!f) return [];
+    var list = f.news.map(function (t) { return { title: t, url: '', sub: '' }; });
+    var ex = feedExtra(), need = Math.max(0, state.cnt - list.length);
+    for (var i = 0; i < need && i < ex.length; i++) {
+      list.push({ title: ex[i].title, url: ex[i].link || '', sub: ex[i].source || '' });
+    }
+    return list;
+  }
+
   function ensure(force) {
     if (force) {
       stopVoice();                         /* 刷新重拉：正在念的旧内容先停掉 */
-      state.feed = null; state.hots = {};
+      state.feed = null; state.feedHz = null; state.hots = {};
       state.err = {}; state.busy = {}; state.at = 0;
       if (rootEl) {
         ['feed', 'hot'].forEach(function (k) { paintCard(k); });
@@ -335,6 +423,8 @@ window.XYNews = (function () {
     paintStamp();
     var jobs = [];
     if (!state.feed) jobs.push(['feed', '60s', '60s']);
+    /* 选了 20 / 30 条：紧跟要闻之后补拉 Horizon 速递 */
+    if (needExtra() && !state.feedHz && !state.busy.feedHz && !state.err.feedHz) jobs.push(['feedHz']);
     state.hotSel.forEach(function (id) {
       var s = SRC_MAP[id];
       if (!s) return;
@@ -345,9 +435,12 @@ window.XYNews = (function () {
     /* 一条一条按顺序发（中间隔 300ms）：60s 有短时限流，一上来并发更容易 429 */
     var chain = Promise.resolve();
     jobs.forEach(function (j, i) {
+      var run = function () {
+        return j[0] === 'feedHz' ? pullHzExtra() : pull(j[0], j[1], j[2], j[3], j[4], j[5]);
+      };
       chain = chain.then(function () {
-        if (i === 0) return pull(j[0], j[1], j[2], j[3], j[4], j[5]);
-        return new Promise(function (r) { setTimeout(r, 300); }).then(function () { return pull(j[0], j[1], j[2], j[3], j[4], j[5]); });
+        if (i === 0) return run();
+        return new Promise(function (r) { setTimeout(r, 300); }).then(run);
       });
     });
   }
@@ -550,21 +643,21 @@ window.XYNews = (function () {
     }, 60);
   }
 
-  /* 页头「播报要闻」：整篇顺读；正在读时再点一下 = 停 */
+  /* 页头「播报要闻」：整篇顺读（读当前展示的条数：15 / 20 / 30）；正在读时再点一下 = 停 */
   function voiceAll() {
     var v = state.voice;
     if (v.playing && v.scope === 'all') { stopVoice(); return; }
-    var f = state.feed;
-    voiceStart(f ? f.news : [], 'all');
+    var list = feedList();
+    voiceStart(list.map(function (x) { return x.title; }), 'all');
   }
 
   /* 每条右侧小喇叭：只念这一条 */
   function voiceOne(i) {
-    var f = state.feed;
-    if (!f || !f.news[i]) return;
+    var list = feedList();
+    if (!list[i]) return;
     var scope = 'item:' + i;
     if (state.voice.playing && state.voice.scope === scope) { stopVoice(); return; }
-    voiceStart([f.news[i]], scope);
+    voiceStart([list[i].title], scope);
   }
 
   function voiceTogglePause() {
@@ -661,22 +754,49 @@ window.XYNews = (function () {
 
   function feedCard() {
     var err = state.err.feed;
+    var cntChips = '<span class="news-cnt" role="group" aria-label="要闻显示条数">' + CNTS.map(function (n) {
+      var on = state.cnt === n;
+      return '<button class="news-cnt__btn' + (on ? ' is-active' : '') + '" type="button" data-news-act="feed-cnt" data-n="' + n + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + n + ' 条</button>';
+    }).join('') + '</span>';
     var head = '<div class="news-head"><h2>📰 今日要闻</h2>' +
       (state.feed && state.feed.date
         ? '<em>' + esc(state.feed.date) + (state.feed.week ? ' · ' + esc(state.feed.week) : '') +
-          (state.feed.lunar ? ' · ' + esc(state.feed.lunar) : '') + '</em>' +
-          (state.feed.link ? '<a class="news-src" href="' + esc(state.feed.link) + '" target="_blank" rel="noopener">原文 ↗</a>' : '')
-        : '<em>每天 60 秒读懂世界</em>') + '</div>';
+          (state.feed.lunar ? ' · ' + esc(state.feed.lunar) : '') + '</em>'
+        : '<em>每天 60 秒读懂世界</em>') +
+      '<span class="news-head__tools">' + cntChips +
+        (state.feed && state.feed.link ? '<a class="news-src" href="' + esc(state.feed.link) + '" target="_blank" rel="noopener">原文 ↗</a>' : '') +
+      '</span></div>';
     if (!state.feed) {
       if (err) return head + emptyHtml('feed', err);
       return head.replace('<em>每天 60 秒读懂世界</em>', '<em>正在拉取…</em>') + skHtml(8);
     }
     if (!state.feed.news.length) return head + emptyHtml('feed', 'fail');
+    var list = feedList();
+    var base = Math.min(state.feed.news.length, list.length);
+    var extraShown = Math.max(0, list.length - base);
+    var note = '';
+    if (needExtra()) {
+      if (state.err.feedHz) {
+        note = '<p class="news-note">Horizon 速递没拉到，现在只有 ' + list.length + ' 条 ' +
+          '<button class="news-inline-btn" type="button" data-news-act="retry-extra">↻ 重试</button></p>';
+      } else if (!state.feedHz) {
+        note = '<p class="news-note">⏳ 正在补 Horizon 速递…</p>';
+      } else {
+        note = extraShown > 0
+          ? '<p class="news-note">第 ' + (state.feed.news.length + 1) + ' 条起来自 Horizon 每日速递（共补 ' + extraShown + ' 条），点标题看原文</p>'
+          : '<p class="news-note">Horizon 速递今天暂时没有更多条目，现在共 ' + list.length + ' 条</p>';
+      }
+    }
     return head +
-      '<ol class="news-feed">' + state.feed.news.map(function (t, i) {
-        return '<li data-news-item="' + i + '"><span class="news-no">' + (i < 9 ? '0' : '') + (i + 1) + '</span><p>' + esc(t) + '</p>' +
+      '<ol class="news-feed">' + list.map(function (it, i) {
+        var title = it.url
+          ? '<a href="' + esc(it.url) + '" target="_blank" rel="noopener">' + esc(it.title) + '</a>'
+          : esc(it.title);
+        var sub = it.sub ? '<small class="news-sub">' + esc(it.sub) + '</small>' : '';
+        return '<li data-news-item="' + i + '"><span class="news-no">' + (i < 9 ? '0' : '') + (i + 1) + '</span>' +
+          '<p>' + title + sub + '</p>' +
           '<button class="news-say" type="button" data-news-act="voice-item" data-i="' + i + '" aria-label="朗读第 ' + (i + 1) + ' 条" title="朗读这条">🔊</button></li>';
-      }).join('') + '</ol>' +
+      }).join('') + '</ol>' + note +
       (state.feed.tip ? '<p class="news-tip">💬 ' + esc(state.feed.tip) + '</p>' : '');
   }
 
@@ -785,6 +905,20 @@ window.XYNews = (function () {
       return;
     }
     if (act === 'hot-toggle') { toggleHot(t.getAttribute('data-src')); return; }
+    if (act === 'feed-cnt') {
+      var n = +t.getAttribute('data-n') || 0;
+      if (CNTS.indexOf(n) < 0 || n === state.cnt) return;
+      if (state.voice.playing && state.voice.scope === 'all') stopVoice();   /* 整篇读着换条数：先停 */
+      state.cnt = n;
+      saveCnt(n);
+      paintCard('feed');
+      ensureExtra();
+      return;
+    }
+    if (act === 'retry-extra') {
+      if (!state.busy.feedHz) { delete state.err.feedHz; pullHzExtra(); }
+      return;
+    }
     if (act === 'voice-all') { voiceAll(); return; }
     if (act === 'voice-item') { voiceOne(+t.getAttribute('data-i')); return; }
     if (act === 'voice-toggle') { voiceTogglePause(); return; }
