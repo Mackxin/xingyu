@@ -7824,8 +7824,7 @@
         },
         {
           "n": "字帖工坊",
-          "u": "https://copycraft.looplooptech.com/",
-          "d": ""
+          "u": "https://copycraft.looplooptech.com/"
         }
       ]
     },
@@ -8475,6 +8474,45 @@
     }
   ],
   "feed": [
+    {
+      "date": "2026-12-26",
+      "title": "APK 搜索器",
+      "url": "https://apk.pixcat.cn/",
+      "desc": "多来源安卓应用搜索 · APKMirror / APKPure / GitHub / 酷安 / F-Droid 等",
+      "tags": [
+        "安卓",
+        "软件"
+      ]
+    },
+    {
+      "date": "2026-12-26",
+      "title": "苹果电脑MAC优质软件下载站",
+      "url": "https://macapps.xyz/",
+      "desc": "精选免费Mac软件，安全可靠，一键下载\n为Mac用户精心挑选的实用软件，全部免费，无广告，安全纯净",
+      "tags": [
+        "mac",
+        "软件"
+      ]
+    },
+    {
+      "date": "2026-12-26",
+      "title": "AudioScript 声稿",
+      "url": "https://audioscript.looplooptech.com/",
+      "desc": "一款离线优先的桌面应用：监听电脑系统声音、应用、麦克风实时输出双语字幕\n会议转写可本地录音、会后离线人声分析，转写自动存入本地\n内置中英文模型开箱即用，可选 29+ 种语言",
+      "tags": [
+        "工具",
+        "语音"
+      ]
+    },
+    {
+      "date": "2026-12-26",
+      "title": "知轩藏书备份站",
+      "url": "https://zxcs.m-l.cc/",
+      "desc": "又一个知轩藏书的备份站，之前分享的都失效了，想要下载精校小说的可以看一下\n官站 2024 年就倒闭了，所以最新的小说都是不支持的\n但是很多经典小说都有，支持搜索和批量下载，完全免费，无需注册",
+      "tags": [
+        "读书"
+      ]
+    },
     {
       "date": "2026-12-24",
       "title": "Rake",

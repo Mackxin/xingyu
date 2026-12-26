@@ -5,9 +5,49 @@
     <link>https://mackxin.github.io/xingyu/</link>
     <description>壹号为栈，随处可归 —— 每天一小条，记录遇见的工具、灵感与小发现，也写点长一点的文章。</description>
     <language>zh-cn</language>
-    <lastBuildDate>Thu, 24 Dec 2026 09:00:00 GMT</lastBuildDate>
+    <lastBuildDate>Sat, 26 Dec 2026 09:00:00 GMT</lastBuildDate>
     <generator>YIHAOZHAN gen-feed</generator>
     <atom:link href="https://mackxin.github.io/xingyu/feed.xml" rel="self" type="application/rss+xml" />
+  <item>
+    <title>APK 搜索器</title>
+    <link>https://apk.pixcat.cn/</link>
+    <guid isPermaLink="true">https://apk.pixcat.cn/</guid>
+    <pubDate>Sat, 26 Dec 2026 09:00:00 GMT</pubDate>
+    <description>多来源安卓应用搜索 · APKMirror / APKPure / GitHub / 酷安 / F-Droid 等</description>
+    <category>安卓</category>
+    <category>软件</category>
+  </item>
+  <item>
+    <title>苹果电脑MAC优质软件下载站</title>
+    <link>https://macapps.xyz/</link>
+    <guid isPermaLink="true">https://macapps.xyz/</guid>
+    <pubDate>Sat, 26 Dec 2026 09:00:00 GMT</pubDate>
+    <description>精选免费Mac软件，安全可靠，一键下载
+为Mac用户精心挑选的实用软件，全部免费，无广告，安全纯净</description>
+    <category>mac</category>
+    <category>软件</category>
+  </item>
+  <item>
+    <title>AudioScript 声稿</title>
+    <link>https://audioscript.looplooptech.com/</link>
+    <guid isPermaLink="true">https://audioscript.looplooptech.com/</guid>
+    <pubDate>Sat, 26 Dec 2026 09:00:00 GMT</pubDate>
+    <description>一款离线优先的桌面应用：监听电脑系统声音、应用、麦克风实时输出双语字幕
+会议转写可本地录音、会后离线人声分析，转写自动存入本地
+内置中英文模型开箱即用，可选 29+ 种语言</description>
+    <category>工具</category>
+    <category>语音</category>
+  </item>
+  <item>
+    <title>知轩藏书备份站</title>
+    <link>https://zxcs.m-l.cc/</link>
+    <guid isPermaLink="true">https://zxcs.m-l.cc/</guid>
+    <pubDate>Sat, 26 Dec 2026 09:00:00 GMT</pubDate>
+    <description>又一个知轩藏书的备份站，之前分享的都失效了，想要下载精校小说的可以看一下
+官站 2024 年就倒闭了，所以最新的小说都是不支持的
+但是很多经典小说都有，支持搜索和批量下载，完全免费，无需注册</description>
+    <category>读书</category>
+  </item>
   <item>
     <title>Rake</title>
     <link>https://jonasjoe233.github.io/rake-mac/</link>
@@ -168,45 +208,6 @@ Young纯本地运行、永不删除文件、每步可撤销；免费下载，源
 将 3D 光学星沙、钻石切面、流光轨迹和趣味桌面互动融为一体
 内置 192 款精致特效，无需庞大的图片素材库，便能让每一次鼠标移动、点击和桌面互动都变得充满视觉惊喜</description>
     <category>工具</category>
-  </item>
-  <item>
-    <title>初雪</title>
-    <link>https://chuxue.billpwchan.art/</link>
-    <guid isPermaLink="true">https://chuxue.billpwchan.art/</guid>
-    <pubDate>Thu, 24 Dec 2026 09:00:00 GMT</pubDate>
-    <description>把一年的节令搬到你的 Mac 桌面上
-冬天雪积在 Dock 和窗口上，雪人住进来
-春天落樱花，夏天放烟花，节日到了那一天自己会来</description>
-  </item>
-  <item>
-    <title>swoop</title>
-    <link>https://swoop.muffin.xin/</link>
-    <guid isPermaLink="true">https://swoop.muffin.xin/</guid>
-    <pubDate>Thu, 24 Dec 2026 09:00:00 GMT</pubDate>
-    <description>轻量、快速的下载管理器
-Rust 原生构建，让下载更快，让日常更轻</description>
-    <category>下载</category>
-    <category>mac</category>
-  </item>
-  <item>
-    <title>图片压缩 / 格式转换</title>
-    <link>https://ka-ggg.github.io/image-compress/</link>
-    <guid isPermaLink="true">https://ka-ggg.github.io/image-compress/</guid>
-    <pubDate>Thu, 24 Dec 2026 09:00:00 GMT</pubDate>
-    <description>批量压缩图片、JPG / PNG / WebP 互转，可调质量、限制最大边长
-或压到指定 KB 以内（适合报名照、附件限大小等场景）
-纯浏览器本地处理，图片不上传服务器，免注册，打开即用</description>
-    <category>图片</category>
-    <category>格式</category>
-  </item>
-  <item>
-    <title>CopyCraft字帖工坊</title>
-    <link>https://copycraft.looplooptech.com/</link>
-    <guid isPermaLink="true">https://copycraft.looplooptech.com/</guid>
-    <pubDate>Thu, 24 Dec 2026 09:00:00 GMT</pubDate>
-    <description>一款免费开源的个性化字帖生成工具，专为儿童练字、家庭教育和学校教学设计
-无需复杂的排版操作，只需输入想要练习的内容，选择字体、字号和格子样式，就能快速生成适合打印的专属字帖</description>
-    <category>学习</category>
   </item>
   </channel>
 </rss>
