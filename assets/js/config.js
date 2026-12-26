@@ -20,6 +20,16 @@
   /* v169：后台改内容的「草稿」。一个 key 装整份（nav / feed / posts）。
      只有后台读它；前台永远读 site-data.js。 */
   var DRAFT_KEY = 'xingyu.draft.v1';
+  /* v237：草稿指纹 = 这次烘焙的产物指纹（site-data.js 的 rev）。
+     草稿记下「起草时基于哪一版线上内容」；烘焙内容一变（rev 不同）或老草稿没指纹，
+     一律当作过期自动丢弃 —— 这样本地预览永远不会拿旧草稿盖住线上新内容。
+     起因：2026-12-26 本地预览少了当天 4 条分享（草稿还是 785 条的旧版里住着）。 */
+  function bakedRev() {
+    var S = window.SITE_DATA || {};
+    if (S.rev) return String(S.rev);
+    var c = S.counts || {};
+    return [S.builtAt || '', c.cats || 0, c.links || 0, c.feed || 0, c.posts || 0].join('|');
+  }
   var PASS_KEY = 'xingyu.pass.v1';
   var OPEN_KEY = 'xingyu.unlocked.v1';
 
@@ -865,7 +875,7 @@
        正本永远是仓库里的 content/site.json —— 它烘成 assets/js/site-data.js，
        前台、App 都读那一份。
        后台改的内容先落进本机「草稿」（一个 key 装 nav / feed / posts 三样），
-       前台**不读**它，所以不会出现「本机一套、线上一套」的错觉。
+       线上前台**不读**它；本地预览读它，但只认指纹对得上当前烘焙内容的（v237）。
        改完点「⬇ 导出 site.json」→ 覆盖 content/site.json（或拖到桌面脚本）→ 同步。 ---------- */
     draft: function () {
       /* 解析结果按原文缓存：草稿 400 KB 上下，前台每次渲染都会问一遍，
@@ -876,6 +886,15 @@
       if (Store._draftRaw === raw) return Store._draftVal;
       var v = null;
       try { v = JSON.parse(raw); } catch (e) {}
+      if (v && typeof v === 'object' && v.snap !== bakedRev()) {
+        /* 过期草稿：起草后线上重烘过（或老草稿没指纹）→ 直接删掉，绝不盖住新内容 */
+        try { localStorage.removeItem(DRAFT_KEY); } catch (e2) {}
+        Store.draftDropped = { snap: v.snap || '', now: bakedRev() };
+        try { console.info('[壹号栈] 本机草稿基于旧内容（' + (v.snap || '无指纹') + ' ≠ ' + bakedRev() + '），已自动丢弃。'); } catch (e3) {}
+        Store._draftRaw = null;
+        Store._draftVal = null;
+        return null;
+      }
       Store._draftRaw = raw;
       Store._draftVal = (v && typeof v === 'object') ? v : null;
       return Store._draftVal;
@@ -883,6 +902,7 @@
     draftSet: function (part) {
       var d = Store.draft() || {};
       if (!d.base) d.base = {};
+      d.snap = bakedRev();            /* v237：这份草稿基于哪一版烘焙内容 */
       Object.keys(part).forEach(function (k) {
         if (part[k] == null) { delete d[k]; delete d.base[k]; return; }
         /* 这一块第一次进草稿时记下「当时线上有多少条」。

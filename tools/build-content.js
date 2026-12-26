@@ -322,7 +322,13 @@ function main() {
     : feed.slice(0, Math.max(1, homeCfg.featuredCount || 6));
 
   const counts = { cats: nav.length, links: linkCount, feed: feed.length, posts: posts.length };
-  const payload = { builtAt: builtAt, counts: counts, categories: [], feed: homeFeed, entries: entries, posts: posts };
+  /* v237：内容指纹 rev —— 分类/分享/文章任一变化都会变，内容没变则不变。
+     两处用它：① 本地草稿记下起草时的 rev，对不上就作废（防旧草稿盖新内容）；
+     ② 懒加载包 URL 的 ?b= 指纹，线上改内容但没升版本号时也不会被 SW 缓存钉住旧包。 */
+  const rev = crypto.createHash('sha1')
+    .update(JSON.stringify({ nav: nav, feed: feed, posts: posts }))
+    .digest('hex').slice(0, 10);
+  const payload = { builtAt: builtAt, rev: rev, counts: counts, categories: [], feed: homeFeed, entries: entries, posts: posts };
 
   const head =
     '/* 壹号栈 · 站点数据（自动生成，别手改）\n' +

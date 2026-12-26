@@ -3542,7 +3542,9 @@
        也不会把上一次的旧包塞回来（站点版本号不变时最容易被这个坑到）。
        只带版本号时代价是「改了内容，刷新还是老的」，比多下 100KB 糟得多。 */
     var q = versionQuery();
-    var bt = String((window.SITE_DATA && window.SITE_DATA.builtAt) || '').replace(/-/g, '');
+    var SD = window.SITE_DATA || {};
+    /* v237：优先用内容指纹 rev（内容真变了才换地址）；老产物没有 rev 时退回 builtAt */
+    var bt = String(SD.rev || String(SD.builtAt || '').replace(/-/g, ''));
     el.src = p.src + q + (bt ? (q ? '&' : '?') + 'b=' + bt : '');
     el.onload = function () {
       st.busy = false; st.failed = false;
@@ -3730,9 +3732,13 @@
      预览环境下前台读的是草稿（见 config.js 的 previewOrigin），所以后台一改就能看见。
      好处是「改完立刻能看」，代价是容易误以为「已经发出去了」—— 顶上挂一条说清楚，
      点「去发布」直接落到后台的发布面板。线上域名下永远不会出现这条。 */
-  var draftBar = null;
+  var draftBar = null, draftDropTold = false;
   function paintDraftBar() {
     var live = !!(window.XYStore && window.XYStore.draftLive && window.XYStore.draftLive());
+    if (!live && !draftDropTold && window.XYStore && window.XYStore.draftDropped) {
+      draftDropTold = true;
+      toast('旧草稿已过期，已自动丢弃；当前显示线上最新内容');
+    }
     if (!live) {
       if (draftBar && draftBar.parentNode) draftBar.parentNode.removeChild(draftBar);
       draftBar = null;
