@@ -5,9 +5,38 @@
     <link>https://mackxin.github.io/xingyu/</link>
     <description>壹号为栈，随处可归 —— 每天一小条，记录遇见的工具、灵感与小发现，也写点长一点的文章。</description>
     <language>zh-cn</language>
-    <lastBuildDate>Sat, 26 Dec 2026 09:00:00 GMT</lastBuildDate>
+    <lastBuildDate>Mon, 28 Dec 2026 09:00:00 GMT</lastBuildDate>
     <generator>YIHAOZHAN gen-feed</generator>
     <atom:link href="https://mackxin.github.io/xingyu/feed.xml" rel="self" type="application/rss+xml" />
+  <item>
+    <title>Editroom  编辑室</title>
+    <link>https://robbietilton.com/editroom</link>
+    <guid isPermaLink="true">https://robbietilton.com/editroom</guid>
+    <pubDate>Mon, 28 Dec 2026 09:00:00 GMT</pubDate>
+    <description>适用于 Mac 的快速而强大的视频编辑
+免费、开源，且始终属于你
+是一款 7.5 兆字节的应用程序，可实时播放 4K 内容，无需代理或缓冲</description>
+    <category>剪辑</category>
+    <category>工具</category>
+  </item>
+  <item>
+    <title>电路模拟</title>
+    <link>https://cc.xiaogd.net/</link>
+    <guid isPermaLink="true">https://cc.xiaogd.net/</guid>
+    <pubDate>Mon, 28 Dec 2026 09:00:00 GMT</pubDate>
+    <description>在线电路模拟器</description>
+    <category>电路</category>
+    <category>电子</category>
+  </item>
+  <item>
+    <title>电工电子</title>
+    <link>https://circuits.experimenters.app/?lang=zh</link>
+    <guid isPermaLink="true">https://circuits.experimenters.app/?lang=zh</guid>
+    <pubDate>Mon, 28 Dec 2026 09:00:00 GMT</pubDate>
+    <description>在线模拟测试电子电路</description>
+    <category>电子</category>
+    <category>电工</category>
+  </item>
   <item>
     <title>服务器升级预告</title>
     <link>https://mackxin.github.io/xingyu/</link>
@@ -176,36 +205,6 @@ Young纯本地运行、永不删除文件、每步可撤销；免费下载，源
 把窗口、桌面或一小块画面，变成随手可见的置顶浮窗
 专注手头的事，不错过另一边</description>
     <category>软件</category>
-    <category>mac</category>
-  </item>
-  <item>
-    <title>红薯卡 CardCraft</title>
-    <link>https://zidliu11-ops.github.io/cardcraft/</link>
-    <guid isPermaLink="true">https://zidliu11-ops.github.io/cardcraft/</guid>
-    <pubDate>Thu, 24 Dec 2026 09:00:00 GMT</pubDate>
-    <description>一款轻量、免费的在线卡片生成工具
-能够将 Markdown 文本快速转换为精美的图片卡片，无需复杂的设计软件
-也不需要掌握专业的排版技巧，就能轻松制作出具有杂志质感的视觉内容</description>
-    <category>工具孤单</category>
-  </item>
-  <item>
-    <title>AI 胡须滤镜</title>
-    <link>https://beardstyles.org/zh</link>
-    <guid isPermaLink="true">https://beardstyles.org/zh</guid>
-    <pubDate>Thu, 24 Dec 2026 09:00:00 GMT</pubDate>
-    <description>BeardStyles是一款在线 AI 胡须造型工具，无需下载软件
-只需上传一张个人照片，就能借助 AI 生成不同胡须风格的上脸效果
-无论是准备第一次留胡子，还是想改变现有造型，都可以提前预览，找到更适合自己的形象</description>
-  </item>
-  <item>
-    <title>常新</title>
-    <link>https://freshen.gatheon.com/</link>
-    <guid isPermaLink="true">https://freshen.gatheon.com/</guid>
-    <pubDate>Thu, 24 Dec 2026 09:00:00 GMT</pubDate>
-    <description>一款专为 macOS 打造的免费开源应用管理工具
-将软件更新、应用安装和彻底卸载整合到一个地方，让 Mac 软件管理变得简单、高效又安心
-它不仅能一次性检查电脑上所有应用的更新，还能帮助你发现优质 Mac 软件，并通过安全校验机制降低安装风险
-无论是日常维护电脑，还是寻找新的效率工具，都能派上用场</description>
     <category>mac</category>
   </item>
   </channel>
