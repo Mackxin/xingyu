@@ -1,8 +1,8 @@
 {
-  "versionCode": 80,
-  "versionName": "2.9.39",
+  "versionCode": 81,
+  "versionName": "2.9.40",
   "size": 3304961,
-  "sha256": "75828376c310db04c412700881ef4ed060157145dbc5ac26553c28baf2f6db77",
-  "notes": "今日新闻：Horizon 速递直连失败自动走站点兜底（10 分钟缓存）；热榜多源并发加载，WhatsHot / Horizon 不再排队；文章分享链接改主域 yihaozhan.bond",
+  "sha256": "3062c5b6eaaa7e5c8d084a9db43850dea5d77ddcbcb621ac73dedf97ff67bbb0",
+  "notes": "今日新闻热榜新增「热摸爽」源（remoshuang.com 跨平台热点事件 RSS）",
   "updated": "2027-01-01"
 }

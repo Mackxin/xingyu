@@ -13,8 +13,10 @@
            稀土掘金 / V2EX / 哔哩哔哩
          - Horizon（thysrael.github.io/Horizon，MIT，v234）：AI 每日速递（直接拉 GitHub Pages
            的 Atom，CORS 全开，不走 api/news.php）
+         - 热摸爽（remoshuang.com，v241）：跨平台热点事件 RSS（30 条），上游无 CORS 头，
+           先走 api/news.php?rm=all 同源代拉；主机代拉失败时浏览器直接问 rss2json（CORS 开放）
      · 60s 来自 github.com/vikiboss/60s（MIT）；WhatsHot 来自 github.com/alisen39/WhatsHot（MIT）；
-       Horizon 来自 github.com/Thysrael/Horizon（MIT）
+       Horizon 来自 github.com/Thysrael/Horizon（MIT）；热摸爽来自 remoshuang.com 公开 RSS
    数据放哪儿：
      · 只放在这个模块的内存变量里，刷新页面即清；**不写 localStorage、不写 IndexedDB、
        不进站点数据** —— 「新闻只是看看」，不是收藏、不是剪藏。
@@ -60,7 +62,9 @@ window.XYNews = (function () {
     { id: 'v2ex',     name: 'V2EX',        icon: '🌐', api: 'v2ex',     path: '', ws: true },
     { id: 'bilibili', name: '哔哩哔哩',    icon: '📺', api: 'bilibili', path: '', ws: true },
     /* v234：Horizon AI 每日速递（GitHub Pages 带 CORS，浏览器直接拉 Atom；hz: true） */
-    { id: 'horizon',  name: 'Horizon 速递', icon: '🌅', api: '',        path: '', hz: true }
+    { id: 'horizon',  name: 'Horizon 速递', icon: '🌅', api: '',        path: '', hz: true },
+    /* v241：热摸爽 热点事件 RSS（remoshuang.com；RSS 无 CORS，只走 api/news.php?rm=all） */
+    { id: 'remoshuang', name: '热摸爽',    icon: '🌡️', api: 'all',     path: '', rm: true }
   ];
   var SRC_MAP = {};
   SOURCES.forEach(function (s) { SRC_MAP[s.id] = s; });
@@ -164,12 +168,15 @@ window.XYNews = (function () {
       throw e;
     });
   }
-  /* 先同源代理，失败再直连 60s：api 是 api/news.php 的 p / ws 参数，path 是直连路径。
-     ws=true（WhatsHot RSS）只走同源代理：上游 RSS 没 CORS 头，浏览器不能直连。 */
-  function loadKey(api, path, ws) {
+  /* 先同源代理，失败再直连 60s：api 是 api/news.php 的 p / ws / rm 参数，path 是直连路径。
+     ws=true（WhatsHot RSS）/ rm=true（热摸爽 RSS）都只走同源代理：上游 RSS 没 CORS 头，浏览器不能直连。 */
+  function loadKey(api, path, ws, rm) {
     var viaProxy = !proxyDead;
-    var url = ws ? 'api/news.php?ws=' + encodeURIComponent(api) : 'api/news.php?p=' + encodeURIComponent(api);
-    var first = viaProxy ? dl(url, ws ? 16000 : 9000) : Promise.reject({ code: 405 });
+    var rss = ws || rm;
+    var url = rm ? 'api/news.php?rm=' + encodeURIComponent(api)
+      : ws ? 'api/news.php?ws=' + encodeURIComponent(api)
+      : 'api/news.php?p=' + encodeURIComponent(api);
+    var first = viaProxy ? dl(url, rss ? 16000 : 9000) : Promise.reject({ code: 405 });
     return first.then(function (d) { return d; }, function (e) {
       /* 只有「这层代理本身不存在 / 坏了」才永久降级直连（本地预览没有 PHP、404、
          返回的不是 JSON）；502 是上游一时没响应或限流 —— 这次退回直连试试，
@@ -177,7 +184,7 @@ window.XYNews = (function () {
       if (viaProxy && e && (e.json === false || e.status === 404 || e.code === 405 || e.code === 400)) {
         proxyDead = true;
       }
-      if (ws) throw e;
+      if (rss) throw e;
       return dl(SRC_BASE + (path || api));
     });
   }
@@ -330,6 +337,32 @@ window.XYNews = (function () {
     return loadHzEntries().then(function (es) { return es[0]; });
   }
 
+  /* v241：热摸爽的浏览器端兜底 —— 主机（老 OpenSSL / 出站被 CDN 缓存成旧内容）代拉失败时，
+     直接问 rss2json（它带 CORS，抓它家的 http:// 版 feed 是最新条目）。
+     返回跟 api/news.php?rm= 一样的数组：[{title,link,desc,cat,at}]。 */
+  function loadRmDirect() {
+    var u = 'https://api.rss2json.com/v1/api.json?rss_url=' +
+      encodeURIComponent('http://remoshuang.com/feed.xml') + '&count=30';
+    return fetchText(u, 12000).then(function (txt) {
+      var j;
+      try { j = JSON.parse(txt); } catch (e) { throw { code: -1, json: false }; }
+      if (!j || j.status !== 'ok' || !Array.isArray(j.items)) throw { code: -2 };
+      return j.items.map(function (it) {
+        it = it || {};
+        var pd = String(it.pubDate || '');
+        /* rss2json 的 pubDate 是 UTC 但不带时区，补成 ISO UTC 再给 rssTime 转本地 HH:MM */
+        var at = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(pd) ? pd.replace(' ', 'T') + 'Z' : pd;
+        return {
+          title: String(it.title || ''),
+          link: String(it.link || ''),
+          desc: String(it.description || ''),
+          cat: '',
+          at: at
+        };
+      });
+    });
+  }
+
   /* ---------- 规整数据 ---------- */
   function normFeed(d) {
     d = d || {};
@@ -376,12 +409,14 @@ window.XYNews = (function () {
   }
 
   /* ---------- 加载 ---------- */
-  function pull(kind, api, path, srcId, ws, hz) {
+  function pull(kind, api, path, srcId, ws, hz, rm) {
     var key = kind === 'hot' ? 'hot:' + srcId : kind;
     state.busy[key] = true;
     delete state.err[key];
     paintCard(kind);
-    var job = hz ? loadHz() : loadKey(api, path, ws);
+    var job = hz ? loadHz()
+      : rm ? loadKey(api, path, ws, rm).catch(function () { return loadRmDirect(); })
+      : loadKey(api, path, ws, rm);
     return job.then(function (data) {
       state.busy[key] = false;
       if (kind === 'feed') state.feed = normFeed(data);
@@ -465,17 +500,17 @@ window.XYNews = (function () {
       var s = SRC_MAP[id];
       if (!s) return;
       var hk = 'hot:' + id;
-      if (!state.hots[id] && !state.busy[hk] && !state.err[hk]) jobs.push(['hot', s.api, s.path, id, !!s.ws, !!s.hz]);
+      if (!state.hots[id] && !state.busy[hk] && !state.err[hk]) jobs.push(['hot', s.api, s.path, id, !!s.ws, !!s.hz, !!s.rm]);
     });
     if (!jobs.length) return;
     var par = [];
     jobs.forEach(function (j) {
       var run = function () {
-        return j[0] === 'feedHz' ? pullHzExtra() : pull(j[0], j[1], j[2], j[3], j[4], j[5]);
+        return j[0] === 'feedHz' ? pullHzExtra() : pull(j[0], j[1], j[2], j[3], j[4], j[5], j[6]);
       };
-      /* 60s API 的请求（要闻，以及既不 ws 也不 hz 的热榜）走串行队列；
-         WhatsHot 转发 / Horizon 不占 60s 的配额，进并行池（最多 3 条） */
-      var is60 = j[0] === 'feed' || (j[0] === 'hot' && !j[4] && !j[5]);
+      /* 60s API 的请求（要闻，以及既不 ws 也不 hz 也不 rm 的热榜）走串行队列；
+         WhatsHot / 热摸爽 转发 / Horizon 不占 60s 的配额，进并行池（最多 3 条） */
+      var is60 = j[0] === 'feed' || (j[0] === 'hot' && !j[4] && !j[5] && !j[6]);
       if (is60) queue60(run);
       else par.push(run);
     });
@@ -927,8 +962,8 @@ window.XYNews = (function () {
   function paintStamp() {
     var el = rootEl && rootEl.querySelector('#newsStamp');
     if (!el) return;
-    if (!state.at) { el.textContent = '📡 来自 60s / WhatsHot / Horizon · 不存本站'; return; }
-    el.textContent = '📡 来自 60s / WhatsHot / Horizon · 更新于 ' + hhmmss(state.at);
+    if (!state.at) { el.textContent = '📡 来自 60s / WhatsHot / Horizon / 热摸爽 · 不存本站'; return; }
+    el.textContent = '📡 来自 60s / WhatsHot / Horizon / 热摸爽 · 更新于 ' + hhmmss(state.at);
   }
 
   /* ---------- 交互 ---------- */
@@ -946,8 +981,8 @@ window.XYNews = (function () {
     paintCard('hot');
     var key = 'hot:' + id;
     if (!state.hots[id] && !state.busy[key]) {
-      var fn = function () { return pull('hot', s.api, s.path, id, !!s.ws, !!s.hz); };
-      if (s.ws || s.hz) fn(); else queue60(fn);
+      var fn = function () { return pull('hot', s.api, s.path, id, !!s.ws, !!s.hz, !!s.rm); };
+      if (s.ws || s.hz || s.rm) fn(); else queue60(fn);
     }
   }
 
@@ -969,8 +1004,8 @@ window.XYNews = (function () {
         var sid = t.getAttribute('data-src') || '';
         var s = SRC_MAP[sid];
         if (s && !state.busy['hot:' + sid]) {
-          var fn = function () { return pull('hot', s.api, s.path, sid, !!s.ws, !!s.hz); };
-          if (s.ws || s.hz) fn(); else queue60(fn);
+          var fn = function () { return pull('hot', s.api, s.path, sid, !!s.ws, !!s.hz, !!s.rm); };
+          if (s.ws || s.hz || s.rm) fn(); else queue60(fn);
         }
       }
       return;
