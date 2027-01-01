@@ -1,8 +1,8 @@
 {
-  "versionCode": 79,
-  "versionName": "2.9.38",
-  "size": 3288577,
-  "sha256": "11c4f5af7146423070219bfe5093c763ad89d9bcc56921c0c77976011efa0582",
-  "notes": "今日要闻宽屏两列；条数可选 15 / 20 / 30（默认 30，60s 15 条 + Horizon 速递补足，点标题看原文）；播报按显示条数走",
-  "updated": "2026-12-26"
+  "versionCode": 80,
+  "versionName": "2.9.39",
+  "size": 3304961,
+  "sha256": "75828376c310db04c412700881ef4ed060157145dbc5ac26553c28baf2f6db77",
+  "notes": "今日新闻：Horizon 速递直连失败自动走站点兜底（10 分钟缓存）；热榜多源并发加载，WhatsHot / Horizon 不再排队；文章分享链接改主域 yihaozhan.bond",
+  "updated": "2027-01-01"
 }

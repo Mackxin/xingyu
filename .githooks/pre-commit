@@ -1,14 +1,17 @@
 #!/bin/sh
-# pre-commit —— 提交前把 api/app.json 重新烘一遍
+# pre-commit —— 提交前把烘焙产物统一刷一遍（v239 起调 tools/rebake.sh）
 #
 # 为什么要有它：App 只读 api/app.json，改了站点内容却忘了跑
 # `node tools/gen-app-json.js`，App 里就永远停在上一个版本 —— 这个坑踩过不止一次。
 #
-# 三条分寸：
-#   1. 只有「会进 app.json 的那几个文件」在暂存区里才跑，改 README 不惊动它；
-#   2. 生成脚本自己会判断内容有没有变，没变就不写盘，不会制造无谓的 300KB diff；
-#   3. 跑不起来（没 Chrome / 没 node 模块 / 起不了服务）只提醒，**不拦提交** ——
-#      为了一个还没烘的数据卡住你提交，比数据旧一版更烦人。
+# v239 起：不再自己拼步骤，直接调 tools/rebake.sh —— 跟 GitHub Actions 的
+# rebake.yml 跑的是同一份脚本（build-content → gen-app-json → gen-feed → app.json.gz），
+# 两边产物逐字节一致，CI 就不会再补一条「自动重烘」把本地 push 顶回去。
+#
+# 分寸：
+#   1. 只有「会影响烘焙产物」的文件在暂存区里才跑，改 README 不惊动它；
+#   2. 各步骤自己会判断内容有没有变，没变就不写盘；
+#   3. 跑不起来只提醒，**不拦提交**。
 #
 # 启用：git config core.hooksPath .githooks
 set -u
@@ -16,37 +19,23 @@ set -u
 ROOT=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
 cd "$ROOT" || exit 0
 
-# 只有这些变了才可能影响 app.json
 CHANGED=$(git diff --cached --name-only)
-if ! printf '%s\n' "$CHANGED" | grep -qE '^(assets/js/(data|site-data|config)\.js|index\.html|api/app\.json)$'; then
+# 跟 .github/workflows/rebake.yml 的 on.push.paths 保持一致
+if ! printf '%s\n' "$CHANGED" | grep -qE '^(content/|assets/js/(site-data|bookmarks|data|feed-import|config)\.js$|assets/css/style\.css$|data/(help\.md|changelog\.json)$)'; then
   exit 0
 fi
 
-PORT=8321
-STARTED=0
-if ! curl -s -o /dev/null --max-time 1 "http://127.0.0.1:$PORT/index.html"; then
-  python3 -m http.server "$PORT" >/dev/null 2>&1 &
-  STARTED=1
-  sleep 1
-fi
-
-OUTPUT=$(node tools/gen-app-json.js 2>&1)
+OUTPUT=$(sh tools/rebake.sh 2>&1)
 RC=$?
-
-if [ "$STARTED" = "1" ]; then
-  pkill -f "http.server $PORT" >/dev/null 2>&1 || true
-fi
-
+printf '%s\n' "$OUTPUT" | tail -10 | sed 's/^/   /'
 if [ "$RC" != "0" ]; then
   echo ""
-  echo "⚠️  api/app.json 没烘成（App 里会看到上一版内容）"
-  printf '%s\n' "$OUTPUT" | tail -5
-  echo "    手动补：起服务后 node tools/gen-app-json.js && git add api/app.json"
+  echo "⚠️  烘焙没跑成（api/app.json / site-data.js 可能还是旧的）"
+  echo "    手动补：sh tools/rebake.sh && git add assets/js/site-data.js api/app.json api/app.json.gz feed.xml"
   echo ""
   exit 0
 fi
 
-# 生成成功：把结果一起带上，别让它留在工作区
-git add api/app.json 2>/dev/null || true
-printf '%s\n' "$OUTPUT" | grep -E '写入|内容没变' | sed 's/^/   /'
+# 生成的产物一起带上，别让它留在工作区
+git add assets/js/site-data.js assets/js/site-nav.js assets/js/site-feed.js api/app.json api/app.json.gz feed.xml 2>/dev/null || true
 exit 0

@@ -6,9 +6,11 @@
  * 这里只做「只读转发 + 10 分钟临时缓存」——缓存文件放系统临时目录（sys_get_temp_dir），
  * 不落站点目录、不进仓库，过期自动被下一次请求覆盖，等于全站访客共用一份临时副本。
  *
- * 只认白名单里的 5 个源，不透传任意 URL（防 SSRF）；只接 GET。
+ * 只认白名单里的源，不透传任意 URL（防 SSRF）；只接 GET。
+ * 白名单（v239）：60s 8 个（p=…）、WhatsHot 6 个（ws=…）、Horizon 每日速递 1 个（hz=1）。
  * 主机是 PHP 5.2（IIS FastCGI）：没有短数组 / 闭包 / ??，全按老语法写。
  * 返回体原样透传 60s 的 JSON：{code:200, message, data}；上游失败回 {code:502}。
+ * v239 的 hz=1 是「主机代拉 Horizon Atom」的兜底：返回 {code:200, data:[{d:'2026-12-31', h:'<html>'}…]}。
  */
 date_default_timezone_set('Asia/Shanghai');
 
@@ -19,15 +21,18 @@ header('X-Content-Type-Options: nosniff');
 
 define('NEWS_BASE', 'https://60s.viki.moe');
 define('WS_BASE', 'https://api.whatshot.top/api/v1/rss/');
+/* v239：Horizon 每日速递（thysrael.github.io/Horizon，MIT）。浏览器一般直连 GitHub Pages，
+   连不上时才来问 ?hz=1 让主机代拉 —— 所以这里不缓存前端的直连路径，只给兜底用。 */
+define('HZ_FEED', 'https://thysrael.github.io/Horizon/feed-zh.xml');
 /* v233：站点主机是 PHP 5.2 老 OpenSSL（只到 TLS1.0），拉不了 WhatsHot 的 TLS1.2；
    直连失败就借 rss2json（Cloudflare 边缘，老 TLS 也认）把 RSS 转成 JSON */
 define('WS_R2J', 'https://api.rss2json.com/v1/api.json?rss_url=');
 define('NEWS_TTL', 600);   /* 10 分钟 */
 
-/* 前端 p 参数 → 60s 路径。加新源只改这一张表（v232 扩成 8 个热榜源（bili/rednote/ai 上游不稳，不挂）） */
+/* 前端 p 参数 → 60s 路径。加新源只改这一张表（v232 扩成 8 个热榜源（bili/rednote/ai 上游不稳，不挂）；
+   v235 起去掉了没人用的 history「历史上的今天」） */
 $NEWS_MAP = array(
   '60s'     => '/v2/60s',
-  'history' => '/v2/today-in-history',
   'baidu'   => '/v2/baidu/hot',
   'weibo'   => '/v2/weibo',
   'douyin'  => '/v2/douyin',
@@ -97,8 +102,108 @@ function news_out($code, $message, $data) {
   exit;
 }
 
+/* v239：一次简单的 GET（curl 优先，没扩展就用 stream），返回 array($body, $status) */
+function news_http($url, $ct, $to) {
+  $ua = 'yihaozhan-news/1.0 (+https://yihaozhan.bond/)';
+  if (function_exists('curl_init')) {
+    $ch = curl_init($url);
+    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+    curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
+    curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, $ct);
+    curl_setopt($ch, CURLOPT_TIMEOUT, $to);
+    curl_setopt($ch, CURLOPT_USERAGENT, $ua);
+    curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+    curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 0);
+    $r = curl_exec($ch);
+    $st = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    return array(($st === 200 && is_string($r)) ? $r : '', $st);
+  }
+  $ctx = stream_context_create(array(
+    'http' => array('method' => 'GET', 'timeout' => $to, 'user_agent' => $ua, 'ignore_errors' => true),
+    'ssl'  => array('verify_peer' => false, 'verify_peer_name' => false)
+  ));
+  $r = @file_get_contents($url, false, $ctx);
+  return array(is_string($r) ? $r : '', (is_string($r) && $r !== '') ? 200 : 0);
+}
+
+/* v239：Horizon Atom → [{d:'YYYY-MM-DD', h:'<content 里的 HTML>'}]
+   content 可能是 CDATA，也可能是转义过的 HTML，两种都认。 */
+function news_hz_from_atom($xml) {
+  $out = array();
+  if (!preg_match_all('/<entry\b[^>]*>(.*?)<\/entry>/s', $xml, $m)) return $out;
+  foreach ($m[1] as $blk) {
+    $d = '';
+    if (preg_match('/<title[^>]*>(.*?)<\/title>/s', $blk, $t)) {
+      $tt = html_entity_decode(trim($t[1]), ENT_QUOTES);
+      if (preg_match('/(\d{4}-\d{2}-\d{2})/', $tt, $mm)) $d = $mm[1];
+    }
+    $h = '';
+    if (preg_match('/<content\b[^>]*>(.*?)<\/content>/s', $blk, $c)) {
+      $raw = trim($c[1]);
+      if (preg_match('/^<!\[CDATA\[(.*)\]\]>$/s', $raw, $cc)) $raw = $cc[1];
+      else $raw = html_entity_decode($raw, ENT_QUOTES);
+      $h = trim($raw);
+    }
+    if ($d !== '' && $h !== '') $out[] = array('d' => $d, 'h' => $h);
+  }
+  return $out;
+}
+
 $method = isset($_SERVER['REQUEST_METHOD']) ? $_SERVER['REQUEST_METHOD'] : 'GET';
 if ($method !== 'GET') news_out(405, '只接受 GET', null);
+
+/* v239：?hz=1 —— Horizon 每日速递兜底（主机代拉）。
+   浏览器直连 github.io 失败（被墙 / 网络抽风）时前端和 App 会退到这里。
+   先试直连 Atom；主机老 OpenSSL 连不上就借 rss2json（跟 WhatsHot 走同一个可用的通道）。
+   两种来源都规整成 [{d, h}]，前端解析 HTML 的逻辑与直连 XML 时共用一份。 */
+if (isset($_GET['hz'])) {
+  $hzc = rtrim(sys_get_temp_dir(), '/\\') . '/xy_news_hz.json';
+  if (is_file($hzc) && (time() - @filemtime($hzc)) < NEWS_TTL) {
+    $cached = @file_get_contents($hzc);
+    if ($cached !== false && $cached !== '') {
+      header('X-News-Cache: hit');
+      echo $cached;
+      exit;
+    }
+  }
+  $items = array();
+  list($hb, $hs) = news_http(HZ_FEED, 4, 6);
+  if ($hb !== '') $items = news_hz_from_atom($hb);
+  if (!$items) {
+    list($jb, $js) = news_http(WS_R2J . urlencode(HZ_FEED) . '&count=30', 5, 14);
+    if ($jb !== '') {
+      $jd = @json_decode($jb, true);
+      if (is_array($jd) && isset($jd['status']) && $jd['status'] === 'ok' && isset($jd['items']) && is_array($jd['items'])) {
+        foreach ($jd['items'] as $it) {
+          $t = isset($it['title']) ? (string)$it['title'] : '';
+          $d = '';
+          if (preg_match('/(\d{4}-\d{2}-\d{2})/', $t, $mm)) $d = $mm[1];
+          else if (!empty($it['pubDate']) && preg_match('/(\d{4}-\d{2}-\d{2})/', (string)$it['pubDate'], $mm2)) $d = $mm2[1];
+          $h = '';
+          if (isset($it['content']) && $it['content'] !== '') $h = (string)$it['content'];
+          else if (isset($it['description']) && $it['description'] !== '') $h = (string)$it['description'];
+          if ($d !== '' && $h !== '') $items[] = array('d' => $d, 'h' => $h);
+        }
+      }
+    }
+  }
+  if (!$items) {
+    if (is_file($hzc)) {
+      $old = @file_get_contents($hzc);
+      if ($old !== false && $old !== '') {
+        header('X-News-Cache: stale');
+        echo $old;
+        exit;
+      }
+    }
+    news_out(502, '新闻源暂时没响应', null);
+  }
+  $out = json_encode(array('code' => 200, 'message' => 'horizon', 'data' => $items));
+  @file_put_contents($hzc, $out, LOCK_EX);
+  header('X-News-Cache: miss');
+  echo $out;
+  exit;
+}
 
 $ws = isset($_GET['ws']) ? (string)$_GET['ws'] : '';
 $p = isset($_GET['p']) ? (string)$_GET['p'] : '';

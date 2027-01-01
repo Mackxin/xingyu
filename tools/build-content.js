@@ -306,7 +306,7 @@ function main() {
   /* 首页标题上方那行「最后更新 · 2026-12-02」缺省取哪天：烘焙这一刻就是这次发布，
      所以把当天写进产物（后台手填了 site.topDate 就用他填的，前台优先读那个）。 */
   const now = new Date();
-  const builtAt = now.getFullYear() + '-' +
+  let builtAt = now.getFullYear() + '-' +
     String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
 
   /* 首页只需要「今日精选」那几条 + 几个数字，不需要两千条链接和七百条分享。
@@ -328,6 +328,15 @@ function main() {
   const rev = crypto.createHash('sha1')
     .update(JSON.stringify({ nav: nav, feed: feed, posts: posts }))
     .digest('hex').slice(0, 10);
+  /* v239：内容没变就沿用旧产物的 builtAt（否则隔天再烘一次——比如 CI 重烘——
+     日期会自己往前跳，白白多出一条「只有日期变了」的 diff，还会让本地和线上
+     的 site-data.js 对不上）。只有 rev 变了才算真正的新一版。 */
+  try {
+    const oldText = fs.readFileSync(OUT, 'utf8');
+    const oldRev = (oldText.match(/"rev":"([0-9a-f]{10})"/) || [])[1] || '';
+    const oldBuilt = (oldText.match(/"builtAt":"(\d{4}-\d{2}-\d{2})"/) || [])[1] || '';
+    if (oldRev && oldRev === rev && oldBuilt) builtAt = oldBuilt;
+  } catch (e) { /* 第一次构建没有旧文件，用当天 */ }
   const payload = { builtAt: builtAt, rev: rev, counts: counts, categories: [], feed: homeFeed, entries: entries, posts: posts };
 
   const head =

@@ -18,7 +18,8 @@ var path = require('path');
 var vm = require('vm');
 
 var ROOT = path.join(__dirname, '..');
-var BASE = (process.argv[2] || 'https://mackxin.github.io/xingyu/').replace(/\/?$/, '/');
+/* v239：默认站点地址改为主域（http，主域没有 https）；旧地址只留给显式传参 */
+var BASE = (process.argv[2] || 'http://yihaozhan.bond/').replace(/\/?$/, '/');
 var LIMIT = 20;
 
 /* ---------- 读数据：把两个前端文件丢进沙箱跑一遍 ---------- */

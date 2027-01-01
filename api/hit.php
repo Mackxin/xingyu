@@ -28,7 +28,10 @@ function v_out() {
 }
 
 function v_own_host($h) {
-  $own = array('yihaozhan.bond', 'www.yihaozhan.bond', 'mackxin.github.io', '127.0.0.1', 'localhost');
+  /* v239：老域名 yihaozhan.xyz 2026-12-14 才撤，撤之前打开的老页面里 Referer 还是它；
+     不认的话那些页面发来的像素全被当成外站热链丢掉 */
+  $own = array('yihaozhan.bond', 'www.yihaozhan.bond', 'yihaozhan.xyz', 'www.yihaozhan.xyz',
+               'mackxin.github.io', '127.0.0.1', 'localhost');
   return in_array($h, $own, true);
 }
 
@@ -86,12 +89,10 @@ $sw = isset($src['s']) ? (int)$src['s'] : 0;
 $dev = $sw > 0 && $sw < 640 ? 'm' : ($sw >= 1000 ? 'd' : 't');
 
 /* 访客指纹：当日去重 + 30 分钟冷却用，不可逆 */
+/* v239：只认 REMOTE_ADDR，不再采信 X-Forwarded-For —— 那个头谁都能自己填，
+   随便换个值就能绕开「同指纹 30 分钟冷却」刷 PV，也能把别人的指纹顶掉。
+   这台主机是直连访客的，REMOTE_ADDR 就是真实来源。 */
 $ip = isset($_SERVER['REMOTE_ADDR']) ? (string)$_SERVER['REMOTE_ADDR'] : '';
-if (!empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
-  $xff = explode(',', (string)$_SERVER['HTTP_X_FORWARDED_FOR']);
-  $first = trim($xff[0]);
-  if ($first !== '' && preg_match('/^[0-9a-fA-F:\.]+$/', $first)) $ip = $first;
-}
 $fp = substr(sha1($ip . '|' . $ua . '|' . V_SALT), 0, 12);
 
 $now = time();

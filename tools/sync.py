@@ -718,6 +718,10 @@ def verify(dry):
 
 def main():
     rest = list(sys.argv[1:])
+    # v239：--help / -h 直接看用法就退出（以前带 --help 会照常跑整轮同步，太危险）
+    if any(a in ('-h', '--help', 'help') for a in rest):
+        print((__doc__ or '').strip())
+        return
     custom_msg = ''
     if '--msg' in rest:
         i = rest.index('--msg')

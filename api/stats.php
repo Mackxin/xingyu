@@ -23,6 +23,9 @@ date_default_timezone_set('Asia/Shanghai');
 
 define('V_DIR', dirname(__FILE__) . '/visits');
 define('V_KEY_FILE', dirname(__FILE__) . '/visit-key.php');
+/* v239：日志保留天数。hit.php 每天只写不删，时间长了主机磁盘会被一天天占满；
+   看板最多看 90 天，留 180 天足够，超期的在认证通过后顺手清掉。 */
+define('V_KEEP_DAYS', 180);
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -69,7 +72,23 @@ $all = array();
 $files = array();
 if (is_dir(V_DIR)) {
   $g = glob(V_DIR . '/*.tsv');
-  if (is_array($g)) { sort($g); $all = $g; $files = array_slice($g, -$days); }
+  if (is_array($g)) {
+    sort($g);
+    /* v239：清掉超过保留期的旧日志（只清 YYYY-MM-DD.tsv 这种一天一份的，别的文件不动） */
+    $cutoff = strtotime(date('Y-m-d')) - V_KEEP_DAYS * 86400;
+    $keep = array();
+    foreach ($g as $f) {
+      $bn = basename($f, '.tsv');
+      if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $bn) && strtotime($bn) !== false && strtotime($bn) < $cutoff) {
+        @unlink($f);
+        continue;
+      }
+      $keep[] = $f;
+    }
+    $g = $keep;
+    $all = $g;
+    $files = array_slice($g, -$days);
+  }
 }
 
 /* 单日只数 PV 和 UV（给「较昨天」用：窗口只选 1 天时昨天不在 files 里） */

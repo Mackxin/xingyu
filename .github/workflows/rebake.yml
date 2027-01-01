@@ -41,32 +41,10 @@ jobs:
         with:
           node-version: '20'
 
-      - name: content/site.json → site-data.js
-        # 校验不过会直接失败（少个逗号之类），不会把坏数据发出去
-        run: node tools/build-content.js
-
-      - name: 重烘 app.json 与 feed.xml
-        run: |
-          node tools/gen-app-json.js --plain
-          node tools/gen-feed.js
-
-      - name: 烘焙 app.json.gz
-        # 必须和 tools/sync.py 的 bake_gzip 逐字节一致（gzip.compress + mtime=0）。
-        # 用 GzipFile(filename=...) 会多写一个 FNAME 头字段，同一份内容压出来字节不同，
-        # 于是每次 CI 都会以为「有变化」并多提交一次。
-        run: |
-          python3 - <<'PY'
-          import gzip, json
-          raw = open('api/app.json', 'rb').read()
-          buf = gzip.compress(raw, compresslevel=9, mtime=0)
-          old = open('api/app.json.gz', 'rb').read()
-          if buf == old:
-              print('gz 没变，保持原样')
-          else:
-              open('api/app.json.gz', 'wb').write(buf)
-              print('gz 已更新：', round(len(old) / 1024), 'KB →', round(len(buf) / 1024), 'KB')
-          print('build', json.loads(raw.decode('utf-8')).get('build'))
-          PY
+      - name: 统一烘焙（跟本机 pre-commit 同一份脚本）
+        # v239：本机 .githooks/pre-commit 与这里都只调 tools/rebake.sh，
+        # 步骤和产物逐字节一致（含 builtAt 沿用、gzip mtime=0），避免 CI 再补提交。
+        run: sh tools/rebake.sh
 
       - name: 有变化就提交
         run: |

@@ -21,7 +21,9 @@
    怎么拉：
      · 先走同源 api/news.php?p=xxx（服务器只读转发 + 临时目录缓存 10 分钟，全站共用，
        避开 60s 按 IP 限流）；本地预览没有 PHP，404 后自动退回浏览器直连 60s（CORS 全开）。
-     · 任务按顺序拉、中间隔 300ms，不并发；429 会等 1.5 秒重试一次。
+     · 60s 那几个源串行、中间隔 300ms（它按 IP 短时限流，并发更容易 429）；
+       WhatsHot 转发 / Horizon 互不相干，最多 3 条并行（v239）。
+     · Horizon 直连 thysrael.github.io 失败时，退到同源 api/news.php?hz=1（主机代拉，v239）。
    语音播报（v231，v232 增强）：
      · 浏览器自带的 Web Speech API（speechSynthesis），不引第三方、不联网。
      · 播报条挂在 body 上（#newsVoice）：离开新闻页也继续念，其他页面底部有一个悬浮
@@ -181,9 +183,10 @@ window.XYNews = (function () {
   }
 
   /* ---------- Horizon 每日速递（v234） ----------
-     直接拉 thysrael.github.io 的 Atom（GitHub Pages 返回 CORS *，不用过 api/news.php；
-     站点主机是老 OpenSSL，也未必连得上）。取最新一天的条目，从正文 HTML 里拆出每条：
-     分类 + 标题（带原文链接）+ AI 评分 + 来源时间，拼成跟 60s 一样的 {news:[…]} 形状。 */
+     直接拉 thysrael.github.io 的 Atom（GitHub Pages 返回 CORS *）；
+     v239：直连失败时退到同源 api/news.php?hz=1（主机代拉再转成 JSON）。
+     两种来源最后都得到同一形状的 entries：[{date, news:[{title,link,source}]}]。
+     正文 HTML 里每条：分类(h2) + 标题/链接/AI 评分(h3) + 来源时间(p)，从 DOM 里拆出来。 */
   function fetchText(url, ms) {
     return new Promise(function (resolve, reject) {
       var done = false;
@@ -205,13 +208,9 @@ window.XYNews = (function () {
     });
   }
 
-  function parseHorizonEntry(e0) {
-    if (!e0) return null;
-    var titleEl = e0.getElementsByTagName('title')[0];
-    var rawTitle = clean(titleEl ? titleEl.textContent : '');
-    var date = (rawTitle.match(/(\d{4}-\d{2}-\d{2})/) || [])[1] || '';
-    var contentEl = e0.getElementsByTagName('content')[0];
-    var html = contentEl ? contentEl.textContent : '';
+  /* 一段 Horizon 正文 HTML + 日期 → {date, news:[{title,link,source}]}。
+     直连 Atom（parseHorizonEntry）与兜底接口 hzFromJson 共用这一份。 */
+  function parseHorizonHtml(html, date) {
     if (!html) return null;
     var hdoc;
     try { hdoc = new DOMParser().parseFromString(html, 'text/html'); } catch (e2) { return null; }
@@ -245,7 +244,7 @@ window.XYNews = (function () {
     }
     if (!news.length) return null;
     return {
-      date: date,
+      date: date || '',
       news: news.map(function (x) {
         return {
           title: x.title,
@@ -255,6 +254,14 @@ window.XYNews = (function () {
       })
     };
   }
+  function parseHorizonEntry(e0) {
+    if (!e0) return null;
+    var titleEl = e0.getElementsByTagName('title')[0];
+    var rawTitle = clean(titleEl ? titleEl.textContent : '');
+    var date = (rawTitle.match(/(\d{4}-\d{2}-\d{2})/) || [])[1] || '';
+    var contentEl = e0.getElementsByTagName('content')[0];
+    return parseHorizonHtml(contentEl ? contentEl.textContent : '', date);
+  }
   function hzEntries(xml) {
     if (typeof DOMParser === 'undefined') return [];
     var doc;
@@ -263,16 +270,34 @@ window.XYNews = (function () {
     var es = doc.getElementsByTagName('entry');
     return es && es.length ? es : [];
   }
-  /* 热榜卡片用：只取第 0 个 entry（最新一天） */
-  function parseHorizon(xml) {
-    var es = hzEntries(xml);
-    return es.length ? parseHorizonEntry(es[0]) : null;
-  }
-  /* v236 要闻补源：把 feed 里最近几天 entry 摊平（按标题去重），最多取 HZ_EXTRA_MAX 条 */
-  function parseHorizonAll(xml) {
-    var es = hzEntries(xml), out = [], seen = {}, i, j;
+  function hzFromXml(xml) {
+    var es = hzEntries(xml), out = [], i;
     for (i = 0; i < es.length; i++) {
       var r = parseHorizonEntry(es[i]);
+      if (r && r.news.length) out.push(r);
+    }
+    return out;
+  }
+  /* 兜底接口 api/news.php?hz=1 的数据形状：[{d:'2026-12-31', h:'<正文 HTML>'}…] */
+  function hzFromJson(data) {
+    var out = [];
+    (Array.isArray(data) ? data : []).forEach(function (x) {
+      x = x || {};
+      var r = parseHorizonHtml(String(x.h || ''), clean(x.d || ''));
+      if (r && r.news.length) out.push(r);
+    });
+    return out;
+  }
+  /* 热榜卡片用：只取最新一天 */
+  function parseHorizon(xml) {
+    var es = hzFromXml(xml);
+    return es.length ? es[0] : null;
+  }
+  /* v236 要闻补源：把 entries 摊平（按标题去重），最多取 HZ_EXTRA_MAX 条 */
+  function flattenHz(entries) {
+    var out = [], seen = {}, i, j;
+    for (i = 0; i < entries.length; i++) {
+      var r = entries[i];
       if (!r) continue;
       for (j = 0; j < r.news.length; j++) {
         var it = r.news[j];
@@ -286,12 +311,23 @@ window.XYNews = (function () {
     return out;
   }
 
-  function loadHz() {
+  /* 拉 Horizon 全部 entry：先直连 Atom（CORS 全开）；直连失败（被墙 / 网络不通）
+     再退同源 api/news.php?hz=1（主机代拉，10 分钟缓存）。两路都失败才抛错。 */
+  function loadHzEntries() {
     return fetchText(HZ_FEED, 12000).then(function (txt) {
-      var d = parseHorizon(txt);
-      if (!d) throw { code: -1, json: false };
-      return d;
+      var es = hzFromXml(txt);
+      if (!es.length) throw { code: -1, json: false };
+      return es;
+    }, function () {
+      return dl('api/news.php?hz=1', 16000).then(function (d) {
+        var es = hzFromJson(d);
+        if (!es.length) throw { code: -1, json: false };
+        return es;
+      });
     });
+  }
+  function loadHz() {
+    return loadHzEntries().then(function (es) { return es[0]; });
   }
 
   /* ---------- 规整数据 ---------- */
@@ -368,9 +404,9 @@ window.XYNews = (function () {
     state.busy.feedHz = true;
     delete state.err.feedHz;
     paintCard('feed');
-    return fetchText(HZ_FEED, 12000).then(function (txt) {
+    return loadHzEntries().then(function (es) {
       state.busy.feedHz = false;
-      var list = parseHorizonAll(txt);
+      var list = flattenHz(es);
       if (!list.length) { state.err.feedHz = 'fail'; state.feedHz = null; }
       else state.feedHz = list;
       paintCard('feed');
@@ -432,17 +468,46 @@ window.XYNews = (function () {
       if (!state.hots[id] && !state.busy[hk] && !state.err[hk]) jobs.push(['hot', s.api, s.path, id, !!s.ws, !!s.hz]);
     });
     if (!jobs.length) return;
-    /* 一条一条按顺序发（中间隔 300ms）：60s 有短时限流，一上来并发更容易 429 */
-    var chain = Promise.resolve();
-    jobs.forEach(function (j, i) {
+    var par = [];
+    jobs.forEach(function (j) {
       var run = function () {
         return j[0] === 'feedHz' ? pullHzExtra() : pull(j[0], j[1], j[2], j[3], j[4], j[5]);
       };
-      chain = chain.then(function () {
-        if (i === 0) return run();
-        return new Promise(function (r) { setTimeout(r, 300); }).then(run);
+      /* 60s API 的请求（要闻，以及既不 ws 也不 hz 的热榜）走串行队列；
+         WhatsHot 转发 / Horizon 不占 60s 的配额，进并行池（最多 3 条） */
+      var is60 = j[0] === 'feed' || (j[0] === 'hot' && !j[4] && !j[5]);
+      if (is60) queue60(run);
+      else par.push(run);
+    });
+    if (par.length) runLimited(par, 3);
+  }
+
+  /* ---------- v239：调度 ----------
+     60s API 按 IP 短时限流：它家的请求一律串行、两两间隔 ≥300ms，一上来并发更容易 429；
+     WhatsHot 转发 / Horizon 互不相干，最多 3 条并行（以前全都一条条排队，选满 6 个源要等很久）。 */
+  var q60 = Promise.resolve();
+  var last60 = 0;
+  function queue60(fn) {
+    var job = q60.then(function () {
+      var wait = Math.max(0, 300 - (Date.now() - last60));
+      return new Promise(function (r) { setTimeout(r, wait); }).then(function () {
+        last60 = Date.now();
+        return fn();
       });
     });
+    q60 = job.then(function () {}, function () {});   /* 队列本身永不 reject，后面照常排 */
+    return job;
+  }
+  function runLimited(tasks, max) {
+    var idx = 0;
+    function next() {
+      if (idx >= tasks.length) return Promise.resolve();
+      var t = tasks[idx++];
+      return Promise.resolve().then(t).then(next, next);
+    }
+    var all = [];
+    for (var i = 0; i < Math.min(max, tasks.length); i++) all.push(next());
+    return Promise.all(all);
   }
 
   /* ---------- 语音播报（浏览器自带 Web Speech API，不引第三方、不联网） ---------- */
@@ -880,7 +945,10 @@ window.XYNews = (function () {
     state.hotSel.push(id);
     paintCard('hot');
     var key = 'hot:' + id;
-    if (!state.hots[id] && !state.busy[key]) pull('hot', s.api, s.path, id, !!s.ws, !!s.hz);
+    if (!state.hots[id] && !state.busy[key]) {
+      var fn = function () { return pull('hot', s.api, s.path, id, !!s.ws, !!s.hz); };
+      if (s.ws || s.hz) fn(); else queue60(fn);
+    }
   }
 
   function onClick(e) {
@@ -896,11 +964,14 @@ window.XYNews = (function () {
     if (act === 'retry') {
       var kind = t.getAttribute('data-kind') || '';
       if (kind === 'feed') {
-        if (!state.busy.feed) pull('feed', '60s', '60s');
+        if (!state.busy.feed) queue60(function () { return pull('feed', '60s', '60s'); });
       } else if (kind === 'hot') {
         var sid = t.getAttribute('data-src') || '';
         var s = SRC_MAP[sid];
-        if (s && !state.busy['hot:' + sid]) pull('hot', s.api, s.path, sid, !!s.ws, !!s.hz);
+        if (s && !state.busy['hot:' + sid]) {
+          var fn = function () { return pull('hot', s.api, s.path, sid, !!s.ws, !!s.hz); };
+          if (s.ws || s.hz) fn(); else queue60(fn);
+        }
       }
       return;
     }

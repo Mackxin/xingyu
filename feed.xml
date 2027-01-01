@@ -2,12 +2,12 @@
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
   <channel>
     <title>壹号栈 · 灵感与文章</title>
-    <link>https://mackxin.github.io/xingyu/</link>
+    <link>http://yihaozhan.bond/</link>
     <description>壹号为栈，随处可归 —— 每天一小条，记录遇见的工具、灵感与小发现，也写点长一点的文章。</description>
     <language>zh-cn</language>
     <lastBuildDate>Mon, 28 Dec 2026 09:00:00 GMT</lastBuildDate>
     <generator>YIHAOZHAN gen-feed</generator>
-    <atom:link href="https://mackxin.github.io/xingyu/feed.xml" rel="self" type="application/rss+xml" />
+    <atom:link href="http://yihaozhan.bond/feed.xml" rel="self" type="application/rss+xml" />
   <item>
     <title>Editroom  编辑室</title>
     <link>https://robbietilton.com/editroom</link>
@@ -39,8 +39,8 @@
   </item>
   <item>
     <title>服务器升级预告</title>
-    <link>https://mackxin.github.io/xingyu/</link>
-    <guid isPermaLink="true">https://mackxin.github.io/xingyu/</guid>
+    <link>http://yihaozhan.bond/</link>
+    <guid isPermaLink="true">http://yihaozhan.bond/</guid>
     <pubDate>Sat, 26 Dec 2026 09:00:00 GMT</pubDate>
     <description>群里有些人说访问网站慢，现在也不是能用
 现开放服务器赞助，赞助将用来服务器升级，可以让访问更稳定

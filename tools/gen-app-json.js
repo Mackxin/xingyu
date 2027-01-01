@@ -125,6 +125,7 @@ function buildRaw(src) {
   const th = cfg.theme || {};
   return {
     siteName: cfg.siteName || '',
+    builtAt: String(src.builtAt || ''),
     /* 副标题用配置里的「标语 tagline」。以前这里读的是 home.badge
        （那是首屏大图上的小徽章，语义完全不同），App 首页会显示成
        「🛰️ 持续更新中」这种跟标语没关系的东西。 */
@@ -324,7 +325,8 @@ async function fromBrowser() {
         dark: cssPal('dark'),
         cats: S.dataCategories() || [],
         feed: S.feedAll() || [],
-        posts: S.postsAll() || []
+        posts: S.postsAll() || [],
+        builtAt: (window.SITE_DATA && window.SITE_DATA.builtAt) || ''
       };
     });
   } finally {
@@ -407,7 +409,9 @@ function readStoreInNode() {
     /* dataCategories 而不是 dataAll：前者就是「前台看到的那份」，跟浏览器路径一致 */
     cats: S.dataCategories() || [],
     feed: S.feedAll() || [],
-    posts: S.postsAll() || []
+    posts: S.postsAll() || [],
+    /* v239：内容烘焙日期（site-data.js 的 builtAt，内容不变它就不变）—— 给 site.since 当缺省值 */
+    builtAt: (sandbox.SITE_DATA && sandbox.SITE_DATA.builtAt) || ''
   };
 }
 
@@ -516,7 +520,7 @@ function paletteFromCss(th) {
 function fromPlain() {
   const got = readStoreInNode();
   const pal = paletteFromCss(got.cfg.theme || {});
-  return { cfg: got.cfg, light: pal.light, dark: pal.dark, cats: got.cats, feed: got.feed, posts: got.posts };
+  return { cfg: got.cfg, light: pal.light, dark: pal.dark, cats: got.cats, feed: got.feed, posts: got.posts, builtAt: got.builtAt };
 }
 
 /* =================================================================== */
@@ -604,8 +608,9 @@ function fromPlain() {
       name: raw.siteName || '壹号栈',
       slogan: raw.slogan || '',
       desc: raw.desc || '',
-      /* 后台没自定义就报「最后更新」那天（= build 的日期部分，每次内容更新都会变） */
-      since: raw.since || (now.getFullYear() + '-' +
+      /* 后台没自定义就报「最后更新」那天。v239：取内容烘焙日期 builtAt（内容不变它就不变），
+         以前用「今天」，隔天再烘一次整份 app.json 都会被判成有变化（空 diff 天天有） */
+      since: raw.since || raw.builtAt || (now.getFullYear() + '-' +
         String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0')),
       url: SITE_URL
     },
