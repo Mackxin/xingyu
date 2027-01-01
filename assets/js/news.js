@@ -13,8 +13,9 @@
            稀土掘金 / V2EX / 哔哩哔哩
          - Horizon（thysrael.github.io/Horizon，MIT，v234）：AI 每日速递（直接拉 GitHub Pages
            的 Atom，CORS 全开，不走 api/news.php）
-         - 热摸爽（remoshuang.com，v241）：跨平台热点事件 RSS（30 条），上游无 CORS 头，
-           先走 api/news.php?rm=all 同源代拉；主机代拉失败时浏览器直接问 rss2json（CORS 开放）
+         - 热摸爽（remoshuang.com，v241）：跨平台热点事件 RSS（30 条），上游无 CORS 头。
+           v242 起走镜像：GitHub Actions 每 10 分钟把 feed 放到 mirror 分支（tools/remoshuang-mirror.py），
+           api/news.php?rm=all 读 jsDelivr 上的这份 XML；主机也挂了时浏览器直读同一份 jsDelivr XML，再退 rss2json
      · 60s 来自 github.com/vikiboss/60s（MIT）；WhatsHot 来自 github.com/alisen39/WhatsHot（MIT）；
        Horizon 来自 github.com/Thysrael/Horizon（MIT）；热摸爽来自 remoshuang.com 公开 RSS
    数据放哪儿：
@@ -337,10 +338,38 @@ window.XYNews = (function () {
     return loadHzEntries().then(function (es) { return es[0]; });
   }
 
-  /* v241：热摸爽的浏览器端兜底 —— 主机（老 OpenSSL / 出站被 CDN 缓存成旧内容）代拉失败时，
-     直接问 rss2json（它带 CORS，抓它家的 http:// 版 feed 是最新条目）。
+  /* v242：热摸爽的浏览器端兜底 —— 主机代理（api/news.php?rm=）也挂了时，先直接读 jsDelivr 上的
+     mirror 分支镜像 XML（CORS 开放，跟主机读的是同一份，GitHub Actions 每 10 分钟更新）。 */
+  function loadRmMirror() {
+    var u = 'https://cdn.jsdelivr.net/gh/Mackxin/xingyu@mirror/api/remoshuang.xml';
+    return fetchText(u, 12000).then(function (txt) {
+      if (txt.indexOf('<item>') < 0 || typeof DOMParser === 'undefined') throw { code: -1 };
+      var doc; try { doc = new DOMParser().parseFromString(txt, 'text/xml'); } catch (e) { throw { code: -1 }; }
+      var its = doc.getElementsByTagName('item');
+      var out = [];
+      for (var i = 0; i < its.length; i++) {
+        var it = its[i];
+        var title = textOf(it, 'title').replace(/<[^>]*>/g, '').trim();
+        if (!title) continue;
+        out.push({
+          title: title,
+          link: textOf(it, 'link').trim(),
+          desc: textOf(it, 'description'),
+          cat: '',
+          at: textOf(it, 'pubDate').trim()
+        });
+      }
+      if (!out.length) throw { code: -2 };
+      return out;
+    });
+  }
+  function textOf(node, tag) {
+    var n = node.getElementsByTagName(tag)[0];
+    return n && n.textContent ? String(n.textContent) : '';
+  }
+  /* v241：最后一道兜底 —— 问 rss2json（它带 CORS，抓它家的 http:// 版 feed；免费接口按 IP 限额，常 429）。
      返回跟 api/news.php?rm= 一样的数组：[{title,link,desc,cat,at}]。 */
-  function loadRmDirect() {
+  function loadRmR2j() {
     var u = 'https://api.rss2json.com/v1/api.json?rss_url=' +
       encodeURIComponent('http://remoshuang.com/feed.xml') + '&count=30';
     return fetchText(u, 12000).then(function (txt) {
@@ -361,6 +390,9 @@ window.XYNews = (function () {
         };
       });
     });
+  }
+  function loadRmDirect() {
+    return loadRmMirror().catch(function () { return loadRmR2j(); });
   }
 
   /* ---------- 规整数据 ---------- */
@@ -414,6 +446,8 @@ window.XYNews = (function () {
     state.busy[key] = true;
     delete state.err[key];
     paintCard(kind);
+    /* v242：热摸爽主路径是主机 api/news.php?rm=all（它读 jsDelivr 镜像，10 分钟缓存）；
+       主机也挂了就浏览器直读 jsDelivr 镜像 XML，再退 rss2json */
     var job = hz ? loadHz()
       : rm ? loadKey(api, path, ws, rm).catch(function () { return loadRmDirect(); })
       : loadKey(api, path, ws, rm);

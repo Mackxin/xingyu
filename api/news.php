@@ -7,8 +7,8 @@
  * 不落站点目录、不进仓库，过期自动被下一次请求覆盖，等于全站访客共用一份临时副本。
  *
  * 只认白名单里的源，不透传任意 URL（防 SSRF）；只接 GET。
- * 白名单（v241）：60s 8 个（p=…）、WhatsHot 6 个（ws=…）、Horizon 每日速递 1 个（hz=1）、
- * 热摸爽热点 RSS 6 个（rm=all|ai|tech|finance|github|v2ex；rising 常为空不挂）。
+ * 白名单（v242）：60s 8 个（p=…）、WhatsHot 6 个（ws=…）、Horizon 每日速递 1 个（hz=1）、
+ * 热摸爽 1 个（rm=all，读 jsDelivr 上的 mirror 分支镜像，GitHub Actions 每 10 分钟更新）。
  * 主机是 PHP 5.2（IIS FastCGI）：没有短数组 / 闭包 / ??，全按老语法写。
  * 返回体原样透传 60s 的 JSON：{code:200, message, data}；上游失败回 {code:502}。
  * v239 的 hz=1 是「主机代拉 Horizon Atom」的兜底：返回 {code:200, data:[{d:'2026-12-31', h:'<html>'}…]}。
@@ -28,11 +28,11 @@ define('HZ_FEED', 'https://thysrael.github.io/Horizon/feed-zh.xml');
 /* v233：站点主机是 PHP 5.2 老 OpenSSL（只到 TLS1.0），拉不了 WhatsHot 的 TLS1.2；
    直连失败就借 rss2json（Cloudflare 边缘，老 TLS 也认）把 RSS 转成 JSON */
 define('WS_R2J', 'https://api.rss2json.com/v1/api.json?rss_url=');
-/* v241：热摸爽（remoshuang.com）公开 RSS（RSS 2.0，最多 30 条，15 分钟更新）；同样没 CORS，只走同源代理。
-   主机老 OpenSSL 连不上它的 HTTPS；而主机直连它 http:// 拿到的是 CDN 好几天前的 stale 缓存，
-   只有让 rss2json 去抓 http:// 版才是最新的（实测 2027-01-01 返回当天条目）→ 兜底地址单独用 http。 */
-define('RM_BASE', 'https://remoshuang.com/');
-define('RM_R2J_BASE', 'http://remoshuang.com/');
+/* v242：热摸爽（remoshuang.com，RSS 2.0，最多 30 条，15 分钟更新）改读 jsDelivr 上的镜像
+   （mirror 分支 api/remoshuang.xml，GitHub Actions 每 10 分钟从源头拉一次并清 CDN 缓存，
+   见 tools/remoshuang-mirror.py）。为什么绕：主机老 OpenSSL 连不上它的 HTTPS；主机直连 http://
+   拿到的是 CDN 好几天前的旧缓存；rss2json 免费接口按 IP 限额常 429；主机实测能通 cdn.jsdelivr.net。 */
+define('RM_BASE', 'https://cdn.jsdelivr.net/gh/Mackxin/xingyu@mirror/api/remoshuang.xml');
 define('NEWS_TTL', 600);   /* 10 分钟 */
 
 /* 前端 p 参数 → 60s 路径。加新源只改这一张表（v232 扩成 8 个热榜源（bili/rednote/ai 上游不稳，不挂）；
@@ -61,14 +61,9 @@ $WS_MAP = array(
   'bilibili' => 'bilibili?boardKey=type%3D0'          /* 哔哩哔哩 · 全站 */
 );
 
-/* v241：热摸爽 RSS 白名单（rm 参数 → 路径） */
+/* v242：热摸爽只镜像主 feed（all），子榜不再挂（镜像只拉 feed.xml） */
 $RM_MAP = array(
-  'all'     => 'feed.xml',
-  'ai'      => 'feed/ai.xml',
-  'tech'    => 'feed/tech.xml',
-  'finance' => 'feed/finance.xml',
-  'github'  => 'feed/github.xml',
-  'v2ex'    => 'feed/v2ex.xml'
+  'all' => 'all'
 );
 
 function news_ent($s) {
@@ -231,8 +226,7 @@ if ($isWs) {
   $url = WS_BASE . $WS_MAP[$ws];
 } elseif ($isRm) {
   if (!isset($RM_MAP[$rm])) news_out(400, '不认识的新闻源', null);
-  /* ?v=241 只用来换临时缓存文件名（改过抓法后别复用旧缓存） */
-  $url = RM_BASE . $RM_MAP[$rm] . '?v=241';
+  $url = RM_BASE;
 } else {
   if (!isset($NEWS_MAP[$p])) news_out(400, '不认识的新闻源', null);
   $url = NEWS_BASE . $NEWS_MAP[$p];
@@ -288,11 +282,10 @@ for ($try = 0; $try < 2; $try++) {
   if ($try === 0) { $body = ''; usleep(1200000); }
 }
 
-/* WhatsHot / 热摸爽 直连失败（主机老 TLS）→ 退到 rss2json 再取一次 */
-if (($isWs || $isRm) && $body === '') {
-  /* v241：热摸爽走 rss2json 时把 https 换成 http —— rss2json 抓 http 版是最新条目，抓 https 版是旧缓存 */
-  $rjFeed = $isRm ? (RM_R2J_BASE . $RM_MAP[$rm]) : $url;
-  $rjUrl = WS_R2J . urlencode($rjFeed) . '&count=30';
+/* WhatsHot 直连失败（主机老 TLS）→ 退到 rss2json 再取一次。
+   v242：热摸爽不再走 rss2json（免费接口按 IP 限额，主机这头常 429），改直接读 jsDelivr 镜像。 */
+if ($isWs && $body === '') {
+  $rjUrl = WS_R2J . urlencode($url) . '&count=30';
   $rjBody = '';
   if (function_exists('curl_init')) {
     $ch = curl_init($rjUrl);
