@@ -14,8 +14,9 @@
          - Horizon（thysrael.github.io/Horizon，MIT，v234）：AI 每日速递（直接拉 GitHub Pages
            的 Atom，CORS 全开，不走 api/news.php）
          - 热摸爽（remoshuang.com，v241）：跨平台热点事件 RSS（30 条），上游无 CORS 头。
-           v242 起走镜像：GitHub Actions 每 10 分钟把 feed 放到 mirror 分支（tools/remoshuang-mirror.py），
-           api/news.php?rm=all 读 jsDelivr 上的这份 XML；主机也挂了时浏览器直读同一份 jsDelivr XML，再退 rss2json
+           v242 起走自建镜像：GitHub Actions 每 10 分钟把 feed 经 FTP 传到主机 api/remoshuang.xml
+           （tools/remoshuang-mirror.py），api/news.php?rm=all 读这份本地文件；
+           主机代理也挂了时浏览器直读同源的 api/remoshuang.xml，再退 rss2json
      · 60s 来自 github.com/vikiboss/60s（MIT）；WhatsHot 来自 github.com/alisen39/WhatsHot（MIT）；
        Horizon 来自 github.com/Thysrael/Horizon（MIT）；热摸爽来自 remoshuang.com 公开 RSS
    数据放哪儿：
@@ -338,10 +339,11 @@ window.XYNews = (function () {
     return loadHzEntries().then(function (es) { return es[0]; });
   }
 
-  /* v242：热摸爽的浏览器端兜底 —— 主机代理（api/news.php?rm=）也挂了时，先直接读 jsDelivr 上的
-     mirror 分支镜像 XML（CORS 开放，跟主机读的是同一份，GitHub Actions 每 10 分钟更新）。 */
+  /* v242：热摸爽的浏览器端兜底 —— 主机代理（api/news.php?rm=）挂了时，直接读同源镜像文件
+     api/remoshuang.xml（GitHub Actions 每 10 分钟 FTP 传到主机，跟主机代理读的是同一份）。
+     fetchText 带 cache:'no-store'，sw.js 也不接管 .xml，所以不会吃到旧文件。 */
   function loadRmMirror() {
-    var u = 'https://cdn.jsdelivr.net/gh/Mackxin/xingyu@mirror/api/remoshuang.xml';
+    var u = 'api/remoshuang.xml';
     return fetchText(u, 12000).then(function (txt) {
       if (txt.indexOf('<item>') < 0 || typeof DOMParser === 'undefined') throw { code: -1 };
       var doc; try { doc = new DOMParser().parseFromString(txt, 'text/xml'); } catch (e) { throw { code: -1 }; }
@@ -446,8 +448,8 @@ window.XYNews = (function () {
     state.busy[key] = true;
     delete state.err[key];
     paintCard(kind);
-    /* v242：热摸爽主路径是主机 api/news.php?rm=all（它读 jsDelivr 镜像，10 分钟缓存）；
-       主机也挂了就浏览器直读 jsDelivr 镜像 XML，再退 rss2json */
+    /* v242：热摸爽主路径是主机 api/news.php?rm=all（它读本地镜像文件，10 分钟缓存）；
+       主机也挂了就浏览器直读同源的 api/remoshuang.xml，再退 rss2json */
     var job = hz ? loadHz()
       : rm ? loadKey(api, path, ws, rm).catch(function () { return loadRmDirect(); })
       : loadKey(api, path, ws, rm);

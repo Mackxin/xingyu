@@ -8,7 +8,7 @@
  *
  * 只认白名单里的源，不透传任意 URL（防 SSRF）；只接 GET。
  * 白名单（v242）：60s 8 个（p=…）、WhatsHot 6 个（ws=…）、Horizon 每日速递 1 个（hz=1）、
- * 热摸爽 1 个（rm=all，读 jsDelivr 上的 mirror 分支镜像，GitHub Actions 每 10 分钟更新）。
+ * 热摸爽 1 个（rm=all，读同目录的本地镜像 api/remoshuang.xml，GitHub Actions 每 10 分钟更新）。
  * 主机是 PHP 5.2（IIS FastCGI）：没有短数组 / 闭包 / ??，全按老语法写。
  * 返回体原样透传 60s 的 JSON：{code:200, message, data}；上游失败回 {code:502}。
  * v239 的 hz=1 是「主机代拉 Horizon Atom」的兜底：返回 {code:200, data:[{d:'2026-12-31', h:'<html>'}…]}。
@@ -28,11 +28,11 @@ define('HZ_FEED', 'https://thysrael.github.io/Horizon/feed-zh.xml');
 /* v233：站点主机是 PHP 5.2 老 OpenSSL（只到 TLS1.0），拉不了 WhatsHot 的 TLS1.2；
    直连失败就借 rss2json（Cloudflare 边缘，老 TLS 也认）把 RSS 转成 JSON */
 define('WS_R2J', 'https://api.rss2json.com/v1/api.json?rss_url=');
-/* v242：热摸爽（remoshuang.com，RSS 2.0，最多 30 条，15 分钟更新）改读 jsDelivr 上的镜像
-   （mirror 分支 api/remoshuang.xml，GitHub Actions 每 10 分钟从源头拉一次并清 CDN 缓存，
-   见 tools/remoshuang-mirror.py）。为什么绕：主机老 OpenSSL 连不上它的 HTTPS；主机直连 http://
-   拿到的是 CDN 好几天前的旧缓存；rss2json 免费接口按 IP 限额常 429；主机实测能通 cdn.jsdelivr.net。 */
-define('RM_BASE', 'https://cdn.jsdelivr.net/gh/Mackxin/xingyu@mirror/api/remoshuang.xml');
+/* v242：热摸爽（remoshuang.com，RSS 2.0，最多 30 条，15 分钟更新）读同目录的本地镜像
+   api/remoshuang.xml —— GitHub Actions 每 10 分钟拉一次源头、经 FTP 传到主机（tools/remoshuang-mirror.py）。
+   为什么不直连：主机老 OpenSSL 连不上它的 HTTPS；主机直连 http:// 拿到的是 CDN 好几天前的旧缓存；
+   rss2json 免费接口按 IP 限额常 429；jsDelivr 的 @分支 地址又会把旧 commit 缓存很久。 */
+define('RM_FILE', dirname(__FILE__) . '/remoshuang.xml');
 define('NEWS_TTL', 600);   /* 10 分钟 */
 
 /* 前端 p 参数 → 60s 路径。加新源只改这一张表（v232 扩成 8 个热榜源（bili/rednote/ai 上游不稳，不挂）；
@@ -226,7 +226,7 @@ if ($isWs) {
   $url = WS_BASE . $WS_MAP[$ws];
 } elseif ($isRm) {
   if (!isset($RM_MAP[$rm])) news_out(400, '不认识的新闻源', null);
-  $url = RM_BASE;
+  $url = 'local:remoshuang';   /* 缓存键用固定串：文件换了但 10 分钟内还是要走缓存 */
 } else {
   if (!isset($NEWS_MAP[$p])) news_out(400, '不认识的新闻源', null);
   $url = NEWS_BASE . $NEWS_MAP[$p];
@@ -247,9 +247,16 @@ if (is_file($cacheFile) && (time() - @filemtime($cacheFile)) < NEWS_TTL) {
 
 $body = '';
 $ua = 'yihaozhan-news/1.0 (+https://yihaozhan.bond/)';
+/* v242：热摸爽不联网，直接读同目录的镜像文件（没这文件就当上游没响应，回 502） */
+if ($isRm) {
+  if (is_file(RM_FILE)) {
+    $rmb = @file_get_contents(RM_FILE);
+    if (is_string($rmb)) $body = $rmb;
+  }
+}
 /* v232：上游 60s 按 IP 短时限流很凶（返回 429）—— 遇到 429 等 1.2 秒重试一次，
    别让一个源偶发 429 就在页面上变成「没拉到」。 */
-for ($try = 0; $try < 2; $try++) {
+for ($try = 0; $try < 2 && !$isRm; $try++) {
   $res = false;
   $status = 0;
   $err = '';
@@ -283,7 +290,7 @@ for ($try = 0; $try < 2; $try++) {
 }
 
 /* WhatsHot 直连失败（主机老 TLS）→ 退到 rss2json 再取一次。
-   v242：热摸爽不再走 rss2json（免费接口按 IP 限额，主机这头常 429），改直接读 jsDelivr 镜像。 */
+   v242：热摸爽不走 rss2json（免费接口按 IP 限额，主机这头常 429），改读本地镜像文件。 */
 if ($isWs && $body === '') {
   $rjUrl = WS_R2J . urlencode($url) . '&count=30';
   $rjBody = '';

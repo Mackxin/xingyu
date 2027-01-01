@@ -1,9 +1,9 @@
 name: 镜像热摸爽 feed
 
-# 每 10 分钟由 GitHub Actions 拉一次热摸爽（remoshuang.com）的 RSS，写进独立的 mirror 分支，
-# 再清 jsDelivr 缓存；站点主机 / 网页 / App 读 cdn.jsdelivr.net 上这份 XML（原因见
-# tools/remoshuang-mirror.py 顶部注释）。产物只在 mirror 分支，不碰 main 的内容与构建。
-# 定时任务只认默认分支上的本文件，所以以后改调度拖改这里的 cron。
+# 每 10 分钟由 GitHub Actions 拉一次热摸爽（remoshuang.com）的 RSS，经 FTP 传到主机
+# api/remoshuang.xml，供 api/news.php?rm=all 与网页 / App 直接读（原因见
+# tools/remoshuang-mirror.py 顶部注释）。不碰仓库里的任何文件，也不触发重烘。
+# 凭据放在仓库 Secrets：XY_FTP_HOST / XY_FTP_USER / XY_FTP_PASS（可选 XY_FTP_PORT / XY_FTP_ROOT）。
 
 on:
   schedule:
@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: remoshuang-mirror
@@ -22,7 +22,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - name: 拉取热摸爽 RSS 并更新 mirror 分支
+      - name: 拉取热摸爽 RSS 并上传到主机
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          XY_FTP_HOST: ${{ secrets.XY_FTP_HOST }}
+          XY_FTP_USER: ${{ secrets.XY_FTP_USER }}
+          XY_FTP_PASS: ${{ secrets.XY_FTP_PASS }}
         run: python3 tools/remoshuang-mirror.py

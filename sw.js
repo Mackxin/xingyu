@@ -101,8 +101,9 @@ self.addEventListener('fetch', function (e) {
   // 同域、但不是这个站的路径（daohang.html、img/ …）→ 完全不接管，原样交给网络
   if (!own(url.pathname)) return;
 
-  // 动态接口（访客统计 api/hit.php、api/stats.php）绝不缓存：每次都要真到服务器
-  if (/\.php$/i.test(url.pathname)) return;
+  // 动态接口（访客统计 api/hit.php、api/stats.php）与定时刷新的镜像文件 api/remoshuang.xml
+  // 绝不缓存：每次都要真到服务器
+  if (/\.(php|xml)$/i.test(url.pathname)) return;
 
   // 页面：网络优先，断网回落到缓存的 index.html
   if (req.mode === 'navigate') {
