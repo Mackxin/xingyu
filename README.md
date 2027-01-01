@@ -4,7 +4,7 @@
 
 > 以星为图，以屿为家。
 
-设计上参考了同类个人站（如 `yihaozhan.xyz`）"导航 + 讯息流 + 首页"的结构，
+设计上参考了同类个人站"导航 + 讯息流 + 首页"的结构，
 但视觉、交互与内容均为原创：**暗色玻璃拟态 + 极光背景 + 命令面板**。
 
 ## 界面预览
@@ -436,7 +436,7 @@ excerpt: 列表里显示的那句摘要，不写就自动截。
 
 ```bash
 # 1. 抓下那一页（它不在本地也没关系）
-curl -o /tmp/naver.html http://yihaozhan.xyz/naver.html
+curl -o /tmp/naver.html http://yihaozhan.bond/naver.html
 
 # 2. 抽成 assets/js/bookmarks.js
 python3 tools/import-naver.py /tmp/naver.html
@@ -446,7 +446,7 @@ python3 tools/import-naver.py /tmp/naver.html
 
 | 情况 | 怎么处理 |
 | --- | --- |
-| 站内相对链接（`qiantai.html`、`suishouji/index.html`） | 补成 `http://yihaozhan.xyz/…` 的绝对地址 |
+| 站内相对链接（`qiantai.html`、`suishouji/index.html`） | 补成 `http://yihaozhan.bond/…` 的绝对地址 |
 | 同一个分类里重复出现的网址 | 只留第一条（这一轮去掉了 33 条重复） |
 | 同一个站出现在不同分类 | **保留** —— 一个站同时属于「搜索」和「常用」很正常 |
 | 分类 id | 统一加 `bk-` 前缀，以后自己另加分类也不会撞车 |

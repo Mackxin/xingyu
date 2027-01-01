@@ -28,9 +28,7 @@ function v_out() {
 }
 
 function v_own_host($h) {
-  /* v239：老域名 yihaozhan.xyz 2026-12-14 才撤，撤之前打开的老页面里 Referer 还是它；
-     不认的话那些页面发来的像素全被当成外站热链丢掉 */
-  $own = array('yihaozhan.bond', 'www.yihaozhan.bond', 'yihaozhan.xyz', 'www.yihaozhan.xyz',
+  $own = array('yihaozhan.bond', 'www.yihaozhan.bond',
                'mackxin.github.io', '127.0.0.1', 'localhost');
   return in_array($h, $own, true);
 }

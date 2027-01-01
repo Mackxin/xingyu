@@ -42,7 +42,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / 'assets' / 'js' / 'feed-import.js'
 SITE = ROOT / 'content' / 'site.json'
-SRC_URL = 'http://yihaozhan.xyz/qiantai.html'
+SRC_URL = 'http://yihaozhan.bond/qiantai.html'
 
 # 源文件里偶尔有卡片标题只放了个点（正文才是真正内容），这种不当成一条分享
 EMPTY_TITLES = {'', '.', '。', '-', '·', '…', '...'}
@@ -185,7 +185,7 @@ class TimelineParser(HTMLParser):
             self._buf.append(data)
 
 
-BASE = 'http://yihaozhan.xyz/'
+BASE = 'http://yihaozhan.bond/'
 
 
 def norm_url(href):

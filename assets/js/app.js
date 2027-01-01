@@ -550,8 +550,7 @@
   /**
    * 「随手记」指向站内页。
    *
-   * 老数据里这条是 `http://yihaozhan.xyz/suishouji/index.html` —— 一个独立站点，
-   * 点一下就跳出壹号栈，风格还是粉紫的。现在站点自己有 `#/note` 了
+   * 老数据里这条指向一个独立的老站点页面，点一下就跳出壹号栈。现在站点自己有 `#/note` 了
    * （assets/note/index.html 换肤版，装在 iframe 里），要把入口改过来。
    *
    * 为什么在内存里改而不是只改 bookmarks.js：老访客的分类数据存在
@@ -609,8 +608,8 @@
    * 表现成「有些入口打不开」。跟「本地音乐 / 待办清单 / 随手记」是同一个坑。
    *
    * 认的是**文件名**而不是整条网址：老数据里可能是
-   * `http://yihaozhan.xyz/system.html`、`https://mackxin.github.io/xingyu/system.html`，
-   * 甚至后台手填的别的域名，路径尾巴都是一样的。
+   * `https://mackxin.github.io/xingyu/system.html`，甚至后台手填的别的域名，
+   * 路径尾巴都是一样的。
    * 幂等：已经是新地址的不再动；`assets/tools/xxx.html` 是要保留的真页面，不能误伤。
    */
   var STALE_MAP = [
@@ -635,8 +634,6 @@
     var host = m[1].toLowerCase();
     var path = m[2] || '/';
     if (host === 'yihaozhan.bond' || host === 'www.yihaozhan.bond') return true;
-    /* 老域名 2026-12-14 起 DNS 已撤，但老访客 localStorage 里存的还是它，得继续认 */
-    if (host === 'yihaozhan.xyz' || host === 'www.yihaozhan.xyz') return true;
     if (host === '127.0.0.1' || host === 'localhost') return true;
     if (host === 'mackxin.github.io') return path.indexOf('/xingyu/') === 0;
     return false;

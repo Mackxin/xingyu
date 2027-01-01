@@ -13,7 +13,7 @@
 
 规则：
   · 只认 <section id="section-N"> 里的 .category-title 与 .category-link
-  · 站内相对链接（qiantai.html / suishouji/index.html …）补成 http://yihaozhan.xyz/…
+  · 站内相对链接（qiantai.html / suishouji/index.html …）补成 http://yihaozhan.bond/…
   · 分类内按 URL 去重（同一类里重复出现的只留第一条）
   · 跨分类不去重：一个站同时属于「搜索」和「常用」是正常的
   · 不写描述（d 字段），前台会自动显示域名
@@ -26,7 +26,7 @@ import re
 import sys
 from pathlib import Path
 
-SITE = 'http://yihaozhan.xyz/'
+SITE = 'http://yihaozhan.bond/'
 
 # 分类名 → (id 后缀, emoji)。顺序保持 naver.html 里的原顺序
 META = {
