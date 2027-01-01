@@ -1712,3 +1712,13 @@
      · 主机出站已恢复：`api/news.php?p=60s` 200 真实数据。
      · App 仓仍留有 .xyz：`Prefs.kt`/`Repo.kt`/`Update.kt` 的 `replace("://yihaozhan.xyz","://yihaozhan.bond")`、`MainActivity.OWN_BASES`、
        `Notes.kt` 的 `ORIGINS` —— 都是给老用户历史数据迁移用的，这轮未动。
+
+175. **站点 v241→v242：今日新闻加热摸爽源（remoshuang.com）并改走自建镜像**（2027-01-01）。
+     · 源：`https://remoshuang.com/feed.xml`（RSS 2.0，30 条，15 分钟更新，无 CORS；子榜 `/feed/ai.xml` 等不再挂，只镜像主 feed）。网页 `news.js` SOURCES 加 `{id:'remoshuang',name:'热摸爽',icon:'🌡️',api:'all',rm:true}`，`pull` 的 rm 分支主机优先、失败 `loadRmDirect()`（先 `api/remoshuang.xml` 同源 XML，再 `loadRmR2j()` rss2json）。
+     · **主机出站实测坑串**：反复打 `api/_p2.php` 探针（PHP 5.2 语法、curl `CURLOPT_SSL_VERIFYPEER=false`，用完删除）才搞清——主机连 `https://remoshuang.com` TLS 握手失败（Unknown SSL protocol）；主机连 http 得到的是 CDN 旧缓存（`lastBuildDate` 停在 12-29）；主机 DNS 把它解到 EdgeOne 43.174.x、源站 IP（211.136.106.223 / 211.97.84.91 / 111.4.225.64 / 112.28.174.246）全连不上；allorigins/codetabs/corsproxy/jina 老 TLS 全拒（SSL23_GET_SERVER_HELLO）；rss2json 抓 `http://` 版主机端 **429**（You are converting new feeds… 按 IP 限额）、抓 `https://` 版 200 但是 12-28 旧内容；raw.githubusercontent / github.io / api.github.com 也都不通；**只有 cdn.jsdelivr.net 能通**。
+     · **jsDelivr 的坑**：最初把 feed 写进 `mirror` 分支 → `cdn.jsdelivr.net/gh/Mackxin/xingyu@mirror/api/remoshuang.xml`，第一次访问后 jsDelivr 把「分支→commit」钉死在旧提交，`purge.jsdelivr.net` 报 finished（CF/FY true）也不刷；advapi 的 `@main` 看似新是因为那次恰好首次解析；换新分支名（mirror-test）才拿到最新 → **结论：jsDelivr 的 @分支 地址不能当定时刷新的通道**，别在这上面浪费时间。
+     · **最终方案**：GitHub Actions `remoshuang-mirror.yml`（cron `*/10 * * * *` + workflow_dispatch）跑 `tools/remoshuang-mirror.py`：拉 feed 校验 ≥5 条 → ftplib（encoding gbk、被动、单文件重试 6 次 4s×attempt）`STOR /wwwroot/api/remoshuang.xml`。FTP 凭据进仓库 Secrets `XY_FTP_HOST/USER/PASS`（本地 `~/.xy-ftp`）。`api/news.php?rm=all` 直接 `file_get_contents(dirname(__FILE__).'/remoshuang.xml')`（缓存键 `local:remoshuang`，10 分钟 TTL；文件缺了才退直连 `RM_FEED`，只对本机预览有意义）；`sw.js` 放行 `*.xml`，`news.js` 用 `cache:'no-store'`。runner 实测拉取+上传成功（13:53:44 的文件在 13:53 上线）。
+     · 版本 v241→v242（index `?v=` ×7、sw.js VERSION），App 2.9.40→2.9.41(82)（`NewsScreen.kt` 加 HotSource.rm/loadRemoDirect/`r2jDateToRfc`，2.9.41 把直连兜底改成 api/remoshuang.xml 优先）。
+     · 模拟器 fmmusic 这轮网络出不去（`nc yihaozhan.bond 80` 返 502 X-WorkBuddy-Proxy-Src），App 热摸爽在模拟器只能看 UI，拉数据得看真机/本机。
+     · **发版教训（2027-01-01）**：sync.py --all 太慢（主机 FTP 425/超时）中途 kill → 线上 6 个文件（app.js、data.js、icon-192.png、publish-flow.html、api/app.json、api/stats.php）被删后没传回来，整站 404。只能逐个 `deploy-ftp.py --files <单文件>`（一次只认一个文件）补。**以后 sync 宁可等它跑完也别杀；发完必须在「线上全站文件存在性扫描 + 关键文件 sha256 全对比」后才算完。** 远端 php 用 FTP RETR 拿回来比对，别信 curl 的哈希（可能被缓存）。
+     · Actions schedule：`remoshuang-mirror.yml` active 但 `*/10` 到 14:40 UTC 一次都没自动触发（dispatch 正常）——定时触发本身不可靠，要多留意。

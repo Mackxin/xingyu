@@ -1117,3 +1117,10 @@
 - `Screens.kt` 文章分享链接：`https://mackxin.github.io/xingyu/#/post/` → `http://yihaozhan.bond/#/post/`（主域只有 http）。
 - 验证：`assembleRelease --offline` 约 5 分钟；模拟器 fmmusic 装 2.9.39(80) 启动正常、首页 792 分享、导航→今日新闻正常显示（主机出站那时是坏的，30 条时 Horizon 补源拿不到不算 App 的锅）。
   release 包 `run-as` 不可用（not debuggable），别指望读 shared_prefs。APK 3,304,961 B，sha256 `75828376…f2f6db77`。
+
+## 2.9.40 / 2.9.41：今日新闻热榜加「热摸爽」源（2027-01-01）
+
+- `NewsScreen.kt`：`HotSource` 加 `val rm: Boolean = false`；`HOT_SOURCES` 末尾 `HotSource("remoshuang", "热摸爽", "🌡️", "", rm = true)`；`HOT_SRC_RM` 集合；`LaunchedEffect` 里 60s 限速判断改成 `id !in HOT_SRC_WS && id !in HOT_SRC_RM && id != "horizon"`；`NewsRepo.load(key, ws, hz, rm)` rm 走 `/api/news.php?rm=`，主机失败再 `loadRemoDirect()`：① `base + "/api/remoshuang.xml"`（站点镜像）② `https://remoshuang.com/feed.xml` ③ rss2json（`r2jDateToRfc` 把 `yyyy-MM-dd HH:mm:ss` UTC 转 RFC822）。新增 `xmlUnescape`。
+- 2.9.41(82) 改动：直连兜底名单里 jsDelivr 地址换成站点镜像 `api/remoshuang.xml`（jsDelivr @分支 会缓存旧 commit，见 SITE 175）。
+- 模拟器 fmmusic 环境网络受限（出站被沙箱代理拦：`nc host 80` 回 502 X-WorkBuddy-Proxy-Src），App 联网功能在模拟器里测不出来，只验证了 UI 正常显示「热摸爽」胶囊。
+- APK 3,304,961 B（2.9.40 与 2.9.41 同尺寸），`api/app.apk` 已 publish-app；`gh release create v2.9.41`；双仓 push（`be118fd` 2.9.40、`97a0ccd` 2.9.41）。
