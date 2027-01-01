@@ -1702,3 +1702,13 @@
      · 发版：v239（index ?v= ×7、sw.js VERSION）；App 2.9.39(80) APK 3,304,961 B / sha256 `75828376c310db04c412700881ef4ed060157145dbc5ac26553c28baf2f6db77`；
        提交 `7b63a8f`；镜像 52/52 一致；线上 index/sw/manifest/feed/news.js/site-data sha256 全一致；Pages build 跟上 build 202701010922；
        `gh release create v2.9.39`（`~/.local/bin/gh` 要带 HTTPS_PROXY=7897）；模拟器 fmmusic 装 2.9.39 进「导航→今日新闻」不崩、15 条正常（30 条已在切）、无 FATAL。
+
+174. **站点 v240：旧域名 yihaozhan.xyz 从站点侧全部清掉**（2027-01-01）。
+     · 背景：小宝说 .xyz 不用了，网站里关于它的都可以去掉。base 仓库（排除 .git/.workbuddy）已 grep 零命中。
+     · 改的：`app.js` 的 `isOwnUrl()` 删掉 `.xyz/.www.xyz` 分支（注意：老 `xingyu.data.v1` 里若还存着 .xyz 的旧页链接，现在不再被 `fixStaleLinks` 改写到站内页）；
+       `hit.php` 的 `v_own_host` 删 `.xyz/.www.xyz`；`import-naver.py` SITE、`import-qiantai.py` SRC_URL/BASE、README 示例全换 `http://yihaozhan.bond/`。
+     · **坑（重复出现）：sync 报 52/52 全过之后，`api/hit.php` 线上变成 404 `No input file specified.`** —— verify-ftp 不核 `*.php`，
+       而且 FTP 一轮里失败/被占用的 php 会被漏掉；用 `python3 tools/deploy-ftp.py --files api/hit.php` 补传（这轮 8s）再 curl 看到 `200 42 image/gif` 才算完。
+     · 主机出站已恢复：`api/news.php?p=60s` 200 真实数据。
+     · App 仓仍留有 .xyz：`Prefs.kt`/`Repo.kt`/`Update.kt` 的 `replace("://yihaozhan.xyz","://yihaozhan.bond")`、`MainActivity.OWN_BASES`、
+       `Notes.kt` 的 `ORIGINS` —— 都是给老用户历史数据迁移用的，这轮未动。

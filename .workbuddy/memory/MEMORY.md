@@ -1,8 +1,8 @@
 # 壹号栈 · 长期记忆
 
-零依赖静态 SPA（hash 路由 + 原生 JS）。站点 **v239**，App **2.9.39（code 80）**，站名「壹号栈」。
+零依赖静态 SPA（hash 路由 + 原生 JS）。站点 **v240**，App **2.9.39（code 80）**，站名「壹号栈」。
 主域 `http://yihaozhan.bond/`（仅 http；旧 .xyz 仅兼容）。Pages `mackxin.github.io/xingyu/`（301 到主域）。
-App 仓 `Mackxin/yihaozhan-app`；**仓库公开**。**动代码前先读** `GOTCHAS-SITE.md`（173）/ `GOTCHAS-APP.md`（167）。
+App 仓 `Mackxin/yihaozhan-app`；**仓库公开**。**动代码前先读** `GOTCHAS-SITE.md`（174）/ `GOTCHAS-APP.md`（167）。
 
 ## 红线
 
@@ -63,3 +63,4 @@ compileSdk 34 / minSdk 26。构建：JAVA_HOME=openjdk@17 `./gradlew :app:assemb
 
 
 - v239 后台/脚本：sync.py `-h/--help` 只打用法；`tools/rebake.sh` 统一 pre-commit 与 rebake.yml 烘焙（build-content→gen-app-json→gen-feed→gzip，两次连跑 md5 相同）；build-content rev 不变沿用 builtAt、gen-app-json site.since 取 builtAt；gen-feed 默认 `http://yihaozhan.bond/`；manifest theme_color 浅色 #e8ecf7 + shortcuts news/space；hit.php 认 yihaozhan.xyz、不信 XFF；stats.php 清 180 天前 tsv；删 `._*` 残留。**verify 不核 php**，改 php 后必须 curl 真身；本机 GitHub push/gh 走 Clash `http://127.0.0.1:7897`（大写小写代理变量都要设）。
+- v240：旧域名 yihaozhan.xyz 从站点代码/脚本/README 全清（app.js isOwnUrl、hit.php 白名单、两个 import 脚本、README）；App 仓迁移 shim 未动。**改任何 php 后 sync 完都要 curl 真身**——这轮 hit.php 就被漏成 404，deploy-ftp 单传恢复。
