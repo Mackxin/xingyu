@@ -8,6 +8,9 @@ name: 镜像热摸爽 feed
 on:
   schedule:
     - cron: '*/10 * * * *'
+  # 每次推 main 也顺手刷一次，别完全依赖定时（GitHub 的 schedule 会排队延迟，甚至整点时段不触发）
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
