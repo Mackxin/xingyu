@@ -1,8 +1,8 @@
 # 壹号栈 · 长期记忆
 
-零依赖静态 SPA（hash 路由 + 原生 JS）。站点 **v238**，App **2.9.38（code 79）**，站名「壹号栈」。
+零依赖静态 SPA（hash 路由 + 原生 JS）。站点 **v239**，App **2.9.39（code 80）**，站名「壹号栈」。
 主域 `http://yihaozhan.bond/`（仅 http；旧 .xyz 仅兼容）。Pages `mackxin.github.io/xingyu/`（301 到主域）。
-App 仓 `Mackxin/yihaozhan-app`；**仓库公开**。**动代码前先读** `GOTCHAS-SITE.md`（172）/ `GOTCHAS-APP.md`（166）。
+App 仓 `Mackxin/yihaozhan-app`；**仓库公开**。**动代码前先读** `GOTCHAS-SITE.md`（173）/ `GOTCHAS-APP.md`（167）。
 
 ## 红线
 
@@ -61,3 +61,5 @@ compileSdk 34 / minSdk 26。构建：JAVA_HOME=openjdk@17 `./gradlew :app:assemb
 - GitHub 直连时通时断；`git config --local http.proxy http://127.0.0.1:7897`（用完 unset）。模拟器 `fmmusic` 会被抢前台。自杀后台任务 = exit 143。
 
 
+
+- v239 后台/脚本：sync.py `-h/--help` 只打用法；`tools/rebake.sh` 统一 pre-commit 与 rebake.yml 烘焙（build-content→gen-app-json→gen-feed→gzip，两次连跑 md5 相同）；build-content rev 不变沿用 builtAt、gen-app-json site.since 取 builtAt；gen-feed 默认 `http://yihaozhan.bond/`；manifest theme_color 浅色 #e8ecf7 + shortcuts news/space；hit.php 认 yihaozhan.xyz、不信 XFF；stats.php 清 180 天前 tsv；删 `._*` 残留。**verify 不核 php**，改 php 后必须 curl 真身；本机 GitHub push/gh 走 Clash `http://127.0.0.1:7897`（大写小写代理变量都要设）。

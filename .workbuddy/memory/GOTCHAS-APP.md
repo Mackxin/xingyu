@@ -1106,3 +1106,14 @@
        点「30 条」→「共 30 条」，下滑第 16 条起 Horizon（科技新闻 · ⭐ 8.0/10 · 12月24日 11:33），序号连续 19~28；force-stop 重开仍是「共 30 条」；
        横屏两列正常。收尾恢复 user_rotation=0 / accelerometer_rotation=1 / pm enable com.xiaobao.suishoulu / adb emu kill。
      · APK 3,288,577 B / sha256 `251363c238211ac364d05463d70b67ace3614bd39a33a5f5994a076a8b68c7bb`。
+
+## 2.9.39：Horizon 兜底 + 非 60s 源并发 + 主域分享链接（2027-01-01）
+
+- `NewsScreen.kt`：`parseHorizonEntryNews(entry)` 拆出 `parseHorizonHtml(content)`；新增 `parseHzJson/parseHorizonFeedJson/parseHorizonAllJson`
+  吃站点 `api/news.php?hz=1` 的 `{code:200,data:[{d,h}]}`；`loadHorizon()/loadHzExtra()` 挪进 `NewsRepo`——
+  先直连 `HZ_FEED`（200 且解析非空才算），失败再 `fetchHzFallback()`（`base + "/api/news.php?hz=1"`，9s 超时的 httpJson）。
+- `LaunchedEffect(reloadKey)` 的取数顺序：feed 先发；`prefs.newsCnt>15` 的 `loadHzExtra()` 不再 `delay(300)` 排在后面；
+  热榜循环里只对 60s 源（`id !in HOT_SRC_WS && id != "horizon"`）`delay(300)`，WhatsHot / Horizon 立刻发。**LaunchedEffect 里只有这两个是 suspend 可 delay 的，别把 loadHot 改阻塞**。
+- `Screens.kt` 文章分享链接：`https://mackxin.github.io/xingyu/#/post/` → `http://yihaozhan.bond/#/post/`（主域只有 http）。
+- 验证：`assembleRelease --offline` 约 5 分钟；模拟器 fmmusic 装 2.9.39(80) 启动正常、首页 792 分享、导航→今日新闻正常显示（主机出站那时是坏的，30 条时 Horizon 补源拿不到不算 App 的锅）。
+  release 包 `run-as` 不可用（not debuggable），别指望读 shared_prefs。APK 3,304,961 B，sha256 `75828376…f2f6db77`。

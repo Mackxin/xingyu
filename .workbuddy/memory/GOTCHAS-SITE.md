@@ -1667,3 +1667,38 @@
        ⚠️ puppeteer `setViewport({isMobile:true})` 会重载页面，注入的 DOM 会没；要重新塞。
      · 发版：v238（index.html `?v=` ×7 + sw.js VERSION）；提交 `36485fd`；sync 只传 4 个文件（style.css/admin.js/index.html/sw.js），镜像 52/52 一致；
        线上 4 文件 sha256 全一致；Pages build 202612261433。
+
+173. **站点 v239：巡检清单全做（安全/健壮性 + 新闻兜底 + 并发 + 烘焙归一）**（2027-01-01，App 2.9.39(80) 同发）。
+     · 改动清单：
+       ① `tools/sync.py`：`-h/--help` 直接打印 docstring 退出（以前带 --help 会跑整轮同步）。实测只打印用法、工作区不变。
+       ② `api/news.php?hz=1`：Horizon 兜底的「主机代拉」——先直连 `HZ_FEED`（connect 4s/total 6s），失败退 `rss2json`（count=30）；
+          两种来源都规整成 `{code:200,data:[{d:'2026-12-31', h:'<content HTML>'}]}`，缓存 `sys_get_temp_dir()/xy_news_hz.json` 10 分钟；
+          语法按 PHP 5.2（array()、无短数组）。去掉白名单里没人用的 `history`，注释同步「8 个 60s + 6 个 WhatsHot + 1 个 Horizon」。
+       ③ `assets/js/news.js`：`parseHorizonEntry` 拆出 `parseHorizonHtml(html,date)`，直连 Atom 与 `?hz=1` JSON（`hzFromJson`）共用；
+          `loadHzEntries()` 先 `fetchText(HZ_FEED)` 失败再 `dl('api/news.php?hz=1',16000)`；`flattenHz(entries)` 替掉 `parseHorizonAll(xml)`。
+          **调度 `queue60(fn)` + `runLimited(tasks,3)`**：60s API 的（要闻 + 非 ws/非 hz 热榜）串行、两两 ≥300ms（从上次派发起算）；
+          WhatsHot / Horizon 进并行池最多 3 条；`toggleHot` / `retry` 也按同一规则分流（否则单点又会绕过队列）。
+       ④ `tools/build-content.js`：`rev` 不变时沿用旧 `site-data.js` 的 `builtAt`（正则从旧产物读）；否则隔天重烘日期会自己跳、多一条空 diff。
+          连带 `tools/gen-app-json.js`：`site.since` 缺省改用 `builtAt`（两条取数路径都带出 `window.SITE_DATA.builtAt`），不然 app.json 每天被判「有变化」。
+       ⑤ `tools/gen-feed.js`：默认 `BASE` 改 `http://yihaozhan.bond/`（主域只 http）→ feed.xml 的 link / atom:link / 无链接分享的 guid 换主域。
+          App `Screens.kt` 文章分享链接同样改 `http://yihaozhan.bond/#/post/<id>`。
+       ⑥ `manifest.webmanifest`：`theme_color`/`background_color` 从深色 #05060b 改浅色 #e8ecf7（默认主题是 light）；
+          shortcuts 加「今日新闻 `./#/news`」「个人空间 `./#/space`」。
+       ⑦ `api/hit.php`：`v_own_host` 补 `yihaozhan.xyz`/`www`（老 Referer 别当热链丢）；**不再采信 `X-Forwarded-For`**（可伪造绕冷却/顶指纹），只用 REMOTE_ADDR。
+       ⑧ `api/stats.php`：`V_KEEP_DAYS=180`，认证通过后 glob 时顺手 `unlink` 超过 180 天的 `YYYY-MM-DD.tsv`（其它文件不动）。
+       ⑨ `tools/rebake.sh`（新）：统一烘焙入口 `build-content → gen-app-json --plain → gen-feed → gzip(app.json,9,mtime=0)`；
+          `.githooks/pre-commit` 与 `.github/workflows/rebake.yml` 都只调这一份（hook 触发路径也与 workflow 的 paths 对齐），
+          产物逐字节一致；连跑两次 md5 全同（幂等）。
+       ⑩ 删掉仓库里 9 个 AppleDouble `._*`（都被 .gitignore 挡着，只是本地残留 404 源）。
+     · **坑 1：verify-ftp.py 不核 `*.php`** → 这轮 FTP 第一批 `api/news.php` 传失败（`550 文件被占用`），sync 最后照样 52/52、门禁全绿；
+       必须自己 `curl http://yihaozhan.bond/api/news.php?hz=1` 看真身。重传用 `python3 tools/deploy-ftp.py --files api/news.php`（它自带 550/425 重试，这轮等了 ~138s 才成功）。
+     · **坑 2：主机 2027-01-01 出站 HTTPS 全挂**：p=60s/baidu/weibo、ws=cls/github/v2ex 全部 `X-News-Cache: stale`，p=60s 数据停在 2026-12-26；
+       hz=1 线上 0.4s 返回 502（直连 github.io 与 rss2json 都连不出去）。不是 hz 代码问题（本地 `php -S 127.0.0.1:8360 -t .` 实测：hz=1 走 rss2json 7 entry/HTML 正常；
+       puppeteer 8/8：要闻 30 条含 15 条 Horizon 补源、WhatsHot 3 个并行 33ms 内齐发、60s 请求隔 ≥300ms、manifest 浅色+shortcuts、0 pageerror）。
+       线上 prod.js 只看到 15 条 + 「Horizon 速递没拉到」；等主机出站恢复 hz=1 会自己好，无需再改码。
+     · **坑 3：本机 git push（GitHub）**：环境里 `https_proxy`/`https_proxy` 都指向沙箱代理 62672（只 set 大写 HTTPS_PROXY 没用，curl 先认小写）；
+       这回 62672 对 github 报 HTTP2 framing/504。走 Clash `http://127.0.0.1:7897`：`git -c http.proxy=http://127.0.0.1:7897 push`；
+       sync.py 则要把大写小写四个代理变量都设成 7897 再跑（它直连失败会清掉所有代理变量再试，必然连不上）。
+     · 发版：v239（index ?v= ×7、sw.js VERSION）；App 2.9.39(80) APK 3,304,961 B / sha256 `75828376c310db04c412700881ef4ed060157145dbc5ac26553c28baf2f6db77`；
+       提交 `7b63a8f`；镜像 52/52 一致；线上 index/sw/manifest/feed/news.js/site-data sha256 全一致；Pages build 跟上 build 202701010922；
+       `gh release create v2.9.39`（`~/.local/bin/gh` 要带 HTTPS_PROXY=7897）；模拟器 fmmusic 装 2.9.39 进「导航→今日新闻」不崩、15 条正常（30 条已在切）、无 FATAL。
