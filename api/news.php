@@ -33,6 +33,7 @@ define('WS_R2J', 'https://api.rss2json.com/v1/api.json?rss_url=');
    为什么不直连：主机老 OpenSSL 连不上它的 HTTPS；主机直连 http:// 拿到的是 CDN 好几天前的旧缓存；
    rss2json 免费接口按 IP 限额常 429；jsDelivr 的 @分支 地址又会把旧 commit 缓存很久。 */
 define('RM_FILE', dirname(__FILE__) . '/remoshuang.xml');
+define('RM_FEED', 'https://remoshuang.com/feed.xml');   /* 只在本地预览（镜像文件还没生成）时兜底直连 */
 define('NEWS_TTL', 600);   /* 10 分钟 */
 
 /* 前端 p 参数 → 60s 路径。加新源只改这一张表（v232 扩成 8 个热榜源（bili/rednote/ai 上游不稳，不挂）；
@@ -254,14 +255,17 @@ if ($isRm) {
     if (is_string($rmb)) $body = $rmb;
   }
 }
+/* v242：本地预览时没有镜像文件（api/remoshuang.xml 由线上 CI 写入），退一步直连源头；
+   线上主机连不上 HTTPS 源头，所以这条只对本机/能联网的环境有意义。 */
+$fetchUrl = ($isRm && $body === '') ? RM_FEED : $url;
 /* v232：上游 60s 按 IP 短时限流很凶（返回 429）—— 遇到 429 等 1.2 秒重试一次，
    别让一个源偶发 429 就在页面上变成「没拉到」。 */
-for ($try = 0; $try < 2 && !$isRm; $try++) {
+for ($try = 0; $try < 2 && ($isRm ? $body === '' : true); $try++) {
   $res = false;
   $status = 0;
   $err = '';
   if (function_exists('curl_init')) {
-    $ch = curl_init($url);
+    $ch = curl_init($fetchUrl);
     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
     curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
     curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 5);
@@ -279,7 +283,7 @@ for ($try = 0; $try < 2 && !$isRm; $try++) {
       'http' => array('method' => 'GET', 'timeout' => 9, 'user_agent' => $ua, 'ignore_errors' => true),
       'ssl'  => array('verify_peer' => false, 'verify_peer_name' => false)
     ));
-    $res = @file_get_contents($url, false, $ctx);
+    $res = @file_get_contents($fetchUrl, false, $ctx);
     $status = is_string($res) && $res !== '' ? 200 : 0;
   }
   $body = ($status === 200 && is_string($res)) ? $res : '';

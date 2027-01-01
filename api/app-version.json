@@ -1,8 +1,8 @@
 {
-  "versionCode": 81,
-  "versionName": "2.9.40",
+  "versionCode": 82,
+  "versionName": "2.9.41",
   "size": 3304961,
-  "sha256": "3062c5b6eaaa7e5c8d084a9db43850dea5d77ddcbcb621ac73dedf97ff67bbb0",
-  "notes": "今日新闻热榜新增「热摸爽」源（remoshuang.com 跨平台热点事件 RSS）",
+  "sha256": "daf03bdc7202de8541afe4821d76c3570cf94add4a852056ffc23c279c076df1",
+  "notes": "今日新闻「热摸爽」源改走自建镜像（每 10 分钟自动同步到站点 api/remoshuang.xml），网页与 App 拉取更快更稳；主机中转失败时自动读同源镜像，不再长时间显示「没拉到内容」",
   "updated": "2027-01-01"
 }
