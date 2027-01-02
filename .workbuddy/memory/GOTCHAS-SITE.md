@@ -1722,3 +1722,11 @@
      · 模拟器 fmmusic 这轮网络出不去（`nc yihaozhan.bond 80` 返 502 X-WorkBuddy-Proxy-Src），App 热摸爽在模拟器只能看 UI，拉数据得看真机/本机。
      · **发版教训（2027-01-01）**：sync.py --all 太慢（主机 FTP 425/超时）中途 kill → 线上 6 个文件（app.js、data.js、icon-192.png、publish-flow.html、api/app.json、api/stats.php）被删后没传回来，整站 404。只能逐个 `deploy-ftp.py --files <单文件>`（一次只认一个文件）补。**以后 sync 宁可等它跑完也别杀；发完必须在「线上全站文件存在性扫描 + 关键文件 sha256 全对比」后才算完。** 远端 php 用 FTP RETR 拿回来比对，别信 curl 的哈希（可能被缓存）。
      · Actions schedule：`remoshuang-mirror.yml` active 但 `*/10` 到 14:40 UTC 一次都没自动触发（dispatch 正常）——定时触发本身不可靠，要多留意。
+
+176. **站点 v243：60s 各源全部过期（2026-12-26）→ 官方 CF 挡主机，改多实例容错**（2027-01-02）。
+     · 现象：`api/news.php?p=60s` 返回 `X-News-Cache: stale` + `date 2026-12-26`（页面要闻日期卡在 12-26，但「更新于」是新的）；8 个热榜里的 baidu/weibo/douyin 也是 stale 旧缓存，zhihu/toutiao/tieba/itnews/hacker 502。
+     · 根因：`60s.viki.moe` 在 Cloudflare 上，现在对主机 IP 弹 JS 挑战 → 主机 curl 拿到 `403 Just a moment...`（PHP 5.2 + curl 7.21 + OpenSSL 0.9.8 老 TLS）。跟热摸爽的「主机连不上」是同一类坑。官方 README 本来就写 60s.viki.moe 限速严、勿用于生产。
+     · 修法：`api/news.php` 顶部 `$NEWS_HOSTS = array('https://60s.zellon.top', 'https://60s.okbaike.com', 'https://60s.viki.moe')`（来自官方 docs.60s-api.viki.moe/7306811m0「公共实例列表」，主机探针实测这两个 9 个接口全通、数据当天）；60s 源逐个试，必须 `json_decode` 出 `code==200` 才采用，否则换下一个（429 先重试一次）；ws 仍单地址，rm 仍读本地文件。缓存键继续用 `NEWS_BASE`（官方）拼的 `$url`，别随换源变（不然旧缓存不覆盖）。`$NEWS_MAP` 的 path 以 / 开头，拼接是 `$nh . $NEWS_MAP[$p]`。
+     · 探针做法：`api/_p3.php` 在主机逐个 curl 实例输出 `C= / ms= / L= / D=NEW|旧日期 / E= / B=`，用完 ftplib `delete`（本地也 rm）。
+     · 线上验证：9 个 60s 接口全 200 miss；`p=60s` date 2027-01-02；puppeteer 打开 `#/news` → 要闻 em=`2027-01-02 · 星期六 · 丙午年十一月廿五`，默认 3 个热榜均为当天内容。
+     · ⚠️ 上游数据内容本身旧：v2/v3/全部实例今天 date=2027-01-02 但 15 条都是「中秋假日期间…9 月底…」的旧稿（created 2027/01/02 05:30）——60s 自己的数据源问题，站点只照抄。另：官方说 /v2 2027-07-01 停用，之后迁 /v3。
