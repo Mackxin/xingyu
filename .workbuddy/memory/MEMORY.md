@@ -1,8 +1,8 @@
 # 壹号栈 · 长期记忆
 
-零依赖静态 SPA（hash 路由 + 原生 JS）。站点 **v243**，App **2.9.41（code 82）**，站名「壹号栈」。
+零依赖静态 SPA（hash 路由 + 原生 JS）。站点 **v244**，App **2.9.43（code 84）**，站名「壹号栈」。
 主域 `http://yihaozhan.bond/`（仅 http；旧 .xyz 仅兼容）。Pages `mackxin.github.io/xingyu/`（301 到主域）。
-App 仓 `Mackxin/yihaozhan-app`；**仓库公开**。**动代码前先读** `GOTCHAS-SITE.md`（176）/ `GOTCHAS-APP.md`（168）。
+App 仓 `Mackxin/yihaozhan-app`；**仓库公开**。**动代码前先读** `GOTCHAS-SITE.md`（177）/ `GOTCHAS-APP.md`（170）。
 
 ## 红线
 
@@ -68,3 +68,6 @@ compileSdk 34 / minSdk 26。构建：JAVA_HOME=openjdk@17 `./gradlew :app:assemb
 - v241→v242 热摸爽（remoshuang.com）接入今日新闻第 16 源并改走自建镜像：`api/news.php?rm=all` 读同目录 `remoshuang.xml`（GitHub Actions 每 10 分钟拉源头经 FTP 传到主机，`tools/remoshuang-mirror.py`，secrets `XY_FTP_HOST/USER/PASS`）；网页 `news.js` 失败时直读 `api/remoshuang.xml` 再退 rss2json；App 2.9.41 直连 `api/remoshuang.xml` → 源站 feed → rss2json。**坑**：主机老 TLS 连不上 remoshuang HTTPS、直连 http 拿到 CDN 旧缓存、rss2json 按 IP 限额常 429、jsDelivr @分支 按 commit 缓存很久 purge 也不刷；主机只能读本地文件最稳。
 
 - v243 今日新闻 60s 全源过期（12-26）→ 官方 60s.viki.moe 被 Cloudflare 挡主机 IP（403 Just a moment），`api/news.php` 加 `$NEWS_HOSTS` 依次试 `60s.zellon.top`、`60s.okbaike.com`、官方（见 SITE 176；公共实例来自 docs.60s-api.viki.moe/7306811m0）。
+- App 2.9.42(83)：聊天室整页重做（AuroraBackground + 玻璃 rLg 顶栏卡 + 渐变气泡 XY_INK + 药丸输入条 + 药丸收起态；`ChatOverlay` 移到根级 Box，删 chatZoom）。
+- v244 今日新闻：10 分钟 TTL 过期**真的整套重拉**（旧 ensure 只刷 state.at 不清数据、10 分钟后再也不拉）+ 页内每 60s 自检、visibilitychange 回前台 ≥1 分钟重拉（见 SITE 177）。
+- App 2.9.43(84)：今日新闻同修（热榜头改整行卡片 + 16 源 FlowRow 全显、文案补热摸爽、60s 系源串行 + 超时 30s/45s、**base 固定 http://yihaozhan.bond** 不再用 lastBase、页内/ON_RESUME 自动重拉；见 APP 170）。

@@ -1730,3 +1730,10 @@
      · 探针做法：`api/_p3.php` 在主机逐个 curl 实例输出 `C= / ms= / L= / D=NEW|旧日期 / E= / B=`，用完 ftplib `delete`（本地也 rm）。
      · 线上验证：9 个 60s 接口全 200 miss；`p=60s` date 2027-01-02；puppeteer 打开 `#/news` → 要闻 em=`2027-01-02 · 星期六 · 丙午年十一月廿五`，默认 3 个热榜均为当天内容。
      · ⚠️ 上游数据内容本身旧：v2/v3/全部实例今天 date=2027-01-02 但 15 条都是「中秋假日期间…9 月底…」的旧稿（created 2027/01/02 05:30）——60s 自己的数据源问题，站点只照抄。另：官方说 /v2 2027-07-01 停用，之后迁 /v3。
+
+177. **站点 v244：今日新闻 10 分钟过期不重拉（卡片时间停住）+ 自动刷新**（2027-01-02）。
+     · 现象：小宝截图（**手机视口网页版**新闻页）百度热搜卡 `20:29:44 拉的`，20:38 还没变；点「刷新」才新。
+     · 根因：`news.js ensure()` 过期分支只做了 `state.at = Date.now()`，旧数据不清；后面 `if (!state.feed)` / `if (!state.hots[id] && !state.err[hk])` 全被「已经有了」挡住 → 不重拉；可 `state.at` 已刷新，于是永远不再拉。另外页面没有定时器/回前台刷新。
+     · 修（v244）：`ensure(force, maxAge)`：`expired = state.at>0 && Date.now()-state.at >= (maxAge||TTL)`；`redo = force || expired`；`redo` 时跳过「已有数据/上次失败」判断（`state.busy` 仍防重入）；旧数据留屏直到新的回来（pull 期间短暂「正在拉取…」可接受）。
+     · 自动刷新：bind 里 `staleTimer = setInterval(() => checkStale(TTL), 60*1000)`，leave 清掉；模块加载时绑一次 `visibilitychange`（visible → `checkStale(60*1000)`）。
+     · 验证：本地 mock（puppeteer 覆写 Date.now + 派发 visibilitychange）快进 11 分钟 → 热榜首条时间/内容换新、hits 各源 ×2、0 pageerror。`index.html ?v=244` ×7、`sw.js VERSION='v244'`。

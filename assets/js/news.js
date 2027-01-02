@@ -13,6 +13,8 @@
            稀土掘金 / V2EX / 哔哩哔哩
          - Horizon（thysrael.github.io/Horizon，MIT，v234）：AI 每日速递（直接拉 GitHub Pages
            的 Atom，CORS 全开，不走 api/news.php）
+         - 自动刷新（v244）：10 分钟 TTL 过期会真的整套重拉（旧数据留屏上直到新的回来）；
+           页面开着每分钟查一次，从后台切回前台放了 ≥1 分钟也重拉。
          - 热摸爽（remoshuang.com，v241）：跨平台热点事件 RSS（30 条），上游无 CORS 头。
            v242 起走自建镜像：GitHub Actions 每 10 分钟把 feed 经 FTP 传到主机 api/remoshuang.xml
            （tools/remoshuang-mirror.py），api/news.php?rm=all 读这份本地文件；
@@ -516,7 +518,12 @@ window.XYNews = (function () {
     return list;
   }
 
-  function ensure(force) {
+  /* v244：ensure(force, maxAge) —— 不给 maxAge 就按 10 分钟 TTL 算过期；
+     过期后**真的整套重拉**（旧数据先留在屏上，新的一回来再替换，不闪骨架屏）。
+     以前过期只把 state.at 刷成现在，feed/hots 还在 → 下面的条件全被「已经有了」挡住，
+     10 分钟自动过期形同虚设：卡片一直停在第一次拉的时刻（20:38 还写着 20:29:44 拉的）。 */
+  function ensure(force, maxAge) {
+    var fresh = maxAge || TTL;
     if (force) {
       stopVoice();                         /* 刷新重拉：正在念的旧内容先停掉 */
       state.feed = null; state.feedHz = null; state.hots = {};
@@ -525,18 +532,21 @@ window.XYNews = (function () {
         ['feed', 'hot'].forEach(function (k) { paintCard(k); });
       }
     }
-    if (state.at && Date.now() - state.at < TTL) return;
+    var expired = state.at > 0 && Date.now() - state.at >= fresh;
+    if (state.at && !expired) return;
+    var redo = force || expired;
     state.at = Date.now();
     paintStamp();
     var jobs = [];
-    if (!state.feed) jobs.push(['feed', '60s', '60s']);
+    if (!state.busy.feed && (redo || !state.feed)) jobs.push(['feed', '60s', '60s']);
     /* 选了 20 / 30 条：紧跟要闻之后补拉 Horizon 速递 */
-    if (needExtra() && !state.feedHz && !state.busy.feedHz && !state.err.feedHz) jobs.push(['feedHz']);
+    if (needExtra() && !state.busy.feedHz && (redo || (!state.feedHz && !state.err.feedHz))) jobs.push(['feedHz']);
     state.hotSel.forEach(function (id) {
       var s = SRC_MAP[id];
       if (!s) return;
       var hk = 'hot:' + id;
-      if (!state.hots[id] && !state.busy[hk] && !state.err[hk]) jobs.push(['hot', s.api, s.path, id, !!s.ws, !!s.hz, !!s.rm]);
+      if (state.busy[hk]) return;
+      if (redo || (!state.hots[id] && !state.err[hk])) jobs.push(['hot', s.api, s.path, id, !!s.ws, !!s.hz, !!s.rm]);
     });
     if (!jobs.length) return;
     var par = [];
@@ -1070,6 +1080,20 @@ window.XYNews = (function () {
     if (act === 'voice-dismiss') { voiceDismiss(); return; }
   }
 
+  /* ---------- v244：页面开着 / 从后台切回来自动刷新 ----------
+     每分钟看一眼有没有过 10 分钟；切回前台（visibilitychange）只要数据放了 ≥1 分钟就重拉。
+     这样手机把网页放后台再打开、或者一直停在新闻页，热榜时间也会自己往前走，不用手点「刷新」。 */
+  var staleTimer = 0;
+  function checkStale(maxAge) {
+    if (!rootEl) return;
+    ensure(false, maxAge || TTL);
+  }
+  if (typeof document !== 'undefined' && document.addEventListener) {
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible') checkStale(60 * 1000);
+    });
+  }
+
   function bind(app) {
     rootEl = app ? app.querySelector('.news-page') : null;
     if (!rootEl) return;
@@ -1082,11 +1106,14 @@ window.XYNews = (function () {
     paintStamp();
     voicePaint();
     ensure(false);
+    if (staleTimer) clearInterval(staleTimer);
+    staleTimer = setInterval(function () { checkStale(TTL); }, 60 * 1000);
   }
 
   function leave() {
     /* v232：离开新闻页**不停播** —— 声音继续，播报条挂在 body 上跟着去别的页面；
        想停用播报条上的「停止」，回来看点播报条上的「📰 新闻」。 */
+    if (staleTimer) { clearInterval(staleTimer); staleTimer = 0; }
     rootEl = null;
     voicePaint();
   }

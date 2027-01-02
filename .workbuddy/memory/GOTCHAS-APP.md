@@ -1124,3 +1124,22 @@
 - 2.9.41(82) 改动：直连兜底名单里 jsDelivr 地址换成站点镜像 `api/remoshuang.xml`（jsDelivr @分支 会缓存旧 commit，见 SITE 175）。
 - 模拟器 fmmusic 环境网络受限（出站被沙箱代理拦：`nc host 80` 回 502 X-WorkBuddy-Proxy-Src），App 联网功能在模拟器里测不出来，只验证了 UI 正常显示「热摸爽」胶囊。
 - APK 3,304,961 B（2.9.40 与 2.9.41 同尺寸），`api/app.apk` 已 publish-app；`gh release create v2.9.41`；双仓 push（`be118fd` 2.9.40、`97a0ccd` 2.9.41）。
+
+## 2.9.42(83)：聊天室整屏重做（2027-01-02）
+
+- 小宝：「app端点顶栏聊天室，弹出来的框的设计跟 app 的设计毫不相干，要重新设计一下」。
+- 旧版 `ChatOverlay` 是网页端右下角浮窗的翻版（#0B0F1A/#F7F9FF 实心、1dp 描边、26dp shadow、34dp 小键、缩放按钮），跟 App 的 `XyPal` 设计体系无关。
+- 新版：整屏一页（`AuroraBackground` + `windowInsetsPadding(statusBars / navigationBars ∪ ime)` + 点空白收键盘）、顶栏玻璃卡 rLg + 38dp 圆角 12 方键（跟 TopBar `TopAction` 同规格）、房间面板玻璃卡 rLg、自己气泡 `pal.grad()` + `XY_INK`（**别用白字**，浅青上对比度不够）、别人 `pal.glass`、输入条 46dp 圆角 99 玻璃 + 46dp 渐变发送圆键、收起态药丸 `pal.bgSoft.copy(.94f)` 同 BottomDock。`MainActivity`：`chatZoom` 删除，`ChatOverlay` 从 Scaffold 内容区移到根级 Box（在 `SearchOverlay` 之前），收起药丸加 `.navigationBarsPadding().padding(end=14,bottom=68)` 避让底栏。
+- 验证：`assembleRelease` 通过；模拟器 fmmusic 装包截图核对浅色（取名页/空态/房间面板/药丸/键盘弹出）。临时给 `ChatHub.loadName` 注入演示消息构建看过气泡后已还原（`/tmp/ChatHub.kt.orig`）。**模拟器出站被拦（MQTT 连不上，状态停在「断开了，正在重连」）且会被另一个实验（kidspoints 骑手跑单）抢前台**，联网与深色没法在这台模拟器上验。
+- 发布坑：`deploy-ftp.py --files api/app.apk` 与 `api/app.json.gz` 遇到主机 **550 The process cannot access the file because it is being used by another process**（重试 6 次仍失败）；失败期间 `curl api/app.apk` 返 500 错误页。要等锁释放后重传并核对 sha256（本地 `a5dbef79fdbf6276…`）。
+
+## 2.9.43(84)：今日新闻修问题（2027-01-02）
+
+- 触发：小宝截图「app端的这里好像有问题哦」——截图其实是**网页版手机视口**（App 无「点一下选源」文案）；但顺查 App 端也有一堆问题，一并修。
+- 热榜页头：原来塞在 `NewsSectionCard` 里，副标题被挤成「已选 3…」；16 个源是横向滚动只露 3 个半 → 改普通 `CardBox(padding 16/14)` + `FlowRow`（`@OptIn(ExperimentalLayoutApi::class)`）自动换行全显。
+- 文案补「热摸爽」：介绍行、来源行、页脚。
+- 60s 系源（要闻 + 非 ws/rm/horizon 热榜）原并发 3 个 → 缓存同时过期时集体 429 → 改 `loadFeedNow()/loadHotNow()`（suspend）+ LaunchedEffect 里 `delay(300)` 串行（对齐网页 queue60）；ws / rm / horizon 仍 `scope.launch` 并发。
+- 超时：`newsHttp = Http.client.newBuilder().readTimeout(30s).callTimeout(45s)`（主机冷缓存要逐个实例重试 60s 上游）；`catch (e: CancellationException) { throw e }` 别当失败吞。
+- **base 坑（最隐蔽）**：MainActivity 原来传 `(Repo.lastBase.ifBlank { data.site.url }).trimEnd('/')` —— 数据竞速谁赢就是谁，可能是 Pages 子目录（`https://mackxin.github.io/xingyu`，没有 api/news.php）→ 所有代理请求失败、直连 `60s.viki.moe` 被 CF 挡 → 整页「没拉到内容」，时好时坏。改 **固定 `base = "http://yihaozhan.bond"`**，失败再由 NewsRepo 退直连。
+- 自动刷新：`minFresh`（默认 NEWS_TTL）；`LifecycleEventObserver` ON_RESUME → `autoReloadIfStale(60_000)`；`LaunchedEffect(Unit){ while(true){ delay(60_000); autoReloadIfStale(NEWS_TTL) } }`；`reloadKey++` 触发 `LaunchedEffect(reloadKey)`，`expired = stamp>0 && now-stamp > minFresh`。
+- 模拟器验证：要闻 2027-01-02 · 丙午年十一月廿五（30 条）、百度热搜 `21:04:17 拉的`、点选热摸爽后 `21:04:26 拉的` + 真实条目。**模拟器另有 com.riderdesk.app、xyz.yihaozhan.kidspoints 会抢前台，操作前 force-stop 两个包**，启动后若落桌面再 `am start -n xyz.yihaozhan.app/.MainActivity`。
