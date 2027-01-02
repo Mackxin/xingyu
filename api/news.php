@@ -20,7 +20,12 @@ header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 header('Pragma: no-cache');
 header('X-Content-Type-Options: nosniff');
 
-define('NEWS_BASE', 'https://60s.viki.moe');
+define('NEWS_BASE', 'https://60s.viki.moe');   /* 只当缓存键前缀用（缓存文件名别随换源变） */
+/* v243：60s 官方实例 60s.viki.moe 的 Cloudflare 现在对主机 IP 弹 JS 挑战（403 Just a moment），
+   8 个热榜 + 每日要闻全部抓不到、只剩 stale 旧缓存（页面一直停在 12-26）。
+   改成按顺序试 60s 官方公共实例列表（docs.60s-api.viki.moe/7306811m0）里主机实测能通、数据当天的两个，
+   官方放最后兜底；哪个拿到合法 {code:200} JSON 就用哪个。 */
+$NEWS_HOSTS = array('https://60s.zellon.top', 'https://60s.okbaike.com', 'https://60s.viki.moe');
 define('WS_BASE', 'https://api.whatshot.top/api/v1/rss/');
 /* v239：Horizon 每日速递（thysrael.github.io/Horizon，MIT）。浏览器一般直连 GitHub Pages，
    连不上时才来问 ?hz=1 让主机代拉 —— 所以这里不缓存前端的直连路径，只给兜底用。 */
@@ -255,42 +260,55 @@ if ($isRm) {
     if (is_string($rmb)) $body = $rmb;
   }
 }
-/* v242：本地预览时没有镜像文件（api/remoshuang.xml 由线上 CI 写入），退一步直连源头；
-   线上主机连不上 HTTPS 源头，所以这条只对本机/能联网的环境有意义。 */
-$fetchUrl = ($isRm && $body === '') ? RM_FEED : $url;
+/* v243：要试的地址表 —— 60s 源按 $NEWS_HOSTS 依次试（主机被官方 CF 挡了，公共实例顶上）；
+   WhatsHot 只有 $url；热摸爽本地镜像文件缺了才退直连（只对本机预览有意义）。 */
+$fetchUrls = array();
+if ($isRm) {
+  if ($body === '') $fetchUrls[] = RM_FEED;
+} elseif ($isWs) {
+  $fetchUrls[] = $url;
+} else {
+  foreach ($NEWS_HOSTS as $nh) $fetchUrls[] = $nh . $NEWS_MAP[$p];
+}
 /* v232：上游 60s 按 IP 短时限流很凶（返回 429）—— 遇到 429 等 1.2 秒重试一次，
-   别让一个源偶发 429 就在页面上变成「没拉到」。 */
-for ($try = 0; $try < 2 && ($isRm ? $body === '' : true); $try++) {
-  $res = false;
-  $status = 0;
-  $err = '';
-  if (function_exists('curl_init')) {
-    $ch = curl_init($fetchUrl);
-    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-    curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
-    curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 5);
-    curl_setopt($ch, CURLOPT_TIMEOUT, 9);
-    curl_setopt($ch, CURLOPT_USERAGENT, $ua);
-    curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-    curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 0);
-    $res = curl_exec($ch);
-    $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    $err = curl_error($ch);
-    /* 不调 curl_close：PHP 8.5 起它已废弃且会打 Deprecated 噪声；
-       句柄在请求结束自动释放，PHP 5.2 上也一样。 */
-  } else {
-    $ctx = stream_context_create(array(
-      'http' => array('method' => 'GET', 'timeout' => 9, 'user_agent' => $ua, 'ignore_errors' => true),
-      'ssl'  => array('verify_peer' => false, 'verify_peer_name' => false)
-    ));
-    $res = @file_get_contents($fetchUrl, false, $ctx);
-    $status = is_string($res) && $res !== '' ? 200 : 0;
+   别让一个源偶发 429 就在页面上变成「没拉到」。v243：一个实例不行（403 挑战页 / 超时 / 429 重试后仍失败）
+   就换下一个；60s 源必须拿到合法 {code:200} JSON 才算数。 */
+foreach ($fetchUrls as $fetchUrl) {
+  if ($body !== '') break;
+  for ($try = 0; $try < 2; $try++) {
+    $res = false;
+    $status = 0;
+    $err = '';
+    if (function_exists('curl_init')) {
+      $ch = curl_init($fetchUrl);
+      curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+      curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
+      curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 5);
+      curl_setopt($ch, CURLOPT_TIMEOUT, 9);
+      curl_setopt($ch, CURLOPT_USERAGENT, $ua);
+      curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+      curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 0);
+      $res = curl_exec($ch);
+      $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+      $err = curl_error($ch);
+      /* 不调 curl_close：PHP 8.5 起它已废弃且会打 Deprecated 噪声；
+         句柄在请求结束自动释放，PHP 5.2 上也一样。 */
+    } else {
+      $ctx = stream_context_create(array(
+        'http' => array('method' => 'GET', 'timeout' => 9, 'user_agent' => $ua, 'ignore_errors' => true),
+        'ssl'  => array('verify_peer' => false, 'verify_peer_name' => false)
+      ));
+      $res = @file_get_contents($fetchUrl, false, $ctx);
+      $status = is_string($res) && $res !== '' ? 200 : 0;
+    }
+    $cand = ($status === 200 && is_string($res)) ? $res : '';
+    $jj = $cand !== '' ? @json_decode($cand, true) : null;
+    $limited = ($status === 429) || (is_array($jj) && isset($jj['code']) && (int)$jj['code'] === 429);
+    $ok = ($isWs || $isRm) ? ($cand !== '') : (is_array($jj) && isset($jj['code']) && (int)$jj['code'] === 200);
+    if ($ok) { $body = $cand; break; }
+    if ($limited && $try === 0) { usleep(1200000); continue; }
+    break;   /* 这个地址不行，换下一个 */
   }
-  $body = ($status === 200 && is_string($res)) ? $res : '';
-  $jj = $body !== '' ? @json_decode($body, true) : null;
-  $limited = ($status === 429) || (is_array($jj) && isset($jj['code']) && (int)$jj['code'] === 429);
-  if (!$limited) break;
-  if ($try === 0) { $body = ''; usleep(1200000); }
 }
 
 /* WhatsHot 直连失败（主机老 TLS）→ 退到 rss2json 再取一次。
