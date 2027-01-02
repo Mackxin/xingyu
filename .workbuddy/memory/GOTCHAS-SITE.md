@@ -1744,3 +1744,13 @@
      · 很可能 1/1 sync 中途被杀事故里被删（那次只补了 6 个关键文件、没做全站扫描）；v244 发布后我只 sha 对比了这次改过的文件 → 漏掉没改的 site-feed.js。
      · 修复：`deploy-ftp.py --files assets/js/site-feed.js`（1 次超时重试，45.7s），线上 sha256 = 本地 `85ddd2e6364e3bb3…`，HTTP 200 275135B；puppeteer 线上 `#/share` → 794 张卡、无「没载进来」、0 pageerror；全站 HTTP 存在性扫描 0 异常（web.config / api/stats.php 本来不是 200，排除）。
      · **铁律：发完必须 `python3 tools/verify-ftp.py` 全量核对（或 HTTP 全站存在性扫描），不能只校验这次改过的文件**——删文件会波及没改的文件。
+
+179. **后台 v2（分支 feat/admin-dashboard，未上线）：实装踩到的坑**（2027-01-02）。
+     · **CSS 必须在口令页也注入**：`render()` 原来 `if (!Store.isUnlocked()) return lockHtml();` 在最前，`ensureAdminCss()` 写后面 → 口令页没样式、前台顶栏还露着。改成先 `ensureAdminCss()` 再判断锁。
+     · 新样式用 `.adm` 前缀覆盖旧 `.admin-tab*`（旧规则在 ≤960px 会 `display:none` 图标/角标，必须在 `.adm .admin-tab__ico/__n` 显式写 display 才压得住）。
+     · `.track` 是首页精选横轨的全局类（display:grid + padding:4px + overflow-x:auto），概览进度条一开始也叫 `.track` → 高度 8px 被 4px 上下 padding 吃成 0，条看不见；改名 `.adm-ov__track` 解决。
+     · 收起侧栏 `.adm.is-collapsed .adm-brand div{display:none}` 会把 `.adm-brand__mark`（也是 div）一起藏掉 → 用 `.adm-brand > div:not(.adm-brand__mark)`。
+     · 前台聊天浮球 `#chatDock.chat-dock` 是 app.js 注入的 fixed 元素，后台路由要显式 `.chat-dock{display:none}`；`html[data-route="admin"]` 还藏了 header/footer/dock/bg/to-top/#palette/#keys。
+     · 顶栏主题按钮复用隐藏的 `#themeBtn.click()`（三态：浅→深→跟随系统，toast 是正常的）；后台样式只在进后台时由 admin.js 动态 `<link id="admCss">` 注入，index.html 不要重复引。
+     · 后台全屏靠 `html[data-route="admin"] .app{max-width:none;padding:0}` + body 背景色；离开 #/admin 后 data-route 变化自动恢复顶栏页脚（实测回 #/home 正常）。
+     · 仪表盘访问趋势：只读本机 `xingyu.visit.key` 拉 `/api/stats.php?days=30`，本地静态服务器没有 PHP → 显示「本地预览没有 PHP」空状态；线上才有真曲线。别的 async 数据（app-version/changelog）走相对路径 XHR，回包前先查 `#admDash` 是否还在 DOM 防止切页后乱写。

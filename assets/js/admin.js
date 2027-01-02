@@ -14,6 +14,8 @@
      （xingyu.draft.v1，只有后台读），要导出 site.json 并同步才上线 ——
      前台永远只读 site-data.js，不会再出现「本机一套、线上一套」。 */
   var TABS = [
+    { id: 'dash',     label: '首页',     icon: '🏠',
+      hint: '后台总览：站点数据、访问趋势、最近更新与快捷入口' },
     { id: 'sites',    label: '导航',     icon: '🗂', badge: 'adminTabSitesN',
       hint: '分类与站点。改完先存草稿，导出 site.json 再同步才上线' },
     { id: 'feed',     label: '分享',     icon: '📰', badge: 'adminTabFeedN',
@@ -46,16 +48,17 @@
 
   /* 按「内容 / 外观 / 系统」分组 —— 跟改东西时的想法走，不是按代码顺序 */
   var TAB_GROUPS = [
+    { name: '总览', ids: ['dash', 'visit'] },
     { name: '内容', ids: ['sites', 'feed', 'posts', 'dupes'] },
     { name: '外观', ids: ['home', 'ad', 'look', 'site', 'links'] },
-    { name: '系统', ids: ['space', 'backup', 'visit', 'security', 'guide'] }
+    { name: '系统', ids: ['backup', 'space', 'security', 'guide'] }
   ];
   function tabMeta(id) {
     for (var i = 0; i < TABS.length; i++) if (TABS[i].id === id) return TABS[i];
     return TABS[0];
   }
 
-  var tab = 'backup';
+  var tab = 'dash';
   var openCats = {};        // 展开的分类（按 id 记）
   var firstRun = true;
   var siteQuery = '';       // 站点数据搜索词
@@ -66,6 +69,10 @@
   var feedEditing = null;   // 正在编辑的分享：{ idx, isNew }
   var armed = null;         // 两步删除的“已待确认”状态
   var presetRenaming = '';  // 正在改名的配色预设 id（空 = 没在改名）
+  /* 后台 v2 仪表盘（分支 feat/admin-dashboard）：版本 / 更新记录的异步结果 */
+  var dashAppVer = null;    // api/app-version.json
+  var dashChangelog = null; // data/changelog.json
+  var dashLoading = { ver: false, cl: false };
 
   /* ---------- 小工具 ---------- */
   function esc(s) {
@@ -199,12 +206,55 @@
     });
   }
 
+  /* ======================= 后台 v2：外壳与仪表盘 ======================= */
+  var ICO = {
+    menu: '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 4.5h12M3 9h12M3 13.5h12"/></svg>',
+    search: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg>',
+    bell: '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5V8a5 5 0 0 1 10 0v4.5l1.3 1.4H2.7L4 12.5Z"/><path d="M7.4 15.6a1.4 1.4 0 0 0 3.2 0"/></svg>',
+    moon: '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 10.5A6.2 6.2 0 0 1 7.5 3 6.2 6.2 0 1 0 15 10.5Z"/></svg>',
+    refresh: '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 6.5A6 6 0 1 0 15 9"/><path d="M14.8 3.2v3.6h-3.6"/></svg>',
+    home: '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.8 8.2 9 3l6.2 5.2"/><path d="M4.6 7.6V15h8.8V7.6"/></svg>'
+  };
+  var HERO_ART = '<svg viewBox="0 0 420 170" preserveAspectRatio="xMaxYMid slice">' +
+    '<defs><linearGradient id="admHb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5aa0ff" stop-opacity=".55"/><stop offset="1" stop-color="#9d7bff" stop-opacity=".35"/></linearGradient>' +
+    '<linearGradient id="admHg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".9"/><stop offset="1" stop-color="#dbe9ff" stop-opacity=".55"/></linearGradient></defs>' +
+    '<circle cx="320" cy="80" r="78" fill="url(#admHb)" opacity=".5"/>' +
+    '<circle cx="330" cy="76" r="112" fill="none" stroke="#7fb0ff" stroke-opacity=".35" stroke-dasharray="3 7"/>' +
+    '<g><rect x="214" y="28" width="150" height="96" rx="14" fill="url(#admHg)" stroke="#cfe0ff"/>' +
+    '<rect x="228" y="42" width="46" height="6" rx="3" fill="#7aa6ee" opacity=".8"/><rect x="228" y="54" width="92" height="4" rx="2" fill="#b9ceef"/>' +
+    '<g fill="#4c86f5"><rect x="230" y="92" width="9" height="18" rx="3" opacity=".55"/><rect x="245" y="82" width="9" height="28" rx="3" opacity=".7"/><rect x="260" y="88" width="9" height="22" rx="3" opacity=".6"/><rect x="275" y="72" width="9" height="38" rx="3" opacity=".85"/><rect x="290" y="64" width="9" height="46" rx="3"/><rect x="305" y="78" width="9" height="32" rx="3" opacity=".75"/></g>' +
+    '<path d="M230 76 L252 68 L268 72 L286 58 L306 52 L326 58 L344 46" fill="none" stroke="#33c3ff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></g>' +
+    '<g opacity=".95"><rect x="120" y="78" width="104" height="58" rx="12" fill="#fff" fill-opacity=".78" stroke="#d5e3fd"/><circle cx="144" cy="98" r="9" fill="#8a63f4" opacity=".85"/><rect x="160" y="92" width="46" height="5" rx="2.5" fill="#9fb6dd"/><rect x="160" y="102" width="30" height="4" rx="2" fill="#c6d6f1"/><rect x="132" y="118" width="76" height="6" rx="3" fill="#d3e1f8"/><rect x="132" y="118" width="48" height="6" rx="3" fill="#4c86f5"/></g>' +
+    '<g opacity=".9"><rect x="90" y="24" width="70" height="40" rx="11" fill="#fff" fill-opacity=".66" stroke="#d5e3fd"/><circle cx="108" cy="44" r="7.5" fill="#22b573" opacity=".9"/><rect x="121" y="40" width="28" height="4" rx="2" fill="#a9bee2"/><rect x="121" y="48" width="18" height="3.5" rx="1.75" fill="#c9d9f3"/></g>' +
+    '<circle cx="182" cy="46" r="3" fill="#5aa0ff" opacity=".7"/><circle cx="372" cy="132" r="4" fill="#9d7bff" opacity=".6"/><circle cx="204" cy="140" r="2.5" fill="#33c3ff" opacity=".8"/></svg>';
+
+  /* 后台样式只在进后台时加载，不影响前台访客 */
+  function ensureAdminCss() {
+    if (document.getElementById('admCss')) return;
+    var v = '245';
+    try {
+      var sc = document.querySelector('script[src*="app.js?v="]');
+      var m = sc && /[?&]v=([\w.]+)/.exec(sc.getAttribute('src') || '');
+      if (m) v = m[1];
+    } catch (e) {}
+    var l = document.createElement('link');
+    l.id = 'admCss'; l.rel = 'stylesheet'; l.href = 'assets/css/admin-v2.css?v=' + v;
+    document.head.appendChild(l);
+  }
+  function sideCollapsed() {
+    try { return localStorage.getItem('xingyu.adm.side') === 'min'; } catch (e) { return false; }
+  }
+  function p2n(n) { return (n < 10 ? '0' : '') + n; }
+  function fmtN(n) { return String(n == null ? 0 : n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+  function pct1(a, total) { return total > 0 ? (Math.round(a / total * 1000) / 10).toFixed(1) + '%' : '0%'; }
+
   /* ======================= 渲染 ======================= */
   function render() {
+    ensureAdminCss();
     if (!Store.isUnlocked()) return lockHtml();
     bindExportDelegates();
     /* v142：面板名进地址栏了（#/admin/feed），刷新/后退都停在同一面板。
-       地址里没带就沿用内存里的 tab（第一次进来是「站点数据」）。 */
+       地址里没带就沿用内存里的 tab（第一次进来是仪表盘「首页」）。 */
     var fromHash = app().adminTab ? app().adminTab() : '';
     if (fromHash && tabMeta(fromHash).id === fromHash) tab = fromHash;
     if (firstRun) {
@@ -212,15 +262,331 @@
       var list = cats();
       if (list.length) openCats[list[0].id] = true;
     }
-    return '<div class="page page--admin">' +
-      '<div class="admin-shell">' +
+    var meta = tabMeta(tab);
+    var isDash = tab === 'dash';
+    return '<div class="adm' + (sideCollapsed() ? ' is-collapsed' : '') + '">' +
         sideHtml() +
-        '<div class="admin-main">' +
-          '<div class="page-head page-head--admin" id="adminHead">' + headHtml() + '</div>' +
-          '<div class="admin-body" id="adminBody">' + panelHtml() + '</div>' +
+        '<div class="adm-main">' +
+          topbarHtml(meta) +
+          '<div class="adm-page">' +
+            '<div class="adm-head" id="adminHead"' + (isDash ? ' style="display:none"' : '') + '>' + (isDash ? '' : headHtml()) + '</div>' +
+            '<div class="adm-body" id="adminBody">' + panelHtml() + '</div>' +
+          '</div>' +
         '</div>' +
-      '</div>' +
       '</div>';
+  }
+
+  /* 顶栏：面包屑 + 面板搜索 + 主题/刷新/回前台 */
+  function topbarHtml(meta) {
+    return '<header class="adm-top">' +
+      '<button class="adm-hamb" id="admMenu" type="button" title="收起 / 展开侧栏" aria-label="收起或展开侧栏">' + ICO.menu + '</button>' +
+      '<div class="adm-crumb">管理台&nbsp;/&nbsp;<b id="crumbNow">' + esc(meta.label) + '</b></div>' +
+      '<label class="adm-search">' + ICO.search +
+        '<input id="admSearch" type="search" placeholder="搜索面板…（回车直达）" autocomplete="off" aria-label="搜索后台面板" />' +
+      '</label>' +
+      '<div class="adm-topacts">' +
+        '<button class="adm-iconbtn" type="button" data-goto-tab="dash" title="总览与公告" aria-label="总览与公告">' + ICO.bell + '<span class="dot"></span></button>' +
+        '<button class="adm-iconbtn" id="admTheme" type="button" title="切换主题" aria-label="切换主题">' + ICO.moon + '</button>' +
+        '<button class="adm-iconbtn" id="admRefresh" type="button" title="刷新后台" aria-label="刷新后台">' + ICO.refresh + '</button>' +
+        '<a class="adm-iconbtn" href="#/home" title="回前台" aria-label="回前台">' + ICO.home + '</a>' +
+        '<div class="adm-who"><span class="av">管</span><div><b>管理员</b><span>壹号栈</span></div></div>' +
+      '</div>' +
+    '</header>';
+  }
+
+  /* 最近动态：草稿 / 上次发布 / 脚本版本 / App 版本（版本异步到了会重绘这一段） */
+  function recentHtml(draft, hist, builtAt) {
+    draft = draft || Store.draftInfo();
+    hist = hist || pubHistGet();
+    if (builtAt == null) builtAt = (window.SITE_DATA && window.SITE_DATA.builtAt) || '—';
+    var out = '';
+    out += '<li data-goto-tab="backup"><span class="box o">📝</span><span class="tx">' +
+      (draft.any ? ('草稿里有改动：' + esc(draft.text)) : '草稿待发布：0 条') +
+      '<small>' + (draft.any ? '还没发布到线上，点这里去发布' : '后台改动要导出同步才上线') + '</small></span><span class="go">›</span></li>';
+    if (hist.length) {
+      var r0 = hist[0], c0 = r0.counts || {};
+      out += '<li data-goto-tab="backup"><span class="box b">🚀</span><span class="tx">上次发布：' + esc(pubHistWhen(r0.t)) +
+        '<small>链接 ' + (c0.links || 0) + ' · 分享 ' + (c0.feed || 0) + ' · 文章 ' + (c0.posts || 0) +
+        (r0.warn ? ' · ' + r0.warn + ' 处待补' : '') + '</small></span><span class="go">›</span></li>';
+    }
+    out += '<li data-goto-tab="backup"><span class="box b">🧩</span><span class="tx">站点脚本 ' + esc(cacheVer()) +
+      '<small>内容烘焙 ' + esc(builtAt) + '</small></span><span class="go">›</span></li>';
+    if (dashAppVer) {
+      out += '<li data-goto-tab="backup"><span class="box v">📱</span><span class="tx">App ' + esc(dashAppVer.versionName) +
+        '（versionCode ' + esc(String(dashAppVer.versionCode)) + '）<small>' +
+        esc(dashAppVer.updated || '') + ' 发布' + (dashAppVer.size ? ' · ' + Math.round(dashAppVer.size / 1024) + ' KB' : '') +
+        '</small></span><span class="go">›</span></li>';
+    }
+    return out;
+  }
+
+  /* 仪表盘：问候 + KPI + 访问趋势 / 内容构成 / 系统公告 + 最近动态 / 快捷入口 / 内容概览 */
+  function dashHtml() {
+    var d = counts();
+    var feedN = Store.feedAll().length;
+    var postN = Store.postsAll().length;
+    var linkN = Store.allLinks().length;
+    var total = d.links + feedN + postN;
+    var now = new Date();
+    var hour = now.getHours();
+    var greet = hour < 5 ? '夜深了' : hour < 11 ? '早上好' : hour < 13 ? '中午好' : hour < 18 ? '下午好' : '晚上好';
+    var wd = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'][now.getDay()];
+    var dateLine = now.getFullYear() + '-' + p2n(now.getMonth() + 1) + '-' + p2n(now.getDate()) + ' · ' + wd;
+    var draft = Store.draftInfo();
+    var hist = pubHistGet();
+    var builtAt = (window.SITE_DATA && window.SITE_DATA.builtAt) || '—';
+
+    var appVal = dashAppVer ? esc(dashAppVer.versionName) : '…';
+    var appSub = dashAppVer
+      ? ('code ' + esc(String(dashAppVer.versionCode)) + (dashAppVer.updated ? ' · ' + esc(String(dashAppVer.updated).slice(5)) + ' 发布' : ''))
+      : '正在读取版本信息…';
+
+    /* 环形：内容构成（真实数字） */
+    var C = 2 * Math.PI * 52;
+    var segs = [
+      { n: d.links, c: '#3f7cf6' }, { n: feedN, c: '#22b573' }, { n: postN, c: '#f59a1e' }
+    ];
+    var off = 0, arcs = '';
+    segs.forEach(function (sg) {
+      if (!total || !sg.n) return;
+      var len = sg.n / total * C;
+      arcs += '<circle cx="66" cy="66" r="52" fill="none" stroke="' + sg.c + '" stroke-width="16" stroke-dasharray="' +
+        len.toFixed(2) + ' ' + (C - len).toFixed(2) + '" stroke-dashoffset="' + (-off).toFixed(2) +
+        '" transform="rotate(-90 66 66)"/>';
+      off += len;
+    });
+
+    /* 内容概览：进度条按真实比例 */
+    function barW(v, base) { return Math.min(100, Math.max(3, Math.round(v / Math.max(1, base) * 100))) + '%'; }
+    var ovRows =
+      '<li><span>导航站点</span><span class="adm-ov__track"><i style="width:100%;background:linear-gradient(90deg,#4b8bff,#2b63f0)"></i></span><b>' + fmtN(d.links) + '</b></li>' +
+      '<li><span>分享条目</span><span class="adm-ov__track"><i style="width:' + barW(feedN, d.links) + ';background:linear-gradient(90deg,#34d399,#16a570)"></i></span><b>' + fmtN(feedN) + '</b></li>' +
+      '<li><span>文章</span><span class="adm-ov__track"><i style="width:' + barW(postN, d.links) + ';background:linear-gradient(90deg,#a78bfa,#7c4df0)"></i></span><b>' + fmtN(postN) + '</b></li>' +
+      '<li><span>分类</span><span class="adm-ov__track"><i style="width:' + barW(d.cats, d.links) + ';background:linear-gradient(90deg,#38bdf8,#0ea5e9)"></i></span><b>' + fmtN(d.cats) + '</b></li>' +
+      '<li><span>自定义链接</span><span class="adm-ov__track"><i style="width:' + barW(linkN, MAX) + ';background:linear-gradient(90deg,#fb7185,#e5486a)"></i></span><b>' + linkN + '/' + MAX + '</b></li>' +
+      '<li><span>App 版本</span><span class="adm-ov__track"><i id="dashOvAppBar" style="width:' + (dashAppVer ? Math.min(100, Math.max(6, dashAppVer.versionCode || 0)) : 0) + '%;background:linear-gradient(90deg,#fbb73c,#f28a12)"></i></span><b id="dashOvApp">' + appVal + '</b></li>';
+
+    /* 最近动态（全真实）：草稿 / 上次发布 / 脚本版本 / App 版本 */
+    var recent = recentHtml(draft, hist, builtAt);
+
+    /* 快捷入口 */
+    var quicks = [
+      ['backup', '🚀', 'b', '发布上线'], ['sites', '🗂', 'c', '导航管理'], ['feed', '📰', 'g', '分享管理'],
+      ['posts', '✍️', 'v', '文章'], ['visit', '📈', 'o', '访问统计'], ['look', '🎨', 'r', '主题'],
+      ['home', '🏡', 'b', '首页内容'], ['space', '🗄', 'c', '数据备份'], ['guide', '📖', 'g', '手册']
+    ].map(function (q) {
+      return '<a class="adm-q" href="#/admin/' + q[0] + '" data-goto-tab="' + q[0] + '"><span class="qi ' + q[2] + '">' + q[1] + '</span><span>' + esc(q[3]) + '</span></a>';
+    }).join('');
+
+    return '<div class="adm-dash" id="admDash">' +
+      /* 问候 */
+      '<section class="adm-hero">' +
+        '<div><h1>' + greet + '，管理员 👋</h1>' +
+        '<p>欢迎使用壹号栈管理后台，管理站点内容、外观与数据。</p>' +
+        '<span class="date">' + dateLine + '</span></div>' +
+        '<div class="adm-hero-art" aria-hidden="true">' + HERO_ART + '</div>' +
+      '</section>' +
+      /* KPI */
+      '<section class="adm-kpis">' +
+        '<div class="adm-kpi"><div class="adm-kpi__ic b">🗂</div><div><small>站点总数</small><b>' + fmtN(d.links) + '</b><span class="delta">' + fmtN(d.cats) + ' 个分类</span></div></div>' +
+        '<div class="adm-kpi"><div class="adm-kpi__ic g">📰</div><div><small>分享条目</small><b>' + fmtN(feedN) + '</b><span class="delta">时间线按日期排</span></div></div>' +
+        '<div class="adm-kpi"><div class="adm-kpi__ic v">✍️</div><div><small>文章</small><b>' + fmtN(postN) + '</b><span class="delta">Markdown 正文 · 实时预览</span></div></div>' +
+        '<div class="adm-kpi"><div class="adm-kpi__ic o">📱</div><div><small>App 最新版</small><b id="dashAppVer">' + appVal + '</b><span class="delta" id="dashAppVerSub">' + appSub + '</span></div></div>' +
+      '</section>' +
+      /* 趋势 + 构成 + 公告 */
+      '<section class="adm-row adm-row--a">' +
+        '<div class="adm-card adm-trend">' +
+          '<h3><span class="bar"></span>访问趋势<span class="more" id="admTrendMore">近 30 天</span></h3>' +
+          '<div id="admTrendBody"><p class="adm-trend__sub" style="padding:24px 0;text-align:center">正在读取访问统计…</p></div>' +
+        '</div>' +
+        '<div class="adm-card">' +
+          '<h3><span class="bar"></span>内容构成</h3>' +
+          '<div class="adm-donut">' +
+            '<svg viewBox="0 0 132 132" aria-hidden="true">' +
+              '<circle cx="66" cy="66" r="52" fill="none" style="stroke:var(--adm-line)" stroke-width="16"/>' + arcs +
+              '<text x="66" y="62" text-anchor="middle" font-size="21" font-weight="700" style="fill:var(--adm-ink)">' + fmtN(total) + '</text>' +
+              '<text x="66" y="78" text-anchor="middle" font-size="10.5" style="fill:var(--adm-mute)">内容总数</text>' +
+            '</svg>' +
+            '<ul>' +
+              '<li><i style="background:#3f7cf6"></i>导航站点<b>' + pct1(d.links, total) + '</b></li>' +
+              '<li><i style="background:#22b573"></i>分享条目<b>' + pct1(feedN, total) + '</b></li>' +
+              '<li><i style="background:#f59a1e"></i>文章<b>' + pct1(postN, total) + '</b></li>' +
+              '<li><i style="background:#cfdcf2"></i>合计<b>' + fmtN(total) + ' 条</b></li>' +
+            '</ul>' +
+          '</div>' +
+        '</div>' +
+        '<div class="adm-card adm-notice">' +
+          '<h3><span class="bar"></span>系统公告<span class="more" data-goto-tab="guide">手册 ›</span></h3>' +
+          '<ul class="adm-list" id="admNotices"><li><span class="tx">正在读取更新记录…</span></li></ul>' +
+        '</div>' +
+      '</section>' +
+      /* 最近动态 + 快捷入口 + 概览 */
+      '<section class="adm-row adm-row--b">' +
+        '<div class="adm-card adm-todo">' +
+          '<h3><span class="bar"></span>最近动态<span class="more" data-goto-tab="backup">发布记录 ›</span></h3>' +
+          '<ul class="adm-list" id="admRecent">' + recent + '</ul>' +
+        '</div>' +
+        '<div class="adm-card adm-quick">' +
+          '<h3><span class="bar"></span>快捷入口</h3>' +
+          '<div class="grid">' + quicks + '</div>' +
+        '</div>' +
+        '<div class="adm-card adm-ov">' +
+          '<h3><span class="bar"></span>内容概览</h3>' +
+          '<ul>' + ovRows + '</ul>' +
+        '</div>' +
+      '</section>' +
+      '<div class="adm-foot">' +
+        '<span>后台仪表盘 · 数字取自本机站点数据与线上版本文件，访问趋势需解锁访问统计</span>' +
+        '<span>内容烘焙 <code>' + esc(builtAt) + '</code> · 脚本 <code>' + esc(cacheVer()) + '</code></span>' +
+      '</div>' +
+    '</div>';
+  }
+
+  /* ---------- 仪表盘异步数据 ---------- */
+  function getJsonTry(url, cb) {
+    try {
+      var x = new XMLHttpRequest();
+      x.open('GET', url + (url.indexOf('?') > -1 ? '&' : '?') + 't=' + Date.now(), true);
+      x.timeout = 12000;
+      x.onreadystatechange = function () {
+        if (x.readyState !== 4) return;
+        if (x.status === 200) {
+          try { cb(null, JSON.parse(x.responseText)); return; } catch (e) {}
+        }
+        cb(new Error('HTTP ' + (x.status || 'timeout')), null);
+      };
+      x.send();
+    } catch (e) { cb(e, null); }
+  }
+  function paintDashVer(root) {
+    var v = dashAppVer;
+    var side = root.querySelector('#admAppVer');
+    if (side) side.textContent = v ? (v.versionName + '(' + v.versionCode + ')') : '—';
+    var k = root.querySelector('#dashAppVer');
+    if (k) k.textContent = v ? v.versionName : '—';
+    var ks = root.querySelector('#dashAppVerSub');
+    if (ks) ks.textContent = v ? ('code ' + v.versionCode + (v.updated ? ' · ' + String(v.updated).slice(5) + ' 发布' : '')) : '没读到版本信息';
+    var ov = root.querySelector('#dashOvApp');
+    if (ov) ov.textContent = v ? v.versionName : '—';
+    var ovBar = root.querySelector('#dashOvAppBar');
+    if (ovBar) ovBar.style.width = v ? Math.min(100, Math.max(6, v.versionCode || 0)) + '%' : '0%';
+    var rec = root.querySelector('#admRecent');
+    if (rec) rec.innerHTML = recentHtml();
+  }
+  function paintDashNotices(root) {
+    var el = root.querySelector('#admNotices');
+    if (!el || !dashChangelog) return;
+    var rows = dashChangelog.slice(0, 5).map(function (c) {
+      var first = (c.items && c.items[0]) || '';
+      return '<li><span class="tag">' + esc(c.version || '') + '</span><span class="tx" title="' + esc(first) + '">' + esc(first) + '</span><em>' + esc(String(c.date || '').slice(5)) + '</em></li>';
+    }).join('');
+    el.innerHTML = rows || '<li><span class="tx">还没有更新记录</span></li>';
+  }
+  function loadDashAsync(root) {
+    if (!dashAppVer && !dashLoading.ver) {
+      dashLoading.ver = true;
+      getJsonTry('api/app-version.json', function (err, j) {
+        dashLoading.ver = false;
+        if (!err && j && j.versionName) dashAppVer = j;
+        if (root.querySelector('#admDash') || root.querySelector('#admAppVer')) paintDashVer(root);
+      });
+    }
+    if (!dashChangelog && !dashLoading.cl) {
+      dashLoading.cl = true;
+      getJsonTry('data/changelog.json', function (err, arr) {
+        dashLoading.cl = false;
+        if (!err && Array.isArray(arr)) { dashChangelog = arr; paintDashNotices(root); return; }
+        var el = root.querySelector('#admNotices');
+        if (el) el.innerHTML = '<li><span class="tx">没读到更新记录</span></li>';
+      });
+    }
+  }
+  function drawDashTrend(root, j) {
+    var body = root.querySelector('#admTrendBody');
+    if (!body) return;
+    var days = (j && j.days) || [];
+    var tot = (j && j.totals) || {};
+    if (!days.length) {
+      body.innerHTML = '<div class="adm-trend__empty"><b>还没有访问记录</b><span>访客打开页面后，这里会按天画出趋势。</span></div>';
+      return;
+    }
+    var maxPv = 1;
+    days.forEach(function (d) { if ((d.pv || 0) > maxPv) maxPv = d.pv; });
+    var step = Math.pow(10, Math.floor(Math.log(maxPv) / Math.LN10));
+    var top = Math.ceil(maxPv / step) * step;
+    if (top <= maxPv) top += step;
+    var W = 560, H = 200, L = 36, R = 12, T = 16, B = 28;
+    var pw = W - L - R, ph = H - T - B, n = days.length;
+    function px(i) { return L + (n === 1 ? pw / 2 : i / (n - 1) * pw); }
+    function py(v) { return T + ph - (v / top) * ph; }
+    var line = '';
+    days.forEach(function (d, i) { line += (i ? ' L' : 'M') + px(i).toFixed(1) + ' ' + py(d.pv || 0).toFixed(1); });
+    var area = line + ' L' + px(n - 1).toFixed(1) + ' ' + (T + ph) + ' L' + px(0).toFixed(1) + ' ' + (T + ph) + ' Z';
+    var grid = '';
+    for (var g = 0; g <= 3; g++) {
+      var gy = T + ph - g / 3 * ph;
+      grid += '<line x1="' + L + '" y1="' + gy.toFixed(1) + '" x2="' + (W - R) + '" y2="' + gy.toFixed(1) + '" style="stroke:var(--adm-line)" stroke-width="1"/>' +
+        '<text x="' + (L - 6) + '" y="' + (gy + 3.5).toFixed(1) + '" font-size="10" text-anchor="end" style="fill:var(--adm-mute)">' + Math.round(top * g / 3) + '</text>';
+    }
+    var xl = '';
+    [0, Math.floor(n / 2), n - 1].forEach(function (i) {
+      if (i < 0 || i >= n) return;
+      var anchor = i === 0 ? 'start' : (i === n - 1 ? 'end' : 'middle');
+      xl += '<text x="' + px(i).toFixed(1) + '" y="' + (H - 8) + '" font-size="10" text-anchor="' + anchor + '" style="fill:var(--adm-mute)">' + esc(String(days[i].d || '').slice(5)) + '</text>';
+    });
+    var last = days[n - 1];
+    body.innerHTML =
+      '<div class="adm-trend__big">' + fmtN(tot.pv || 0) + ' <span style="font-size:12px;font-weight:400;color:var(--adm-mute)">次打开 · 近 30 天</span></div>' +
+      '<div class="adm-trend__sub">访客 ' + fmtN(tot.uv || 0) + ' 人 · 最近一天（' + esc(String(last.d || '').slice(5)) + '）' + fmtN(last.pv || 0) + ' 次</div>' +
+      '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" aria-hidden="true">' +
+        '<defs><linearGradient id="admTrendFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3f7cf6" stop-opacity=".26"/><stop offset="1" stop-color="#3f7cf6" stop-opacity="0"/></linearGradient></defs>' +
+        grid +
+        '<path d="' + area + '" fill="url(#admTrendFill)"/>' +
+        '<path d="' + line + '" fill="none" stroke="#3f7cf6" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>' + xl +
+      '</svg>';
+  }
+  function loadDashTrend(root) {
+    var body = root.querySelector('#admTrendBody');
+    if (!body) return;
+    var k = visitKey();
+    if (!k) {
+      body.innerHTML = '<div class="adm-trend__empty"><b>访问统计还没解锁</b>' +
+        '<span>给「访问统计」填上访问密码后，这里会自动画出近 30 天的打开次数。</span><br>' +
+        '<button type="button" class="adm-linkbtn" data-goto-tab="visit">去访问统计解锁</button></div>';
+      return;
+    }
+    body.innerHTML = '<p class="adm-trend__sub" style="padding:24px 0;text-align:center">正在读取访问统计…</p>';
+    try {
+      var x = new XMLHttpRequest();
+      x.open('GET', '/api/stats.php?days=30&t=' + Date.now(), true);
+      x.setRequestHeader('X-Visit-Key', k);
+      x.timeout = 15000;
+      x.onreadystatechange = function () {
+        if (x.readyState !== 4) return;
+        var b = root.querySelector('#admTrendBody');
+        if (!b) return;
+        if (x.status === 200) {
+          try { drawDashTrend(root, JSON.parse(x.responseText)); return; } catch (e) {}
+        }
+        var msg = x.status === 403 ? '访问密码不对（不是后台口令）' :
+          x.status === 503 ? '服务器还没配置访问密码文件' :
+          (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? '本地预览没有 PHP，访问统计要在线上看' : '没拿到数据（HTTP ' + (x.status || '超时') + '）');
+        b.innerHTML = '<div class="adm-trend__empty"><b>访问趋势暂时读不到</b><span>' + esc(msg) + '</span><br>' +
+          '<button type="button" class="adm-linkbtn" data-goto-tab="visit">去访问统计</button></div>';
+      };
+      x.send();
+    } catch (e) {
+      body.innerHTML = '<div class="adm-trend__empty"><b>访问趋势暂时读不到</b></div>';
+    }
+  }
+  function bindDash(root) {
+    if (!root.querySelector('#admDash')) return;
+    loadDashAsync(root);
+    loadDashTrend(root);
+  }
+  function reloadDashCaches() {
+    dashAppVer = null; dashChangelog = null;
+    dashLoading = { ver: false, cl: false };
   }
 
   /* 面板标题跟着当前面板变 —— 切面板时只换这一块，不整页重绘 */
@@ -294,25 +660,31 @@
       '<p class="admin-head__note">' + note + '</p>' + stale + drift + bar;
   }
 
-  /* 左侧导航栏（v142：按「内容 / 外观 / 系统」分组，10 项一排到底太长了） */
+  /* 左侧导航栏（后台 v2：深蓝侧栏，按「总览 / 内容 / 外观 / 系统」分组） */
   function sideHtml() {
     var byId = {};
     TABS.forEach(function (t) { byId[t.id] = t; });
-    return '<aside class="admin-side">' +
-      '<div class="admin-side__title"><b>管理台</b><em>Admin</em></div>' +
-      '<nav class="admin-nav" role="tablist">' +
+    var builtAt = (window.SITE_DATA && window.SITE_DATA.builtAt) || '—';
+    var appTxt = dashAppVer ? (dashAppVer.versionName + '(' + dashAppVer.versionCode + ')') : '…';
+    return '<aside class="adm-side">' +
+      '<div class="adm-brand">' +
+        '<div class="adm-brand__mark">栈</div>' +
+        '<div><b>壹号栈</b><span>管理平台</span></div>' +
+      '</div>' +
+      '<nav class="adm-nav" id="admNav" role="tablist">' +
         TAB_GROUPS.map(function (g) {
-          return '<div class="admin-nav__group">' +
-            '<span class="admin-nav__gtitle">' + esc(g.name) + '</span>' +
+          return '<div class="adm-navgrp">' +
+            '<span class="adm-navgrp__t">' + esc(g.name) + '</span>' +
             g.ids.map(function (id) {
               var t = byId[id];
               if (!t) return '';
               var badge = t.badge
-                ? '<span class="admin-tab__n" id="' + t.badge + '">' + badgeText(t.badge) + '</span>'
+                ? '<span class="admin-tab__n" id="' + t.badge + '">' + esc(badgeText(t.badge)) + '</span>'
                 : '';
               return '<button class="admin-tab' + (t.id === tab ? ' is-active' : '') + '" type="button" role="tab"' +
                 ' aria-selected="' + (t.id === tab ? 'true' : 'false') + '"' +
-                ' data-tab="' + t.id + '" title="' + esc(t.label) + '">' +
+                ' data-tab="' + t.id + '" data-name="' + esc(t.label) + '"' +
+                ' title="' + esc(t.label + (t.hint ? ' · ' + t.hint : '')) + '">' +
                 '<span class="admin-tab__ico" aria-hidden="true">' + t.icon + '</span>' +
                 '<span class="admin-tab__label">' + esc(t.label) + '</span>' + badge +
                 '</button>';
@@ -320,8 +692,17 @@
             '</div>';
         }).join('') +
       '</nav>' +
-      '<div class="admin-side__foot">' +
-        '<button class="admin-lockbtn" type="button" id="adminLock">退出登录</button>' +
+      '<div class="adm-sidefoot">' +
+        '<div class="adm-sidecard">' +
+          '<b>站点运行良好</b>' +
+          '<p>站点 ' + esc(cacheVer()) + ' · App <span id="admAppVer">' + esc(appTxt) + '</span><br>内容更新 ' + esc(builtAt) + '</p>' +
+          '<div class="bars"><i style="height:40%"></i><i style="height:66%"></i><i style="height:50%"></i>' +
+            '<i style="height:82%"></i><i style="height:62%"></i><i style="height:92%"></i><i style="height:74%"></i></div>' +
+        '</div>' +
+        '<div class="adm-sidelinks">' +
+          '<a class="adm-sidelink" href="#/home">← 回前台</a>' +
+          '<button class="adm-sidelink" type="button" id="adminLock">退出登录</button>' +
+        '</div>' +
       '</div>' +
       '</aside>';
   }
@@ -350,7 +731,7 @@
   }
 
   function lockHtml() {
-    return '<div class="page page--admin">' +
+    return '<div class="adm-lockwrap">' +
       '<div class="admin-lock">' +
         '<span class="admin-lock__icon">🔒</span>' +
         '<h1>后台管理</h1>' +
@@ -371,6 +752,7 @@
   }
 
   function panelHtml() {
+    if (tab === 'dash') return dashHtml();
     if (tab === 'home') return homePanel();
     if (tab === 'ad') return adPanel();
     if (tab === 'look') return lookPanel();
@@ -6119,15 +6501,74 @@
   }
 
   /* ======================= 绑定 ======================= */
+  /* 仪表盘 / 顶栏里带 data-goto-tab 的入口：统一转成点侧栏对应面板 */
+  function bindAdminDelegates(root) {
+    if (root.__admDelegated) return;
+    root.__admDelegated = true;
+    root.addEventListener('click', function (e) {
+      var g = e.target && e.target.closest ? e.target.closest('[data-goto-tab]') : null;
+      if (!g || !root.contains(g)) return;
+      e.preventDefault();
+      var id = g.getAttribute('data-goto-tab');
+      if (!id || id === tab) return;
+      var tb = root.querySelector('.admin-tab[data-tab="' + id + '"]');
+      if (tb) tb.click();
+    });
+  }
+
   function bind(root) {
     bindDragOnce();
     if (!Store.isUnlocked()) return bindLock(root);
+    bindAdminDelegates(root);
     var lockBtn = root.querySelector('#adminLock');
     if (lockBtn) lockBtn.addEventListener('click', function () {
       Store.lock();
       toast('已退出后台');
       if (app().rerender) app().rerender();
     });
+    /* 后台 v2 顶栏：收起侧栏 / 面板搜索 / 主题 / 刷新 */
+    var menuBtn = root.querySelector('#admMenu');
+    if (menuBtn) menuBtn.addEventListener('click', function () {
+      var shell = root.querySelector('.adm');
+      if (!shell) return;
+      var min = shell.classList.toggle('is-collapsed');
+      try { localStorage.setItem('xingyu.adm.side', min ? 'min' : ''); } catch (e) {}
+    });
+    var admTheme = root.querySelector('#admTheme');
+    if (admTheme) admTheme.addEventListener('click', function () {
+      var b = document.getElementById('themeBtn');   /* 复用前台那颗主题切换按钮（浅/深/跟随系统） */
+      if (b) b.click();
+    });
+    var admRefresh = root.querySelector('#admRefresh');
+    if (admRefresh) admRefresh.addEventListener('click', function () {
+      reloadDashCaches();
+      if (app().rerender) app().rerender();
+      toast('已刷新');
+    });
+    var admSearch = root.querySelector('#admSearch');
+    if (admSearch) {
+      var applyAdmFilter = function () {
+        var v = admSearch.value.trim().toLowerCase();
+        root.querySelectorAll('.adm-navgrp').forEach(function (g) {
+          var any = false;
+          g.querySelectorAll('.admin-tab').forEach(function (b) {
+            var txt = ((b.getAttribute('data-name') || '') + ' ' + (b.getAttribute('title') || '')).toLowerCase();
+            var ok = !v || txt.indexOf(v) > -1;
+            b.classList.toggle('is-filtered', !ok);
+            if (ok) any = true;
+          });
+          g.style.display = any ? '' : 'none';
+        });
+      };
+      admSearch.addEventListener('input', applyAdmFilter);
+      admSearch.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') { admSearch.value = ''; applyAdmFilter(); admSearch.blur(); return; }
+        if (e.key !== 'Enter' || !admSearch.value.trim()) return;
+        e.preventDefault();
+        var first = root.querySelector('.admin-tab:not(.is-filtered)');
+        if (first) first.click();
+      });
+    }
     root.querySelectorAll('.admin-tab').forEach(function (b) {
       b.addEventListener('click', function () {
         var next = b.getAttribute('data-tab');
@@ -6151,6 +6592,12 @@
              点的是当前那一格就别往历史里再塞一条一样的。 */
           if (next !== prev && app().setAdminTab) app().setAdminTab(tab);
           refreshBody(root);
+          /* 顶栏搜索只是过滤侧栏；切完面板把过滤清掉，别让别的菜单一直藏着 */
+          var si = root.querySelector('#admSearch');
+          if (si && si.value) {
+            si.value = '';
+            try { si.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) {}
+          }
         });
       });
     });
@@ -6194,13 +6641,17 @@
     var body = root.querySelector('#adminBody');
     if (!body) return;
     body.innerHTML = panelHtml();
-    /* 标题区跟着当前面板走（切面板时只换这一块，不整页重绘） */
+    /* 标题区跟着当前面板走（切面板时只换这一块，不整页重绘）；仪表盘不要标题卡 */
     var head = root.querySelector('#adminHead');
     if (head) {
-      head.innerHTML = headHtml();
+      var hh = tab === 'dash' ? '' : headHtml();
+      head.innerHTML = hh;
+      head.style.display = hh ? '' : 'none';
       /* 图一样的差异不算差异，渲染完再跑一遍像素比对 */
-      pruneDriftImages(head);
+      if (hh) pruneDriftImages(head);
     }
+    var crumb = root.querySelector('#crumbNow');
+    if (crumb) crumb.textContent = tabMeta(tab).label;
     bindBody(root);
     syncSide(root);
     /* 新渲染出来的编辑器拍一张「干净快照」，之后靠它判断有没有改动 */
@@ -6252,6 +6703,7 @@
     var body = root.querySelector('#adminBody');
     if (!body) return;
 
+    if (tab === 'dash') bindDash(root);
     bindPosts(root, body);
     bindFeed(root, body);
     bindAd(root, body);
