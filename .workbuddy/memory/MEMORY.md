@@ -2,7 +2,7 @@
 
 零依赖静态 SPA（hash 路由 + 原生 JS）。站点 **v244**，App **2.9.43（code 84）**，站名「壹号栈」。
 主域 `http://yihaozhan.bond/`（仅 http；旧 .xyz 仅兼容）。Pages `mackxin.github.io/xingyu/`（301 到主域）。
-App 仓 `Mackxin/yihaozhan-app`；**仓库公开**。**动代码前先读** `GOTCHAS-SITE.md`（177）/ `GOTCHAS-APP.md`（170）。
+App 仓 `Mackxin/yihaozhan-app`；**仓库公开**。**动代码前先读** `GOTCHAS-SITE.md`（178）/ `GOTCHAS-APP.md`（170）。
 
 ## 红线
 

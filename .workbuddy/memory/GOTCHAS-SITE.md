@@ -1737,3 +1737,10 @@
      · 修（v244）：`ensure(force, maxAge)`：`expired = state.at>0 && Date.now()-state.at >= (maxAge||TTL)`；`redo = force || expired`；`redo` 时跳过「已有数据/上次失败」判断（`state.busy` 仍防重入）；旧数据留屏直到新的回来（pull 期间短暂「正在拉取…」可接受）。
      · 自动刷新：bind 里 `staleTimer = setInterval(() => checkStale(TTL), 60*1000)`，leave 清掉；模块加载时绑一次 `visibilitychange`（visible → `checkStale(60*1000)`）。
      · 验证：本地 mock（puppeteer 覆写 Date.now + 派发 visibilitychange）快进 11 分钟 → 热榜首条时间/内容换新、hits 各源 ×2、0 pageerror。`index.html ?v=244` ×7、`sw.js VERSION='v244'`。
+
+178. **线上缺 `assets/js/site-feed.js` → 分享页「分享数据没载进来」（2027-01-02 晚）**。
+     · 小宝截图：网页「分享」页 📡「分享数据没载进来 / 网络断了，或者本地预览那个窗口被关掉了」。
+     · 根因：`assets/js/site-feed.js` 线上 404（主机 4880B 错误页），本地 275KB 在。分享/文章/标签/稍后读/足迹都靠 `app.js` 的 `loadPack('feed')` 懒拉它（`window.XY_FEED`），缺了就走 `moduleLoadingHtml` 的 failed 分支。
+     · 很可能 1/1 sync 中途被杀事故里被删（那次只补了 6 个关键文件、没做全站扫描）；v244 发布后我只 sha 对比了这次改过的文件 → 漏掉没改的 site-feed.js。
+     · 修复：`deploy-ftp.py --files assets/js/site-feed.js`（1 次超时重试，45.7s），线上 sha256 = 本地 `85ddd2e6364e3bb3…`，HTTP 200 275135B；puppeteer 线上 `#/share` → 794 张卡、无「没载进来」、0 pageerror；全站 HTTP 存在性扫描 0 异常（web.config / api/stats.php 本来不是 200，排除）。
+     · **铁律：发完必须 `python3 tools/verify-ftp.py` 全量核对（或 HTTP 全站存在性扫描），不能只校验这次改过的文件**——删文件会波及没改的文件。
