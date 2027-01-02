@@ -1,8 +1,8 @@
 {
-  "versionCode": 82,
-  "versionName": "2.9.41",
+  "versionCode": 83,
+  "versionName": "2.9.42",
   "size": 3304961,
-  "sha256": "daf03bdc7202de8541afe4821d76c3570cf94add4a852056ffc23c279c076df1",
-  "notes": "今日新闻「热摸爽」源改走自建镜像（每 10 分钟自动同步到站点 api/remoshuang.xml），网页与 App 拉取更快更稳；主机中转失败时自动读同源镜像，不再长时间显示「没拉到内容」",
-  "updated": "2027-01-01"
+  "sha256": "a5dbef79fdbf627685bea16d84a58831985b12bf9fc3d8ca29b47b87e6201e4e",
+  "notes": "聊天室按 App 自己的设计整页重做：极光底 + 玻璃顶栏卡 + 渐变气泡 + 药丸输入条；房间面板、取名字、收起药丸同步换新（交互不变）",
+  "updated": "2027-01-02"
 }
