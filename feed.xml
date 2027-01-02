@@ -5,9 +5,30 @@
     <link>http://yihaozhan.bond/</link>
     <description>壹号为栈，随处可归 —— 每天一小条，记录遇见的工具、灵感与小发现，也写点长一点的文章。</description>
     <language>zh-cn</language>
-    <lastBuildDate>Mon, 28 Dec 2026 09:00:00 GMT</lastBuildDate>
+    <lastBuildDate>Fri, 01 Jan 2027 09:00:00 GMT</lastBuildDate>
     <generator>YIHAOZHAN gen-feed</generator>
     <atom:link href="http://yihaozhan.bond/feed.xml" rel="self" type="application/rss+xml" />
+  <item>
+    <title>Telegram图标定制器</title>
+    <link>https://sticker.tgda.sh/</link>
+    <guid isPermaLink="true">https://sticker.tgda.sh/</guid>
+    <pubDate>Fri, 01 Jan 2027 09:00:00 GMT</pubDate>
+    <description>支持静态/动态图标定制
+支持上传图片制造贴纸，搭配简单的动效
+支持制作连贯（横幅）表情
+全本地制作及渲染</description>
+    <category>图标</category>
+    <category>表情</category>
+  </item>
+  <item>
+    <title>TailRemote</title>
+    <link>https://tailremote.com/zh</link>
+    <guid isPermaLink="true">https://tailremote.com/zh</guid>
+    <pubDate>Fri, 01 Jan 2027 09:00:00 GMT</pubDate>
+    <description>让你基于 Tailscale或局域网，在任意浏览器直连 macOS、Windows 或 Linux 电脑
+免费开源，无需账号、免装客户端、没有中转服务器</description>
+    <category>软件</category>
+  </item>
   <item>
     <title>Editroom  编辑室</title>
     <link>https://robbietilton.com/editroom</link>
@@ -184,28 +205,6 @@ Young纯本地运行、永不删除文件、每步可撤销；免费下载，源
 让你通过一个网站就能快速了解各个平台正在关注什么。不仅可以查看实时热点
 还能追溯历史热榜、分析热点走势，甚至将数据接入自己的 AI 助手和开发项目</description>
     <category>工具</category>
-  </item>
-  <item>
-    <title>NABFOX</title>
-    <link>https://nabfox.com/zh-cn/</link>
-    <guid isPermaLink="true">https://nabfox.com/zh-cn/</guid>
-    <pubDate>Thu, 24 Dec 2026 09:00:00 GMT</pubDate>
-    <description>一款便捷、免费的在线多媒体下载工具，专为需要保存社交媒体内容的用户打造
-无需注册账号，无需安装任何软件
-只需复制并粘贴内容链接，即可快速下载视频、提取 MP3 音频、保存图片以及 GIF 动图，让喜欢的精彩内容轻松保存到本地设备</description>
-    <category>下载</category>
-    <category>工具</category>
-  </item>
-  <item>
-    <title>FloatLens浮镜</title>
-    <link>https://fcwenmingxing.github.io/floatlens/info.html</link>
-    <guid isPermaLink="true">https://fcwenmingxing.github.io/floatlens/info.html</guid>
-    <pubDate>Thu, 24 Dec 2026 09:00:00 GMT</pubDate>
-    <description>重要的内容，一直在眼前
-把窗口、桌面或一小块画面，变成随手可见的置顶浮窗
-专注手头的事，不错过另一边</description>
-    <category>软件</category>
-    <category>mac</category>
   </item>
   </channel>
 </rss>

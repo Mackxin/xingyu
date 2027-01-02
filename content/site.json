@@ -8475,6 +8475,25 @@
   ],
   "feed": [
     {
+      "date": "2027-01-01",
+      "title": "Telegram图标定制器",
+      "url": "https://sticker.tgda.sh/",
+      "desc": "支持静态/动态图标定制\n支持上传图片制造贴纸，搭配简单的动效\n支持制作连贯（横幅）表情\n全本地制作及渲染",
+      "tags": [
+        "图标",
+        "表情"
+      ]
+    },
+    {
+      "date": "2027-01-01",
+      "title": "TailRemote",
+      "url": "https://tailremote.com/zh",
+      "desc": "让你基于 Tailscale或局域网，在任意浏览器直连 macOS、Windows 或 Linux 电脑\n免费开源，无需账号、免装客户端、没有中转服务器",
+      "tags": [
+        "软件"
+      ]
+    },
+    {
       "date": "2026-12-28",
       "title": "Editroom  编辑室",
       "url": "https://robbietilton.com/editroom",
